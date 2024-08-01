@@ -2,8 +2,8 @@ import numpy as np
 cimport numpy as np
 
 np.import_array()
-DTYPE = np.int_
-ctypedef np.int_t DTYPE_t
+DTYPE = np.int32
+ctypedef np.int32_t DTYPE_t 
 
 
 def index_at_p_pad(int index, int size):

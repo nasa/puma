@@ -3,8 +3,8 @@ cimport numpy as np
 import sys
 
 np.import_array()
-DTYPE = np.int_
-ctypedef np.int_t DTYPE_t
+DTYPE = np.int32
+ctypedef np.int32_t DTYPE_t
 
 def index_at_p(int i, int j, int k, int len_x, int len_y, int len_z):
     if i == -1:
