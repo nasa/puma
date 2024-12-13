@@ -184,13 +184,11 @@ If you are interested in significant development for your research goals, please
 below, either by email or on the community chat.
 
 ## Authors
-Creator:  Joseph Ferguson
+Creator/Maintainer:  Joseph Ferguson
 [joseph.ferguson@stanford.edu](mailto:joseph.ferguson@stanford.edu)
 
-Maintainer: Federico Semeraro
-[federico.semeraro@nasa.gov](mailto:federico.semeraro@nasa.gov)
-
 Contributors:
+Federico Semeraro,
 John M. Thornton,
 Francesco Panerai,
 Arnaud Borner,
