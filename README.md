@@ -185,7 +185,7 @@ below, either by email or on the community chat.
 
 ## Authors
 Creator/Maintainer:  Joseph Ferguson
-[joseph.ferguson@stanford.edu](mailto:joseph.ferguson@stanford.edu)
+[joseph.c.ferguson@nasa.gov](mailto:joseph.c.ferguson@nasa.gov)
 
 Contributors:
 Federico Semeraro,
