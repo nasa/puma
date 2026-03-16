@@ -90,7 +90,7 @@ class ElasticityFE(PropertySolver):
                     self.elemMatMap[i + j * self.len_y + k * self.len_x * self.len_y] = self.ws[j, i, k]
 
         if self.need_to_orient:
-            self.elemMatMap_orient = np.zeros((self.nElems, 3), dtype=int)
+            self.elemMatMap_orient = np.zeros((self.nElems, 3), dtype=float)
             for k in range(self.len_z):
                 for i in range(self.len_y):
                     for j in range(self.len_x):
