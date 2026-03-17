@@ -199,9 +199,10 @@ class ElasticityFE(PropertySolver):
         for k in range(self.len_z):
             for i in range(self.len_y):
                 for j in range(self.len_x):
-                    self.u[j, i, k, 0] = self.x[(i + j * self.len_y + k * self.len_x * self.len_y) * 3 - 3]
-                    self.u[j, i, k, 1] = self.x[(i + j * self.len_y + k * self.len_x * self.len_y) * 3 - 2]
-                    self.u[j, i, k, 2] = self.x[(i + j * self.len_y + k * self.len_x * self.len_y) * 3 - 1]
+                    e = i + j * self.len_y + k * self.len_x * self.len_y
+                    self.u[j, i, k, 0] = self.x[self.pElemDOFNum[0, e]]
+                    self.u[j, i, k, 1] = self.x[self.pElemDOFNum[1, e]]
+                    self.u[j, i, k, 2] = self.x[self.pElemDOFNum[2, e]]
 
         t = np.zeros(24, dtype=float)
         if self.axis == 0:
