@@ -452,5 +452,55 @@ class TestFiniteElementElasticity(unittest.TestCase):
         np.testing.assert_array_almost_equal(Ceff, [9.418509418509425, 9.418509418509425, 14.33251433251433, 0, 0, 0], decimal=7)
 
 
+class TestFiniteElementElasticityFixes(unittest.TestCase):
+
+    def test_orientation_dtype_not_truncated(self):
+        ws = puma.Workspace.from_array(np.ones((4, 4, 4)))
+        ws.set(orientation_value=(0.6, 0.8, 0.0))
+        elast_map = puma.experimental.ElasticityMap()
+        elast_map.add_material_to_orient((1, 1), 10, 20, 0.23, 0.3, 50)
+        Ceff, _, _, _ = puma.experimental.compute_elasticity(ws, elast_map, 'x', 'p', solver_type='direct', method='fe')
+        # With dtype=int truncation, orientation becomes (0,0,0) and arctan2(0,0)=0,
+        # giving the same result as orientation (1,0,0)
+        ws_xaligned = puma.Workspace.from_array(np.ones((4, 4, 4)))
+        ws_xaligned.set(orientation_value=(1, 0, 0))
+        Ceff_xaligned, _, _, _ = puma.experimental.compute_elasticity(
+            ws_xaligned, elast_map, 'x', 'p', solver_type='direct', method='fe')
+        self.assertFalse(np.allclose(Ceff, Ceff_xaligned),
+                         "Orientation (0.6,0.8,0) should differ from (1,0,0)")
+
+    def test_shear_zstacked_laminate(self):
+        ws = puma.Workspace.from_shape_value((12, 12, 12), 1)
+        ws[:, :, 4:8] = 2
+        ws[:, :, 8:] = 3
+        elast_map = puma.experimental.ElasticityMap()
+        elast_map.add_isotropic_material((1, 1), 10, 0.25)
+        elast_map.add_isotropic_material((2, 2), 2, 0.30)
+        elast_map.add_isotropic_material((3, 3), 5, 0.20)
+        G = [10/(2*(1+0.25)), 2/(2*(1+0.30)), 5/(2*(1+0.20))]
+        twoG_voigt = 2 * sum(G) / 3
+        twoG_reuss = 2 * 3 / sum(1/g for g in G)
+        # C44 (yz): Z-stacked -> Reuss
+        Ceff_yz, _, _, _ = puma.experimental.compute_elasticity(ws, elast_map, 'yz', 'p', solver_type='direct', method='fe')
+        np.testing.assert_almost_equal(Ceff_yz[3], twoG_reuss, decimal=4)
+        # C55 (xz): Z-stacked -> Reuss
+        Ceff_xz, _, _, _ = puma.experimental.compute_elasticity(ws, elast_map, 'xz', 'p', solver_type='direct', method='fe')
+        np.testing.assert_almost_equal(Ceff_xz[4], twoG_reuss, decimal=4)
+        # C66 (xy): Z-stacked -> Voigt
+        Ceff_xy, _, _, _ = puma.experimental.compute_elasticity(ws, elast_map, 'xy', 'p', solver_type='direct', method='fe')
+        np.testing.assert_almost_equal(Ceff_xy[5], twoG_voigt, decimal=4)
+
+    def test_displacement_element_zero_no_wraparound(self):
+        ws = puma.Workspace.from_shape_value((6, 4, 8), 1)
+        ws[3:, :] = 2
+        elast_map = puma.experimental.ElasticityMap()
+        elast_map.add_isotropic_material((1, 1), 200, 0.3)
+        elast_map.add_isotropic_material((2, 2), 50, 0.25)
+        _, u, _, _ = puma.experimental.compute_elasticity(ws, elast_map, 'x', 'p', solver_type='direct', method='fe')
+        # Element (0,0,0) should not equal the last element (wrap-around bug)
+        self.assertFalse(np.allclose(u[0, 0, 0], u[-1, -1, -1]),
+                         "Element (0,0,0) displacement should differ from last element")
+
+
 if __name__ == '__main__':
     unittest.main()
