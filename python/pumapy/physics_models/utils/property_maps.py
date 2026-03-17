@@ -172,12 +172,12 @@ class ElasticityMap(MaterialPropertyMap):
         c12 = (nu_yx + nu_zx * nu_yz) / (E_y * E_z * den)
         c22 = (1 - nu_zx * nu_xz) / (E_z * E_x * den)
         c23 = (nu_zy + nu_zx * nu_xy) / (E_z * E_x * den)
-        c66 = G_a
+        c66 = 2 * G_a
 
         elasticity = (c11, c12, c12, 0, 0, 0,
                       c22, c23, 0, 0, 0,
                       c22, 0, 0, 0,
-                      (c22 - c23) / 2, 0, 0,
+                      c22 - c23, 0, 0,
                       c66, 0,
                       c66)
 
@@ -187,7 +187,7 @@ class ElasticityMap(MaterialPropertyMap):
         self._append_inputs(cutoff, elasticity)
 
     def add_material_to_orient(self, cutoff, E_axial, E_radial, nu_poissrat_12, nu_poissrat_23, G12):
-        elasticity = (E_axial, E_radial, nu_poissrat_12, nu_poissrat_23, G12/2.)
+        elasticity = (E_axial, E_radial, nu_poissrat_12, nu_poissrat_23, G12)
         elasticity = self.error_check(cutoff, elasticity)
         if isinstance(elasticity, bool):
             return
