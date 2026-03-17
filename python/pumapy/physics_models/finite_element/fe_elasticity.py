@@ -90,7 +90,7 @@ class ElasticityFE(PropertySolver):
                     self.elemMatMap[i + j * self.len_y + k * self.len_x * self.len_y] = self.ws[j, i, k]
 
         if self.need_to_orient:
-            self.elemMatMap_orient = np.zeros((self.nElems, 3), dtype=int)
+            self.elemMatMap_orient = np.zeros((self.nElems, 3), dtype=float)
             for k in range(self.len_z):
                 for i in range(self.len_y):
                     for j in range(self.len_x):
@@ -199,9 +199,10 @@ class ElasticityFE(PropertySolver):
         for k in range(self.len_z):
             for i in range(self.len_y):
                 for j in range(self.len_x):
-                    self.u[j, i, k, 0] = self.x[(i + j * self.len_y + k * self.len_x * self.len_y) * 3 - 3]
-                    self.u[j, i, k, 1] = self.x[(i + j * self.len_y + k * self.len_x * self.len_y) * 3 - 2]
-                    self.u[j, i, k, 2] = self.x[(i + j * self.len_y + k * self.len_x * self.len_y) * 3 - 1]
+                    e = i + j * self.len_y + k * self.len_x * self.len_y
+                    self.u[j, i, k, 0] = self.x[self.pElemDOFNum[0, e]]
+                    self.u[j, i, k, 1] = self.x[self.pElemDOFNum[1, e]]
+                    self.u[j, i, k, 2] = self.x[self.pElemDOFNum[2, e]]
 
         t = np.zeros(24, dtype=float)
         if self.axis == 0:
@@ -211,11 +212,11 @@ class ElasticityFE(PropertySolver):
         elif self.axis == 2:
             t[[14, 17, 20, 23]] = 1
         elif self.axis == 3:
-            t[[6, 9, 18, 21]] = 1
+            t[[8, 11, 20, 23]] = 1
         elif self.axis == 4:
             t[[12, 15, 18, 21]] = 1
         elif self.axis == 5:
-            t[[8, 11, 20, 23]] = 1
+            t[[6, 9, 18, 21]] = 1
 
         s_f = np.zeros((self.nElems, 3), dtype=float)
         t_f = np.zeros((self.nElems, 3), dtype=float)
@@ -352,9 +353,10 @@ class ElasticityFE(PropertySolver):
                     B[:] = np.array([[(-1+yp)*(1-zp), 0, 0, (1-yp)*(1-zp), 0, 0, yp*(1-zp), 0, 0, -yp*(1-zp), 0, 0, (-1+yp)*zp, 0, 0, (1-yp)*zp, 0, 0, yp*zp, 0, 0, -yp*zp, 0, 0],
                                      [0, (-1+xp)*(1-zp), 0, 0, -xp*(1-zp), 0, 0, xp*(1-zp), 0, 0, (1-xp)*(1-zp), 0, 0, (-1+xp)*zp, 0, 0, -xp*zp, 0, 0, xp*zp, 0, 0, (1-xp)*zp, 0],
                                      [0, 0, (-1+xp)*(1-yp), 0, 0, -xp*(1-yp), 0, 0, -xp*yp, 0, 0, (-1+xp)*yp, 0, 0, (1-xp)*(1-yp), 0, 0, xp*(1-yp), 0, 0, xp*yp, 0, 0, (1-xp)*yp],
-                                     [(-1+xp)*(1-zp), (-1+yp)*(1-zp), 0, -xp*(1-zp), (1-yp)*(1-zp), 0, xp*(1-zp), yp*(1-zp), 0, (1-xp)*(1-zp), -yp*(1-zp), 0, (-1+xp)*zp, (-1+yp)*zp, 0, -xp*zp, (1-yp)*zp, 0, xp*zp, yp*zp, 0, (1-xp)*zp, -yp*zp, 0],
+                                     [0, (-1+xp)*(1-yp), (-1+xp)*(1-zp), 0, -xp*(1-yp), -xp*(1-zp), 0, -xp*yp, xp*(1-zp), 0, (-1+xp)*yp, (1-xp)*(1-zp), 0, (1-xp)*(1-yp), (-1+xp)*zp, 0, xp*(1-yp), -xp*zp, 0, xp*yp, xp*zp, 0, (1-xp)*yp, (1-xp)*zp],
                                      [(-1+xp)*(1-yp), 0, (-1+yp)*(1-zp), -xp*(1-yp), 0, (1-yp)*(1-zp), -xp*yp, 0, yp*(1-zp), (-1+xp)*yp, 0, -yp*(1-zp), (1-xp)*(1-yp), 0, (-1+yp)*zp, xp*(1-yp), 0, (1-yp)*zp, xp*yp, 0, yp*zp, (1-xp)*yp, 0, -yp*zp],
-                                     [0, (-1+xp)*(1-yp), (-1+xp)*(1-zp), 0, -xp*(1-yp), -xp*(1-zp), 0, -xp*yp, xp*(1-zp), 0, (-1+xp)*yp, (1-xp)*(1-zp), 0, (1-xp)*(1-yp), (-1+xp)*zp, 0, xp*(1-yp), -xp*zp, 0, xp*yp, xp*zp, 0, (1-xp)*yp, (1-xp)*zp]])
+                                     [(-1+xp)*(1-zp), (-1+yp)*(1-zp), 0, -xp*(1-zp), (1-yp)*(1-zp), 0, xp*(1-zp), yp*(1-zp), 0, (1-xp)*(1-zp), -yp*(1-zp), 0, (-1+xp)*zp, (-1+yp)*zp, 0, -xp*zp, (1-yp)*zp, 0, xp*zp, yp*zp, 0, (1-xp)*zp, -yp*zp, 0]])
+                    # Shear rows use engineering strain (gamma), matching PuMA's 2G stiffness convention
                     if not onlyB:
                         k += B.T @ C @ B
                     BC += C @ B
