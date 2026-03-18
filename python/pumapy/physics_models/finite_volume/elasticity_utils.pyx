@@ -56,11 +56,11 @@ def pad_domain_cy(signed short [:,:,:] ws_pad, double [:,:,:,:] orient_pad, unsi
                                                              index_at_pad(j, len_y + 1),
                                                              index_at_pad(k, len_z + 1)]
                             if i == 0 or i == len_x + 1:
-                                orient_pad[i, j, k, 0] -= orient_pad[i, j, k, 0]
-                            elif j == 0 or j == len_y + 1:
-                                orient_pad[i, j, k, 1] -= orient_pad[i, j, k, 1]
-                            else:
-                                orient_pad[i, j, k, 2] -= orient_pad[i, j, k, 2]
+                                orient_pad[i, j, k, 0] = -orient_pad[i, j, k, 0]
+                            if j == 0 or j == len_y + 1:
+                                orient_pad[i, j, k, 1] = -orient_pad[i, j, k, 1]
+                            if k == 0 or k == len_z + 1:
+                                orient_pad[i, j, k, 2] = -orient_pad[i, j, k, 2]
 
 
 def assign_prescribed_bc_cy(np.ndarray not_dir_x, np.ndarray not_dir_y, np.ndarray not_dir_z, np.ndarray Dd,

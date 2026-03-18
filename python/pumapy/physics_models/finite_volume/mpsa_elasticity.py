@@ -244,6 +244,17 @@ class Elasticity(PropertySolver):
                 self.not_dir_y[[2, 3, 6, 7], self.len_y] = 0
                 self.Dd[[12, 15, 18, 21], self.len_y] = 1
 
+            # Symmetric BCs on non-loaded side faces: u_n=0 (explicit constraint
+            # below) and sigma_t=0 (implicit from ghost cell mirroring).
+            # Normal loading: 4 side faces (j and k pairs) → u_y=0 and u_z=0.
+            # Shear loading: j faces carry Dirichlet, only 2 k faces → u_z=0.
+            if self.side_bc == 's':
+                if self.direction in ['x', 'y', 'z']:
+                    self.not_dir_y[[8, 9, 12, 13], 0] = 0              # u_y_int=0 at j=0
+                    self.not_dir_y[[10, 11, 14, 15], self.len_y] = 0   # u_y_int=0 at j=ny
+                self.not_dir_z[[16, 17, 18, 19], :, 0] = 0             # u_z_int=0 at k=0
+                self.not_dir_z[[20, 21, 22, 23], :, self.len_z] = 0    # u_z_int=0 at k=nz
+
         self.Eu[i].fill(0)
         self.Ed[i].fill(0)
         self.mpsa36x36.fill(0)
