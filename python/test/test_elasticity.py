@@ -452,7 +452,7 @@ class TestFiniteElementElasticity(unittest.TestCase):
         np.testing.assert_array_almost_equal(Ceff, [9.418509418509425, 9.418509418509425, 14.33251433251433, 0, 0, 0], decimal=7)
 
 
-class TestFiniteElementElasticityFixes(unittest.TestCase):
+class TestElasticityFixes(unittest.TestCase):
 
     def test_orientation_dtype_not_truncated(self):
         ws = puma.Workspace.from_array(np.ones((4, 4, 4)))
@@ -460,8 +460,6 @@ class TestFiniteElementElasticityFixes(unittest.TestCase):
         elast_map = puma.experimental.ElasticityMap()
         elast_map.add_material_to_orient((1, 1), 10, 20, 0.23, 0.3, 50)
         Ceff, _, _, _ = puma.experimental.compute_elasticity(ws, elast_map, 'x', 'p', solver_type='direct', method='fe')
-        # With dtype=int truncation, orientation becomes (0,0,0) and arctan2(0,0)=0,
-        # giving the same result as orientation (1,0,0)
         ws_xaligned = puma.Workspace.from_array(np.ones((4, 4, 4)))
         ws_xaligned.set(orientation_value=(1, 0, 0))
         Ceff_xaligned, _, _, _ = puma.experimental.compute_elasticity(
@@ -480,13 +478,10 @@ class TestFiniteElementElasticityFixes(unittest.TestCase):
         G = [10/(2*(1+0.25)), 2/(2*(1+0.30)), 5/(2*(1+0.20))]
         twoG_voigt = 2 * sum(G) / 3
         twoG_reuss = 2 * 3 / sum(1/g for g in G)
-        # C44 (yz): Z-stacked -> Reuss
         Ceff_yz, _, _, _ = puma.experimental.compute_elasticity(ws, elast_map, 'yz', 'p', solver_type='direct', method='fe')
         np.testing.assert_almost_equal(Ceff_yz[3], twoG_reuss, decimal=4)
-        # C55 (xz): Z-stacked -> Reuss
         Ceff_xz, _, _, _ = puma.experimental.compute_elasticity(ws, elast_map, 'xz', 'p', solver_type='direct', method='fe')
         np.testing.assert_almost_equal(Ceff_xz[4], twoG_reuss, decimal=4)
-        # C66 (xy): Z-stacked -> Voigt
         Ceff_xy, _, _, _ = puma.experimental.compute_elasticity(ws, elast_map, 'xy', 'p', solver_type='direct', method='fe')
         np.testing.assert_almost_equal(Ceff_xy[5], twoG_voigt, decimal=4)
 
@@ -497,9 +492,75 @@ class TestFiniteElementElasticityFixes(unittest.TestCase):
         elast_map.add_isotropic_material((1, 1), 200, 0.3)
         elast_map.add_isotropic_material((2, 2), 50, 0.25)
         _, u, _, _ = puma.experimental.compute_elasticity(ws, elast_map, 'x', 'p', solver_type='direct', method='fe')
-        # Element (0,0,0) should not equal the last element (wrap-around bug)
         self.assertFalse(np.allclose(u[0, 0, 0], u[-1, -1, -1]),
                          "Element (0,0,0) displacement should differ from last element")
+
+    def test_orient_ti_ortho_match_full_tensor(self):
+        E_a, E_t, nu_a, nu_t, G_a = 200, 150, 0.23, 0.3, 50
+        G_t = E_t / (2 * (1 + nu_t))
+        ti_map = puma.experimental.ElasticityMap()
+        ti_map.add_transverse_isotropic_material((1, 1), E_a, E_t, nu_a, nu_t, G_a)
+        ori_map = puma.experimental.ElasticityMap()
+        ori_map.add_material_to_orient((1, 1), E_a, E_t, nu_a, nu_t, G_a)
+        ort_map = puma.experimental.ElasticityMap()
+        ort_map.add_orthotropic_material((1, 1), E_a, E_t, E_t, nu_t, nu_a, nu_a, G_t, G_a, G_a)
+        for method in ['fe', 'fv']:
+            for d in ['x', 'y', 'z', 'yz', 'xz', 'xy']:
+                ws_ti = puma.Workspace.from_shape_value((6, 6, 6), 1)
+                Ceff_ti, _, _, _ = puma.experimental.compute_elasticity(ws_ti, ti_map, d, 'p', solver_type='direct', method=method)
+                ws_ori = puma.Workspace.from_shape_value((6, 6, 6), 1)
+                ws_ori.set(orientation_value=(1, 0, 0))
+                Ceff_ori, _, _, _ = puma.experimental.compute_elasticity(ws_ori, ori_map, d, 'p', solver_type='direct', method=method)
+                ws_ort = puma.Workspace.from_shape_value((6, 6, 6), 1)
+                Ceff_ort, _, _, _ = puma.experimental.compute_elasticity(ws_ort, ort_map, d, 'p', solver_type='direct', method=method)
+                np.testing.assert_array_almost_equal(Ceff_ori, Ceff_ti, decimal=4,
+                                                     err_msg=f"orient vs TI: direction='{d}' method='{method}'")
+                np.testing.assert_array_almost_equal(Ceff_ori, Ceff_ort, decimal=4,
+                                                     err_msg=f"orient vs ortho: direction='{d}' method='{method}'")
+
+    def test_get_E_nu_roundtrip_isotropic(self):
+        E_in, nu_in = 200, 0.3
+        G_in = E_in / (2 * (1 + nu_in))
+        elast_map = puma.experimental.ElasticityMap()
+        elast_map.add_isotropic_material((1, 1), E_in, nu_in)
+        for method in ['fe', 'fv']:
+            C = np.zeros((6, 6))
+            for i, d in enumerate(['x', 'y', 'z', 'yz', 'xz', 'xy']):
+                ws = puma.Workspace.from_shape_value((6, 6, 6), 1)
+                Ceff, _, _, _ = puma.experimental.compute_elasticity(ws, elast_map, d, 'p', solver_type='direct', method=method)
+                C[:, i] = Ceff
+            coeffs = puma.experimental.get_E_nu_from_elasticity(C)
+            np.testing.assert_almost_equal(coeffs[0], E_in, decimal=2, err_msg=f"E method='{method}'")
+            np.testing.assert_almost_equal(coeffs[3], G_in, decimal=2, err_msg=f"G method='{method}'")
+            np.testing.assert_almost_equal(coeffs[8], nu_in, decimal=4, err_msg=f"nu method='{method}'")
+
+    def test_laminate_against_exact_analytical(self):
+        # Exact analytical effective stiffness for X-stacked binary orthotropic laminate (f1=f2=0.5)
+        # Layer 1: E=(200,150,100), nu=(0.25,0.20,0.30), G=(40,50,60)
+        # Layer 2: E=(50,80,60), nu=(0.20,0.15,0.25), G=(20,25,30)
+        # Computed via Schoenberg-Muir averaging (exact for layered media with full Poisson coupling)
+        C_exact = np.array([
+            [ 93.1292643373,  33.0773774365,  18.2021585452,  0.,  0.,  0.],
+            [ 33.0773774365, 131.2463083284,  25.6940342587,  0.,  0.,  0.],
+            [ 18.2021585452,  25.6940342587,  86.6593685494,  0.,  0.,  0.],
+            [  0.,  0.,  0.,  60.,  0.,  0.],
+            [  0.,  0.,  0.,   0.,  66.6666666667,  0.],
+            [  0.,  0.,  0.,   0.,   0.,  80.]])
+
+        elast_map = puma.experimental.ElasticityMap()
+        elast_map.add_orthotropic_material((1, 1), 200, 150, 100, 0.25, 0.20, 0.30, 40, 50, 60)
+        elast_map.add_orthotropic_material((2, 2), 50, 80, 60, 0.20, 0.15, 0.25, 20, 25, 30)
+
+        for method, rtol in [('fe', 1e-10), ('fv', 0.02)]:
+            C_num = np.zeros((6, 6))
+            for i, d in enumerate(['x', 'y', 'z', 'yz', 'xz', 'xy']):
+                ws = puma.Workspace.from_shape_value((8, 8, 8), 1)
+                ws[4:, :] = 2
+                Ceff, _, _, _ = puma.experimental.compute_elasticity(ws, elast_map, d, 'p', solver_type='direct', method=method)
+                C_num[:, i] = Ceff
+            mask = np.abs(C_exact) > 0.1
+            max_rel = np.max(np.abs((C_num[mask] - C_exact[mask]) / C_exact[mask]))
+            self.assertLess(max_rel, rtol, f"method='{method}': max rel err {max_rel:.6f} exceeds {rtol}")
 
 
 if __name__ == '__main__':
