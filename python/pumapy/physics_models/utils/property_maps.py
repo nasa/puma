@@ -120,6 +120,10 @@ class ElasticityMap(MaterialPropertyMap):
         self._append_inputs(cutoff, elasticity)
 
     def add_isotropic_material(self, cutoff, E_youngmod, nu_poissrat):
+        if E_youngmod <= 0:
+            raise Exception("Young's modulus must be positive (E > 0).")
+        if nu_poissrat >= 0.5 or nu_poissrat <= -1:
+            raise Exception("Poisson's ratio must satisfy -1 < nu < 0.5.")
         Lambda = (nu_poissrat * E_youngmod) / ((1 + nu_poissrat) * (1 - 2 * nu_poissrat))
         mu = E_youngmod / (2 * (1 + nu_poissrat))
 
@@ -136,11 +140,18 @@ class ElasticityMap(MaterialPropertyMap):
         self._append_inputs(cutoff, elasticity)
 
     def add_orthotropic_material(self, cutoff, E_x, E_y, E_z, nu_yz, nu_xz, nu_xy, G_yz, G_xz, G_xy):
+        if E_x <= 0 or E_y <= 0 or E_z <= 0:
+            raise Exception("All Young's moduli must be positive (E > 0).")
+        if G_yz <= 0 or G_xz <= 0 or G_xy <= 0:
+            raise Exception("All shear moduli must be positive (G > 0).")
         nu_yx = (nu_xy * E_y) / E_x
         nu_zx = (nu_xz * E_z) / E_x
         nu_zy = (nu_yz * E_z) / E_y
+        delta = 1 - nu_xy * nu_yx - nu_yz * nu_zy - nu_xz * nu_zx - 2 * nu_xy * nu_yz * nu_zx
+        if delta <= 0:
+            raise Exception("Invalid Poisson's ratios: stiffness matrix is not positive-definite (delta <= 0).")
 
-        den = (1 - nu_xy * nu_yx - nu_yz * nu_zy - nu_xz * nu_zx - 2 * nu_xy * nu_yz * nu_zx) / (E_x * E_y * E_z)
+        den = delta / (E_x * E_y * E_z)
 
         elasticity = ((1 - nu_yz * nu_zy) / (E_y * E_z * den), (nu_yx + nu_zx * nu_yz) / (E_y * E_z * den), (nu_zx + nu_yx * nu_zy) / (E_y * E_z * den), 0, 0, 0,
                       (1 - nu_zx * nu_xz) / (E_z * E_x * den), (nu_zy + nu_zx * nu_xy) / (E_z * E_x * den), 0, 0, 0,
@@ -155,6 +166,10 @@ class ElasticityMap(MaterialPropertyMap):
         self._append_inputs(cutoff, elasticity)
 
     def add_transverse_isotropic_material(self, cutoff, E_a, E_t, nu_a, nu_t, G_a):
+        if E_a <= 0 or E_t <= 0:
+            raise Exception("All Young's moduli must be positive (E > 0).")
+        if G_a <= 0:
+            raise Exception("Shear modulus must be positive (G > 0).")
         E_x = E_a
         E_y = E_t
         E_z = E_t
@@ -165,19 +180,22 @@ class ElasticityMap(MaterialPropertyMap):
         nu_yx = (nu_xy * E_y) / E_x
         nu_zx = (nu_xz * E_z) / E_x
         nu_zy = (nu_yz * E_z) / E_y
+        delta = 1 - nu_xy * nu_yx - nu_yz * nu_zy - nu_xz * nu_zx - 2 * nu_xy * nu_yz * nu_zx
+        if delta <= 0:
+            raise Exception("Invalid Poisson's ratios: stiffness matrix is not positive-definite (delta <= 0).")
 
-        den = (1 - nu_xy * nu_yx - nu_yz * nu_zy - nu_xz * nu_zx - 2 * nu_xy * nu_yz * nu_zx) / (E_x * E_y * E_z)
+        den = delta / (E_x * E_y * E_z)
 
         c11 = (1 - nu_yz * nu_zy) / (E_y * E_z * den)
         c12 = (nu_yx + nu_zx * nu_yz) / (E_y * E_z * den)
         c22 = (1 - nu_zx * nu_xz) / (E_z * E_x * den)
         c23 = (nu_zy + nu_zx * nu_xy) / (E_z * E_x * den)
-        c66 = G_a
+        c66 = 2 * G_a
 
         elasticity = (c11, c12, c12, 0, 0, 0,
                       c22, c23, 0, 0, 0,
                       c22, 0, 0, 0,
-                      (c22 - c23) / 2, 0, 0,
+                      c22 - c23, 0, 0,
                       c66, 0,
                       c66)
 
@@ -187,7 +205,15 @@ class ElasticityMap(MaterialPropertyMap):
         self._append_inputs(cutoff, elasticity)
 
     def add_material_to_orient(self, cutoff, E_axial, E_radial, nu_poissrat_12, nu_poissrat_23, G12):
-        elasticity = (E_axial, E_radial, nu_poissrat_12, nu_poissrat_23, G12/2.)
+        if E_axial <= 0 or E_radial <= 0:
+            raise Exception("All Young's moduli must be positive (E > 0).")
+        if G12 <= 0:
+            raise Exception("Shear modulus must be positive (G > 0).")
+        nu_21 = nu_poissrat_12 * E_radial / E_axial
+        delta = 1 - 2 * nu_poissrat_12 * nu_21 - nu_poissrat_23 ** 2 - 2 * nu_21 * nu_poissrat_12 * nu_poissrat_23
+        if delta <= 0:
+            raise Exception("Invalid Poisson's ratios: stiffness matrix is not positive-definite (delta <= 0).")
+        elasticity = (E_axial, E_radial, nu_poissrat_12, nu_poissrat_23, G12)
         elasticity = self.error_check(cutoff, elasticity)
         if isinstance(elasticity, bool):
             return

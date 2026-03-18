@@ -176,9 +176,9 @@ def get_E_nu_from_elasticity(C):
     E1 = 1. / compliance[0, 0]
     E2 = 1. / compliance[1, 1]
     E3 = 1. / compliance[2, 2]
-    G23 = 1. / compliance[3, 3]
-    G13 = 1. / compliance[4, 4]
-    G12 = 1. / compliance[5, 5]
+    G23 = 1. / (2 * compliance[3, 3])
+    G13 = 1. / (2 * compliance[4, 4])
+    G12 = 1. / (2 * compliance[5, 5])
     nu23 = - E2 * compliance[2, 1]
     nu13 = - E1 * compliance[2, 0]
     nu12 = - E1 * compliance[1, 0]
