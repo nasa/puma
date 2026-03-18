@@ -13,6 +13,8 @@ import sys
 class Elasticity(PropertySolver):
 
     def __init__(self, workspace, elast_map, direction, side_bc, tolerance, maxiter, solver_type, display_iter, dirichlet_bc):
+        # MPSA produces an asymmetric stiffness matrix for heterogeneous materials.
+        # Only solvers for non-symmetric systems are allowed.
         allowed_solvers = ['direct', 'gmres', 'bicgstab']
         super().__init__(workspace, solver_type, allowed_solvers, tolerance, maxiter, display_iter)
 
@@ -342,12 +344,15 @@ class Elasticity(PropertySolver):
                                shape=(3 * self.len_xyz, 1)).tocsr()
         del I_b, V_b
 
-        # Jacobi preconditioner
+        # Jacobi preconditioner: clamp near-zero diagonals to avoid disabling
+        # the entire preconditioner when a few entries are degenerate
         diag = self.Amat.diagonal()
-        if np.any(diag == 0):
-            self.M = None  # identity matrix if singularity has happened in MPSA
-        else:
+        max_diag = np.max(np.abs(diag))
+        if max_diag > 0:
+            diag[np.abs(diag) < 1e-12 * max_diag] = 1.0
             self.M = diags(1. / diag, 0).tocsr()
+        else:
+            self.M = None
         del diag
 
         print("Done")
