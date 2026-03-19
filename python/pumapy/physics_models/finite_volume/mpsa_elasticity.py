@@ -13,6 +13,8 @@ import sys
 class Elasticity(PropertySolver):
 
     def __init__(self, workspace, elast_map, direction, side_bc, tolerance, maxiter, solver_type, display_iter, dirichlet_bc):
+        # MPSA produces an asymmetric stiffness matrix for heterogeneous materials.
+        # Only solvers for non-symmetric systems are allowed.
         allowed_solvers = ['direct', 'gmres', 'bicgstab']
         super().__init__(workspace, solver_type, allowed_solvers, tolerance, maxiter, display_iter)
 
@@ -242,6 +244,17 @@ class Elasticity(PropertySolver):
                 self.not_dir_y[[2, 3, 6, 7], self.len_y] = 0
                 self.Dd[[12, 15, 18, 21], self.len_y] = 1
 
+            # Symmetric BCs on non-loaded side faces: u_n=0 (explicit constraint
+            # below) and sigma_t=0 (implicit from ghost cell mirroring).
+            # Normal loading: 4 side faces (j and k pairs) → u_y=0 and u_z=0.
+            # Shear loading: j faces carry Dirichlet, only 2 k faces → u_z=0.
+            if self.side_bc == 's':
+                if self.direction in ['x', 'y', 'z']:
+                    self.not_dir_y[[8, 9, 12, 13], 0] = 0              # u_y_int=0 at j=0
+                    self.not_dir_y[[10, 11, 14, 15], self.len_y] = 0   # u_y_int=0 at j=ny
+                self.not_dir_z[[16, 17, 18, 19], :, 0] = 0             # u_z_int=0 at k=0
+                self.not_dir_z[[20, 21, 22, 23], :, self.len_z] = 0    # u_z_int=0 at k=nz
+
         self.Eu[i].fill(0)
         self.Ed[i].fill(0)
         self.mpsa36x36.fill(0)
@@ -342,12 +355,15 @@ class Elasticity(PropertySolver):
                                shape=(3 * self.len_xyz, 1)).tocsr()
         del I_b, V_b
 
-        # Jacobi preconditioner
+        # Jacobi preconditioner: clamp near-zero diagonals to avoid disabling
+        # the entire preconditioner when a few entries are degenerate
         diag = self.Amat.diagonal()
-        if np.any(diag == 0):
-            self.M = None  # identity matrix if singularity has happened in MPSA
-        else:
+        max_diag = np.max(np.abs(diag))
+        if max_diag > 0:
+            diag[np.abs(diag) < 1e-12 * max_diag] = 1.0
             self.M = diags(1. / diag, 0).tocsr()
+        else:
+            self.M = None
         del diag
 
         print("Done")

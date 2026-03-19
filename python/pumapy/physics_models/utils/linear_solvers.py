@@ -33,7 +33,8 @@ class PropertySolver:
 
     def solve(self):
         if self.solver_type not in self.allowed_solvers:
-            print_warning(f"Unrecognized solver, defaulting to {self.allowed_solvers[0]}.")
+            print_warning(f"Solver '{self.solver_type}' is not available for this method "
+                          f"(allowed: {self.allowed_solvers}). Using '{self.allowed_solvers[0]}'.")
             self.solver_type = self.allowed_solvers[0]
 
         print(f"Solving Ax=b using {self.solver_type} solver", end='')
