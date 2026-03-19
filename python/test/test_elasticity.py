@@ -563,5 +563,48 @@ class TestElasticityFixes(unittest.TestCase):
             self.assertLess(max_rel, rtol, f"method='{method}': max rel err {max_rel:.6f} exceeds {rtol}")
 
 
+    def test_symmetric_bc_palindromic_laminate(self):
+        """ABBA palindromic laminate with oriented layers: symmetric = periodic = analytical.
+
+        Uses A(3)-B(6)-A(3) stacking in z with different oriented materials.
+        Palindromic stacking produces identical infinite tilings under mirroring
+        (symmetric) and wrapping (periodic), so both BCs must match and converge
+        to the Schoenberg-Muir analytical solution.
+        """
+        # Analytical Ceff diagonal from Schoenberg-Muir (z-stacked, f_A=0.5, f_B=0.5)
+        # A: orient=(1,0,0), E_a=230, E_r=120, v12=0.2, v23=0.3, G12=50
+        # B: orient=(0,1,0), E_a=150, E_r=80, v12=0.25, v23=0.35, G12=30
+        C_exact_diag = np.array([171.3793910203, 151.9794726228, 114.5059231220,
+                                  72.7272727273,  74.4186046512,  80.0000000000])
+
+        dirs = ['x', 'y', 'z', 'yz', 'xz', 'xy']
+        Ceff_p = np.zeros(6)
+        Ceff_s = np.zeros(6)
+        for i, d in enumerate(dirs):
+            for bc in ['p', 's']:
+                ws = puma.Workspace.from_shape_value_vector((6, 6, 12), 1, (1, 0, 0))
+                ws[:, :, 3:9] = 2
+                ws.orientation[:, :, 3:9] = [0, 1, 0]
+                elast_map = puma.experimental.ElasticityMap()
+                elast_map.add_material_to_orient((1, 1), 230, 120, 0.2, 0.3, 50)
+                elast_map.add_material_to_orient((2, 2), 150, 80, 0.25, 0.35, 30)
+                Ceff, _, _, _ = puma.experimental.compute_elasticity(
+                    ws, elast_map, d, bc, solver_type='direct', method='fv')
+                if bc == 'p':
+                    Ceff_p[i] = Ceff[i]
+                else:
+                    Ceff_s[i] = Ceff[i]
+
+        # Symmetric must equal periodic (palindromic tiling)
+        np.testing.assert_allclose(Ceff_s, Ceff_p, rtol=1e-10,
+            err_msg="Symmetric and periodic BCs must match for palindromic laminate")
+
+        # Both must match analytical (FV rtol=0.02 for O(1/N) convergence)
+        np.testing.assert_allclose(Ceff_p, C_exact_diag, rtol=0.02,
+            err_msg="Periodic Ceff deviates from Schoenberg-Muir analytical solution")
+        np.testing.assert_allclose(Ceff_s, C_exact_diag, rtol=0.02,
+            err_msg="Symmetric Ceff deviates from Schoenberg-Muir analytical solution")
+
+
 if __name__ == '__main__':
     unittest.main()
