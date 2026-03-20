@@ -605,6 +605,14 @@ class TestElasticityFixes(unittest.TestCase):
         np.testing.assert_allclose(Ceff_s, C_exact_diag, rtol=0.02,
             err_msg="Symmetric Ceff deviates from Schoenberg-Muir analytical solution")
 
+    def test_mpsa_rejects_uncovered_material(self):
+        ws = puma.Workspace.from_shape_value((5, 5, 5), 1)
+        ws[3:, :, :] = 2  # value 2 not covered
+        elast_map = puma.experimental.ElasticityMap()
+        elast_map.add_isotropic_material((1, 1), 200, 0.3)
+        with self.assertRaises(Exception):
+            puma.experimental.compute_elasticity(ws, elast_map, 'x', 'p')
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -414,11 +414,8 @@ class AnisotropicConductivity(PropertySolver):
             ws_tmp_tocheck[np.logical_and(self.ws.matrix >= low, self.ws.matrix <= high)] = low
 
         unique_matrixvalues = np.unique(ws_tmp_tocheck)
-        if 0 in unique_matrixvalues and 0 not in self.mat_cond.keys():
-            self.cond_map.add_isotropic_material((0, 0), 0., 0.)
-            _, _, self.mat_cond[0] = self.cond_map.get_material(self.cond_map.get_size() - 1)
-        if (unique_matrixvalues.size != len(self.mat_cond.keys()) or
-                np.all(np.sort(list(self.mat_cond.keys())).astype(np.uint16) != unique_matrixvalues)):
+        if not np.array_equal(unique_matrixvalues,
+                              np.sort(np.array(list(self.mat_cond.keys()), dtype=np.uint16))):
             raise Exception("All values in workspace must be included in ConductivityMap.")
 
         # direction and prescribed_bc checks
