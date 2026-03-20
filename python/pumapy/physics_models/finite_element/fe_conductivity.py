@@ -339,8 +339,8 @@ class ConductivityFE(PropertySolver):
             ws_tmp_tocheck[(self.ws.matrix >= low) & (self.ws.matrix <= high)] = low
 
         unique_matrixvalues = np.unique(ws_tmp_tocheck)
-        if (unique_matrixvalues.size != self.cond_map.get_size() or
-                np.all(np.array(list(self.mat_cond.keys()), dtype=np.uint16) != unique_matrixvalues)):
+        if not np.array_equal(unique_matrixvalues,
+                              np.sort(np.array(list(self.mat_cond.keys()), dtype=np.uint16))):
             raise Exception("All values in workspace must be included in ConductivityMap.")
 
         # direction checks

@@ -406,8 +406,8 @@ class ElasticityFE(PropertySolver):
             ws_tmp_tocheck[np.logical_and(self.ws.matrix >= low, self.ws.matrix <= high)] = low
 
         unique_matrixvalues = np.unique(ws_tmp_tocheck)
-        if (unique_matrixvalues.size != len(self.mat_elast.keys()) or
-                np.all(np.sort(list(self.mat_elast.keys())).astype(np.uint16) != unique_matrixvalues)):
+        if not np.array_equal(unique_matrixvalues,
+                              np.sort(np.array(list(self.mat_elast.keys()), dtype=np.uint16))):
             raise Exception("All values in workspace must match the IDs in ElasticityMap.")
 
         # direction checks
