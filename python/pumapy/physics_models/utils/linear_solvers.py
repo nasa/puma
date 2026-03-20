@@ -62,6 +62,18 @@ class PropertySolver:
         elif self.solver_type == 'minres' and self.solver_type in self.allowed_solvers:
             self.x, info = minres(self.Amat, self.bvec, x0=self.initial_guess, M=self.M,
                                   tol=self.tolerance, maxiter=self.maxiter, callback=self.callback)
+            # MINRES tol controls backward error ||r||/(||A||*||x||), not ||r||/||b||.
+            # For ill-conditioned systems this can be much looser than expected.
+            if info == 0:
+                b = self.bvec if isinstance(self.bvec, np.ndarray) else np.asarray(self.bvec).ravel()
+                bnorm = np.linalg.norm(b)
+                if bnorm > 0:
+                    rel_res = np.linalg.norm(self.Amat @ self.x - b) / bnorm
+                    if rel_res > 100 * self.tolerance:
+                        print_warning(f"MINRES converged but relative residual ({rel_res:.2e}) "
+                                      f"exceeds requested tolerance ({self.tolerance:.0e}). "
+                                      f"Consider using 'cg' or 'bicgstab' solver, or "
+                                      f"tightening the tolerance.")
 
         elif self.solver_type == 'cg' and self.solver_type in self.allowed_solvers:
             self.x, info = cg(self.Amat, self.bvec, x0=self.initial_guess, M=self.M,
