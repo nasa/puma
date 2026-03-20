@@ -327,6 +327,18 @@ class IsotropicConductivity(PropertySolver):
         if self.ws.len_x() < 3 or self.ws.len_y() < 3 or self.ws.len_z() < 3:
             raise Exception("Workspace must be at least 3x3x3 for Conductivity finite volume solvers.")
 
+        # cond_map coverage check
+        ws_tmp_tocheck = self.ws.matrix.copy()
+        covered_ids = set()
+        for i in range(self.cond_map.get_size()):
+            low, high, _ = self.cond_map.get_material(i)
+            covered_ids.add(np.uint16(low))
+            ws_tmp_tocheck[np.logical_and(self.ws.matrix >= low, self.ws.matrix <= high)] = low
+        unique_matrixvalues = np.unique(ws_tmp_tocheck)
+        if not np.array_equal(unique_matrixvalues,
+                              np.sort(np.array(list(covered_ids), dtype=np.uint16))):
+            raise Exception("All values in workspace must be included in IsotropicConductivityMap.")
+
         # direction and prescribed_bc checks
         if self.direction != '':
             if self.direction.lower() in ['x', 'y', 'z']:

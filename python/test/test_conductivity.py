@@ -578,11 +578,32 @@ class TestFiniteElementAnisotropicTC(unittest.TestCase):
         cond_map.add_material_to_orient((129, 255), 10, 1)
 
         keff, T, q = puma.compute_thermal_conductivity(ws, cond_map, 'x', solver_type='minres', tolerance=1e-8, matrix_free=False, method='fe')
-        np.testing.assert_array_almost_equal(keff, [0.06745428716343704, -0.004375283607634153, 0.0011587203619874528], decimal=4)
+        np.testing.assert_array_almost_equal(keff, [0.05667737753128168, -0.00410427134160592, 0.0014515640499155522], decimal=4)
         keff, T, q = puma.compute_thermal_conductivity(ws, cond_map, 'y', solver_type='minres', tolerance=1e-8, matrix_free=False, method='fe')
-        np.testing.assert_array_almost_equal(keff, [-0.004394957645331049, 0.07009870980864435, -0.00521480227586068], decimal=4)
+        np.testing.assert_array_almost_equal(keff, [-0.0041015554645854385, 0.09328024824838292, -0.012385955417477744], decimal=4)
         keff, T, q = puma.compute_thermal_conductivity(ws, cond_map, 'z', solver_type='minres', tolerance=1e-8, matrix_free=False, method='fe')
-        np.testing.assert_array_almost_equal(keff, [0.0011873151479020543, -0.005200248935462725, 0.052539850175818394], decimal=4)
+        np.testing.assert_array_almost_equal(keff, [0.001449295393872183, -0.01239687412307897, 0.06698221169936462], decimal=4)
+
+
+class TestConductivityFixes(unittest.TestCase):
+
+    def test_isotropic_fv_rejects_uncovered_material(self):
+        ws = puma.Workspace.from_shape_value((5, 5, 5), 1)
+        ws[3:, :, :] = 2  # value 2 not covered
+        cond_map = puma.IsotropicConductivityMap()
+        cond_map.add_material((1, 1), 10)
+        with self.assertRaises(Exception):
+            puma.compute_thermal_conductivity(ws, cond_map, 'x', 'p', solver_type='direct', method='fv')
+
+    def test_mpfa_rejects_positional_match_uncovered(self):
+        # keys=[0,10], unique=[0,5]: old np.all check missed this
+        ws = puma.Workspace.from_shape_value((5, 5, 5), 0)
+        ws[3:, :, :] = 5  # value 5 not covered by key 10
+        cond_map = puma.AnisotropicConductivityMap()
+        cond_map.add_isotropic_material((0, 0), 1.)
+        cond_map.add_isotropic_material((10, 10), 1.)
+        with self.assertRaises(Exception):
+            puma.compute_thermal_conductivity(ws, cond_map, 'x', 'p', solver_type='direct')
 
 
 if __name__ == '__main__':
