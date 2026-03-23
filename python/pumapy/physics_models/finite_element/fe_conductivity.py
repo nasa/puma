@@ -44,7 +44,7 @@ class ConductivityFE(PropertySolver):
 
     def compute(self):
         t = Timer()
-        estimate_max_memory("elasticity_fe", self.ws.matrix.shape, self.solver_type, self.need_to_orient, mf=self.matrix_free)
+        estimate_max_memory("conductivity_fe", self.ws.matrix.shape, self.solver_type, self.need_to_orient, mf=self.matrix_free)
         self.initialize()
         self.compute_rhs()
         self.assemble_Amatrix()
@@ -165,7 +165,7 @@ class ConductivityFE(PropertySolver):
         print("Done")
 
     def compute_effective_coefficient(self):
-        print("Computing stresses ... ", flush=True, end='')
+        print("Computing heat fluxes ... ", flush=True, end='')
 
         if self.matrix_free and self.solver_type != 'direct' and not self.need_to_orient:
             del self.m_K
