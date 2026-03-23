@@ -9,7 +9,7 @@ Computational Materials Science, 219, p.112021.
 from pumapy.utilities.timer import Timer
 from pumapy.physics_models.utils.linear_solvers import PropertySolver
 from pumapy.utilities.generic_checks import estimate_max_memory
-from pumapy.physics_models.utils.property_maps import AnisotropicConductivityMap
+from pumapy.physics_models.utils.property_maps import AnisotropicConductivityMap, IsotropicConductivityMap
 from scipy.sparse import coo_matrix
 from scipy.sparse.linalg import LinearOperator
 import numpy as np
@@ -17,7 +17,7 @@ import numpy as np
 
 class ConductivityFE(PropertySolver):
 
-    def __init__(self, workspace, cond_map, direction, tolerance, maxiter, solver_type, display_iter, matrix_free):
+    def __init__(self, workspace, cond_map, direction, side_bc, tolerance, maxiter, solver_type, display_iter, matrix_free):
 
         allowed_solvers = ['minres', 'direct', 'bicgstab', 'gmres']
         super().__init__(workspace, solver_type, allowed_solvers, tolerance, maxiter, display_iter)
@@ -25,6 +25,7 @@ class ConductivityFE(PropertySolver):
         self.cond_map = cond_map
         self.matrix_free = matrix_free
         self.direction = direction
+        self.side_bc = side_bc
         self.voxlength = self.ws.voxel_length
         self.len_x, self.len_y, self.len_z = self.ws.matrix.shape
         self.mat_cond = dict()
@@ -321,11 +322,15 @@ class ConductivityFE(PropertySolver):
 
     def error_check(self):
         # cond_map checks
-        if not isinstance(self.cond_map, AnisotropicConductivityMap):
-            raise Exception("cond_map has to be an AnisotropicConductivityMap object when method='fe'.")
+        if not isinstance(self.cond_map, (AnisotropicConductivityMap, IsotropicConductivityMap)):
+            raise Exception("cond_map has to be an AnisotropicConductivityMap or IsotropicConductivityMap object.")
         ws_tmp_tocheck = self.ws.matrix.copy()
         for i in range(self.cond_map.get_size()):
             low, high, k = self.cond_map.get_material(i)
+            if isinstance(k, (int, float)):
+                # Convert scalar isotropic conductivity to 6-component anisotropic format.
+                # For isotropic materials, method='fv' is recommended for better performance.
+                k = (k, k, k, 0., 0., 0.)
             self.mat_cond[low] = k
 
             if len(k) == 2:
@@ -348,3 +353,11 @@ class ConductivityFE(PropertySolver):
             self.direction = self.direction.lower()
         else:
             raise Exception("Invalid simulation direction, it can only be 'x', 'y', 'z'.")
+
+        # side_bc checks
+        if self.side_bc.lower() in ["periodic", "p"]:
+            self.side_bc = "p"
+        elif self.side_bc.lower() in ["symmetric", "s"]:
+            raise Exception("FE solver only supports periodic boundary conditions. Use method='fv' for symmetric BCs.")
+        else:
+            raise Exception("Invalid side boundary conditions.")
