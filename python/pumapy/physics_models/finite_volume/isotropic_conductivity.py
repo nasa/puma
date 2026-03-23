@@ -152,6 +152,7 @@ class IsotropicConductivity(PropertySolver):
         self.kf_i = (- roll_xm * self.cond / (roll_xm + self.cond) - roll_xp * self.cond / (roll_xp + self.cond)
                      - roll_ym * self.cond / (roll_ym + self.cond) - roll_yp * self.cond / (roll_yp + self.cond)
                      - roll_zm * self.cond / (roll_zm + self.cond) - roll_zp * self.cond / (roll_zp + self.cond))
+        np.nan_to_num(self.kf_i, copy=False, nan=0.0)
         if self.bc_check==1:
             self.kf_i[self.prescribed_bc != np.Inf] = 1
         if self.domain_bc_check == 1:
@@ -165,6 +166,7 @@ class IsotropicConductivity(PropertySolver):
 
         self.kf_ixm = np.copy(self.cond)
         self.kf_ixm = (roll_xm * self.cond / (roll_xm + self.cond))
+        np.nan_to_num(self.kf_ixm, copy=False, nan=0.0)
         if self.bc_check==1:
             self.kf_ixm[self.prescribed_bc != np.Inf] = 0
         if self.domain_bc_check == 1:
@@ -173,6 +175,7 @@ class IsotropicConductivity(PropertySolver):
 
         self.kf_ixp = np.copy(self.cond)
         self.kf_ixp = (roll_xp * self.cond / (roll_xp + self.cond))
+        np.nan_to_num(self.kf_ixp, copy=False, nan=0.0)
         if self.bc_check==1:
             self.kf_ixp[self.prescribed_bc != np.Inf] = 0
         if self.domain_bc_check == 1:
@@ -181,6 +184,7 @@ class IsotropicConductivity(PropertySolver):
 
         self.kf_iym = np.copy(self.cond)
         self.kf_iym = (roll_ym * self.cond / (roll_ym + self.cond))
+        np.nan_to_num(self.kf_iym, copy=False, nan=0.0)
         if self.bc_check==1:
             self.kf_iym[self.prescribed_bc != np.Inf] = 0
         if self.domain_bc_check == 1:
@@ -189,6 +193,7 @@ class IsotropicConductivity(PropertySolver):
 
         self.kf_iyp = np.copy(self.cond)
         self.kf_iyp = (roll_yp * self.cond / (roll_yp + self.cond))
+        np.nan_to_num(self.kf_iyp, copy=False, nan=0.0)
         if self.bc_check==1:
             self.kf_iyp[self.prescribed_bc != np.Inf] = 0
         if self.domain_bc_check == 1:
@@ -197,6 +202,7 @@ class IsotropicConductivity(PropertySolver):
 
         self.kf_izm = np.copy(self.cond)
         self.kf_izm = (roll_zm * self.cond / (roll_zm + self.cond))
+        np.nan_to_num(self.kf_izm, copy=False, nan=0.0)
         if self.bc_check==1:
             self.kf_izm[self.prescribed_bc != np.Inf] = 0
         if self.domain_bc_check == 1:
@@ -205,6 +211,7 @@ class IsotropicConductivity(PropertySolver):
 
         self.kf_izp = np.copy(self.cond)
         self.kf_izp = (roll_zp * self.cond / (roll_zp + self.cond))
+        np.nan_to_num(self.kf_izp, copy=False, nan=0.0)
         if self.bc_check==1:
             self.kf_izp[self.prescribed_bc != np.Inf] = 0
         if self.domain_bc_check == 1:
@@ -349,7 +356,7 @@ class IsotropicConductivity(PropertySolver):
                 print_warning(f"{self.direction} Direction specified, prescribed_bc ignored.")
         else:
             if not isinstance(self.prescribed_bc, IsotropicConductivityBC):
-                raise Exception("If prescribed_bc provided, the object needs to be a puma.AnisotropicConductivityBC object.")
+                raise Exception("If prescribed_bc provided, the object needs to be a puma.IsotropicConductivityBC object.")
 
         if self.tolerance > 1e-4:
             print_warning(f"{self.tolerance} tolerance value is large. 1e-4 or smaller is recommended")

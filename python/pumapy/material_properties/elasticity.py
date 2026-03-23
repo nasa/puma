@@ -69,6 +69,9 @@ def compute_elasticity(workspace, elast_map, direction, side_bc='p', tolerance=1
         raise Exception("Workspace must be a puma.Workspace.")
     if not isinstance(elast_map, ElasticityMap):
         raise Exception("elast_map has to be an ElasticityMap")
+    if not isinstance(direction, str):
+        raise Exception("direction must be a string ('x', 'y', 'z', 'yz', 'xz', 'xy').")
+    direction = direction.lower()
 
     if method == "fv":
         solver = Elasticity(workspace, elast_map, direction, side_bc, tolerance, maxiter, solver_type, display_iter, dirichlet_bc=None)

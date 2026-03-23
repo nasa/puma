@@ -75,6 +75,10 @@ def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', pr
         >>> # export_conductivity_fields_vti("path/to/folder", ws, T_z, q_z)  # to export fields
     """
 
+    if not isinstance(direction, str):
+        raise Exception("direction must be a string ('x', 'y', 'z', or '' for prescribed_bc).")
+    direction = direction.lower()
+
     if method == "fv":
         if isinstance(cond_map, IsotropicConductivityMap):
             solver = IsotropicConductivity(workspace, cond_map, direction, side_bc, prescribed_bc, tolerance, maxiter,
