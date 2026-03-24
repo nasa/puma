@@ -222,6 +222,8 @@ class IsotropicConductivity(PropertySolver):
         if not self.matrix_free or self.solver_type == "direct":
             self._row, self._col, self._data = setup_matrices_cy(self.cond.flatten('F'), self.len_x, self.len_y, self.len_z, self.domain_bc_check,
                                                                  self.bc_check, self.prescribed_bc, self.side_bc)
+            # Guard against 0/0 NaN from harmonic mean when both neighbors have k=0
+            np.nan_to_num(self._data, copy=False, nan=0.0)
             del self.prescribed_bc
             self.Amat = coo_matrix((self._data, (self._row, self._col)), shape=(self.len_xyz, self.len_xyz)).tocsr()
             del self._data, self._row, self._col
@@ -285,26 +287,29 @@ class IsotropicConductivity(PropertySolver):
         self.T = self.x.reshape([self.len_x, self.len_y, self.len_z], order='F')
         del self.x
 
-        if self.direction == 'y':
-            self.T = self.T.transpose(1, 0, 2)
-            self.cond = self.cond.transpose(1, 0, 2)
-            self.len_x = self.T.shape[0]
-            self.len_y = self.T.shape[1]
-            self.len_z = self.T.shape[2]
-        elif self.direction == 'z':
-            self.T = self.T.transpose(2, 1, 0)
-            self.cond = self.cond.transpose(2, 1, 0)
-            self.len_x = self.T.shape[0]
-            self.len_y = self.T.shape[1]
-            self.len_z = self.T.shape[2]
-
+        # Compute flux in the transposed domain where x is always the loading direction.
+        # compute_flux skips x boundaries (Dirichlet) and wraps y/z for periodic side BCs.
         print("Computing flux from converged temperature field ... ", end='')
-        flux_x, flux_y, flux_z, self.q = compute_flux(self.T, self.cond, self.len_x, self.len_y, self.len_z)
+        flux_x, flux_y, flux_z, self.q = compute_flux(self.T, self.cond, self.len_x, self.len_y, self.len_z, self.side_bc)
         print("Done")
 
         self.keff[0] = flux_x * (self.len_x - 1)
         self.keff[1] = flux_y * (self.len_y - 1)
         self.keff[2] = flux_z * (self.len_z - 1)
+
+        # Un-transpose T, cond, q and keff back to original orientation
+        if self.direction == 'y':
+            self.T = self.T.transpose(1, 0, 2)
+            self.cond = self.cond.transpose(1, 0, 2)
+            self.q = self.q.transpose(1, 0, 2, 3)[:, :, :, [1, 0, 2]]
+            self.keff[0], self.keff[1] = self.keff[1], self.keff[0]
+            self.len_x, self.len_y = self.len_y, self.len_x
+        elif self.direction == 'z':
+            self.T = self.T.transpose(2, 1, 0)
+            self.cond = self.cond.transpose(2, 1, 0)
+            self.q = self.q.transpose(2, 1, 0, 3)[:, :, :, [2, 1, 0]]
+            self.keff[0], self.keff[2] = self.keff[2], self.keff[0]
+            self.len_x, self.len_z = self.len_z, self.len_x
 
         # making the flux have the correct spacial units
         self.q /= self.ws.voxel_length

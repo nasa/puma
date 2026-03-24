@@ -14,7 +14,7 @@ def index_at_p(int index, int size):
     return index
 
 
-def index_at_s(index, size):
+def index_at_s(int index, int size):
     if index == -1:
         return 0
     elif index == size:
