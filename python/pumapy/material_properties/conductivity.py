@@ -11,6 +11,7 @@ from pumapy.physics_models.utils.property_maps import IsotropicConductivityMap, 
 from pumapy.physics_models.finite_element.fe_conductivity import ConductivityFE
 from pumapy.io.output import export_vti
 from pumapy.utilities.workspace import Workspace
+from pumapy.utilities.logger import print_warning
 import numpy as np
 import pyvista as pv
 
@@ -75,6 +76,10 @@ def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', pr
         >>> # export_conductivity_fields_vti("path/to/folder", ws, T_z, q_z)  # to export fields
     """
 
+    if not isinstance(direction, str):
+        raise Exception("direction must be a string ('x', 'y', 'z', or '' for prescribed_bc).")
+    direction = direction.lower()
+
     if method == "fv":
         if isinstance(cond_map, IsotropicConductivityMap):
             solver = IsotropicConductivity(workspace, cond_map, direction, side_bc, prescribed_bc, tolerance, maxiter,
@@ -84,10 +89,18 @@ def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', pr
                                              solver_type, display_iter)
         else:
             raise Exception("cond_map has to be an IsotropicConductivityMap or AnisotropicConductivityMap")
+    elif method == "fv-mpfa":
+        if isinstance(cond_map, IsotropicConductivityMap):
+            print_warning("For isotropic materials, method='fv' is recommended for better performance.")
+        solver = AnisotropicConductivity(workspace, cond_map, direction, side_bc, prescribed_bc, tolerance, maxiter,
+                                         solver_type, display_iter)
     elif method == "fe":
-        solver = ConductivityFE(workspace, cond_map, direction, tolerance, maxiter, solver_type, display_iter, matrix_free)
+        if isinstance(cond_map, IsotropicConductivityMap):
+            print_warning("For isotropic materials, method='fv' is recommended for better performance.")
+        solver = ConductivityFE(workspace, cond_map, direction, side_bc, tolerance, maxiter, solver_type, display_iter, matrix_free)
     else:
-        raise Exception("The method can only be set as 'fv' (i.e. finite volume, either isotropic or MPFA) or 'fe' (i.e. Q1-Q1 EBE finite element)")
+        raise Exception("The method can only be set as 'fv' (finite volume, isotropic or MPFA based on map type), "
+                        "'fv-mpfa' (force MPFA), or 'fe' (Q1-Q1 EBE finite element).")
 
     solver.error_check()
 

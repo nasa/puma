@@ -606,5 +606,57 @@ class TestConductivityFixes(unittest.TestCase):
             puma.compute_thermal_conductivity(ws, cond_map, 'x', 'p', solver_type='direct')
 
 
+class TestConductivityFixes(unittest.TestCase):
+
+    def test_isotropic_map_all_methods(self):
+        ws = puma.Workspace.from_shape_value((10, 10, 10), 1)
+        ws[5:, :, :] = 2
+        iso_map = puma.IsotropicConductivityMap()
+        iso_map.add_material((1, 1), 10)
+        iso_map.add_material((2, 2), 1)
+        keff_fv, _, _ = puma.compute_thermal_conductivity(
+            ws.copy(), iso_map, 'x', 'p', solver_type='direct', method='fv')
+        keff_fe, _, _ = puma.compute_thermal_conductivity(
+            ws.copy(), iso_map, 'x', 'p', solver_type='direct', method='fe')
+        keff_mpfa, _, _ = puma.compute_thermal_conductivity(
+            ws.copy(), iso_map, 'x', 'p', solver_type='direct', method='fv-mpfa')
+        np.testing.assert_almost_equal(keff_fv[0], keff_fe[0], decimal=4,
+                                       err_msg='FV vs FE')
+        np.testing.assert_almost_equal(keff_fv[0], keff_mpfa[0], decimal=4,
+                                       err_msg='FV vs MPFA')
+
+    def test_laminate_against_exact_analytical(self):
+        aniso_map = puma.AnisotropicConductivityMap()
+        aniso_map.add_material((1, 1), 10, 5, 8, 0, 0, 0)
+        aniso_map.add_material((2, 2), 2, 7, 3, 0, 0, 0)
+        kx_exact = 2 * 10 * 2 / (10 + 2)  # Reuss (series)
+        ky_exact = (5 + 7) / 2             # Voigt (parallel)
+        kz_exact = (8 + 3) / 2             # Voigt (parallel)
+        for method, rtol in [('fe', 1e-10), ('fv', 1e-10)]:
+            keff = np.zeros(3)
+            for i, d in enumerate(['x', 'y', 'z']):
+                ws = puma.Workspace.from_shape_value((10, 10, 10), 1)
+                ws[5:, :, :] = 2
+                k, _, _ = puma.compute_thermal_conductivity(
+                    ws, aniso_map, d, 'p', solver_type='direct', method=method)
+                keff[i] = k[i]
+            np.testing.assert_allclose(keff, [kx_exact, ky_exact, kz_exact], rtol=rtol,
+                                       err_msg=f"method='{method}'")
+
+    def test_palindromic_laminate_symmetric_equals_periodic(self):
+        ws = puma.Workspace.from_shape_value((12, 12, 12), 1)
+        ws[:, :, 3:9] = 2
+        cond_map = puma.IsotropicConductivityMap()
+        cond_map.add_material((1, 1), 10)
+        cond_map.add_material((2, 2), 1)
+        for d in ['x', 'y', 'z']:
+            keff_p, _, _ = puma.compute_thermal_conductivity(
+                ws.copy(), cond_map, d, 'p', solver_type='direct', method='fv')
+            keff_s, _, _ = puma.compute_thermal_conductivity(
+                ws.copy(), cond_map, d, 's', solver_type='direct', method='fv')
+            np.testing.assert_allclose(keff_p, keff_s, atol=1e-10,
+                                       err_msg=f"direction='{d}'")
+
+
 if __name__ == '__main__':
     unittest.main()

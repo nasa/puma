@@ -80,7 +80,7 @@ def estimate_max_memory(material_property, workspace_shape, solver_type='iterati
 
     # missing properties: 'orientation', 'radiation'
     mat_properties = ['anisotropic_conductivity', 'isotropic_conductivity', 'tortuosity', 'elasticity', 'elasticity_fe',
-                      'permeability']
+                      'conductivity_fe', 'permeability']
 
     if material_property not in mat_properties:
         raise Exception(f"material_property input can only be one of the following types: {mat_properties}")
@@ -165,10 +165,13 @@ def estimate_max_memory(material_property, workspace_shape, solver_type='iterati
         else:
             total_bytes += (16 * n_elems + 64 * n_nodes + 5 * 64 * n_dofs) / 8
 
-    elif material_property == "elasticity_fe":
+    elif material_property in ["elasticity_fe", "conductivity_fe"]:
 
         n_elems = len_x * len_y * len_z
-        n_dofs = n_elems * 3
+        if material_property == "elasticity_fe":
+            n_dofs = n_elems * 3
+        else:
+            n_dofs = n_elems
         n_nodes = (len_x + 1) * (len_y + 1) * (len_z + 1)
 
         if mf == False or solver_type == 'direct' or need_to_orient:

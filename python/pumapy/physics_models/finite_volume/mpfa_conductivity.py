@@ -402,6 +402,10 @@ class AnisotropicConductivity(PropertySolver):
         ws_tmp_tocheck = self.ws.matrix.copy()
         for i in range(self.cond_map.get_size()):
             low, high, k = self.cond_map.get_material(i)
+            if isinstance(k, (int, float)):
+                # Convert scalar isotropic conductivity to 6-component anisotropic format.
+                # For isotropic materials, method='fv' is recommended for better performance.
+                k = (k, k, k, 0., 0., 0.)
             self.mat_cond[low] = np.array(k)
             if len(k) == 2:
                 self.need_to_orient = True
