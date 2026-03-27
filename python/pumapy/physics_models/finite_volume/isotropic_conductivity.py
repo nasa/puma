@@ -99,7 +99,7 @@ class IsotropicConductivity(PropertySolver):
             for i in range(self.len_x):
                 for j in range(self.len_y):
                     for k in range(self.len_z):
-                        if self.prescribed_bc.dirichlet[i, j, k] != np.Inf:
+                        if self.prescribed_bc.dirichlet[i, j, k] != np.inf:
                             bsq[i, j, k] = self.prescribed_bc.dirichlet[i, j, k]
 
             self.prescribed_bc = self.prescribed_bc.dirichlet  # because of cython, cannot pass object
@@ -109,7 +109,7 @@ class IsotropicConductivity(PropertySolver):
         else:
             self.bc_check = 0
             self.domain_bc_check = 1
-            self.prescribed_bc = np.full(self._matrix.shape, np.Inf, dtype=float)
+            self.prescribed_bc = np.full(self._matrix.shape, np.inf, dtype=float)
             bsq[-1, :, :] = 1
 
         # check for zero conductivity
@@ -154,7 +154,7 @@ class IsotropicConductivity(PropertySolver):
                      - roll_zm * self.cond / (roll_zm + self.cond) - roll_zp * self.cond / (roll_zp + self.cond))
         np.nan_to_num(self.kf_i, copy=False, nan=0.0)
         if self.bc_check==1:
-            self.kf_i[self.prescribed_bc != np.Inf] = 1
+            self.kf_i[self.prescribed_bc != np.inf] = 1
         if self.domain_bc_check == 1:
             self.kf_i[[0,X-1],:,:] = 1
         self.kf_i = self.kf_i.flatten('F')
@@ -168,7 +168,7 @@ class IsotropicConductivity(PropertySolver):
         self.kf_ixm = (roll_xm * self.cond / (roll_xm + self.cond))
         np.nan_to_num(self.kf_ixm, copy=False, nan=0.0)
         if self.bc_check==1:
-            self.kf_ixm[self.prescribed_bc != np.Inf] = 0
+            self.kf_ixm[self.prescribed_bc != np.inf] = 0
         if self.domain_bc_check == 1:
             self.kf_ixm[[0, X - 1], :, :] = 0
         self.kf_ixm = self.kf_ixm.flatten('F')
@@ -177,7 +177,7 @@ class IsotropicConductivity(PropertySolver):
         self.kf_ixp = (roll_xp * self.cond / (roll_xp + self.cond))
         np.nan_to_num(self.kf_ixp, copy=False, nan=0.0)
         if self.bc_check==1:
-            self.kf_ixp[self.prescribed_bc != np.Inf] = 0
+            self.kf_ixp[self.prescribed_bc != np.inf] = 0
         if self.domain_bc_check == 1:
             self.kf_ixp[[0, X - 1], :, :] = 0
         self.kf_ixp = self.kf_ixp.flatten('F')
@@ -186,7 +186,7 @@ class IsotropicConductivity(PropertySolver):
         self.kf_iym = (roll_ym * self.cond / (roll_ym + self.cond))
         np.nan_to_num(self.kf_iym, copy=False, nan=0.0)
         if self.bc_check==1:
-            self.kf_iym[self.prescribed_bc != np.Inf] = 0
+            self.kf_iym[self.prescribed_bc != np.inf] = 0
         if self.domain_bc_check == 1:
             self.kf_iym[[0, X - 1], :, :] = 0
         self.kf_iym = self.kf_iym.flatten('F')
@@ -195,7 +195,7 @@ class IsotropicConductivity(PropertySolver):
         self.kf_iyp = (roll_yp * self.cond / (roll_yp + self.cond))
         np.nan_to_num(self.kf_iyp, copy=False, nan=0.0)
         if self.bc_check==1:
-            self.kf_iyp[self.prescribed_bc != np.Inf] = 0
+            self.kf_iyp[self.prescribed_bc != np.inf] = 0
         if self.domain_bc_check == 1:
             self.kf_iyp[[0, X - 1], :, :] = 0
         self.kf_iyp = self.kf_iyp.flatten('F')
@@ -204,7 +204,7 @@ class IsotropicConductivity(PropertySolver):
         self.kf_izm = (roll_zm * self.cond / (roll_zm + self.cond))
         np.nan_to_num(self.kf_izm, copy=False, nan=0.0)
         if self.bc_check==1:
-            self.kf_izm[self.prescribed_bc != np.Inf] = 0
+            self.kf_izm[self.prescribed_bc != np.inf] = 0
         if self.domain_bc_check == 1:
             self.kf_izm[[0, X - 1], :, :] = 0
         self.kf_izm = self.kf_izm.flatten('F')
@@ -213,7 +213,7 @@ class IsotropicConductivity(PropertySolver):
         self.kf_izp = (roll_zp * self.cond / (roll_zp + self.cond))
         np.nan_to_num(self.kf_izp, copy=False, nan=0.0)
         if self.bc_check==1:
-            self.kf_izp[self.prescribed_bc != np.Inf] = 0
+            self.kf_izp[self.prescribed_bc != np.inf] = 0
         if self.domain_bc_check == 1:
             self.kf_izp[[0, X - 1], :, :] = 0
         self.kf_izp = self.kf_izp.flatten('F')

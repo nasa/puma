@@ -230,7 +230,7 @@ def warp_elasticity_fields(workspace, u, s, t, scale_factor=1, show_original=0.,
 
     if rm_id is not None:
         gas_mask = ws == rm_id
-        orientation[gas_mask] = np.NAN
+        orientation[gas_mask] = np.nan
 
     x = np.linspace(0, orientation.shape[0] - 1, orientation.shape[0])
     y = np.linspace(0, orientation.shape[1] - 1, orientation.shape[1])
@@ -318,9 +318,9 @@ def plot_elasticity_fields(workspace, u, s, t, show_cbar=True, show_edges=False,
     t_cp = t.copy()
     if rm_id is not None:
         gas_mask = ws == rm_id
-        u_cp[gas_mask] = np.NAN
-        s_cp[gas_mask] = np.NAN
-        t_cp[gas_mask] = np.NAN
+        u_cp[gas_mask] = np.nan
+        s_cp[gas_mask] = np.nan
+        t_cp[gas_mask] = np.nan
 
     grid = pv.ImageData()
     grid.dimensions = np.array(ws.shape) + 1

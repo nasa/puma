@@ -197,8 +197,8 @@ def plot_conductivity_fields(workspace, T, q, show_cbar=True, show_edges=False, 
     q_cp = q.copy()
     if rm_id is not None:
         gas_mask = ws == rm_id
-        T_cp[gas_mask] = np.NAN
-        q_cp[gas_mask] = np.NAN
+        T_cp[gas_mask] = np.nan
+        q_cp[gas_mask] = np.nan
 
     grid = pv.ImageData()
     grid.dimensions = np.array(ws.shape) + 1
