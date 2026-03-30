@@ -55,8 +55,10 @@ class ElasticityFE(PropertySolver):
         self.assemble_Amatrix()
         if self.solver_type != 'direct' and hasattr(self.Amat, 'diagonal'):
             d = self.Amat.diagonal()
-            d[d == 0] = 1.0
-            self.M = diags(1. / d, 0).tocsr()
+            dmax = np.max(np.abs(d))
+            if dmax > 0:
+                d[np.abs(d) < 1e-12 * dmax] = dmax
+                self.M = diags(1. / d, 0).tocsr()
         print("Time to assemble matrices: ", t.elapsed()); t.reset()
         super().solve()
         print("Time to solve: ", t.elapsed())
