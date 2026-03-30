@@ -14,7 +14,7 @@ class IsotropicConductivity(PropertySolver):
 
     def __init__(self, workspace, cond_map, direction, side_bc, prescribed_bc, tolerance, maxiter, solver_type,
                  display_iter, matrix_free):
-        allowed_solvers = ['direct', 'gmres', 'bicgstab', 'cg']
+        allowed_solvers = ['bicgstab', 'direct', 'gmres', 'cg']
         super().__init__(workspace, solver_type, allowed_solvers, tolerance, maxiter, display_iter)
         self._bc_func = None
         self.cond = np.zeros([1, 1, 1])

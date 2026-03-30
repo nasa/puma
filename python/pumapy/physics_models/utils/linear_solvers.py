@@ -51,14 +51,20 @@ class PropertySolver:
                 self.x = self.x.toarray()
         else:  # in order to use UMFPACK in spsolve, bvec needs to be a sparse matrix
             if not isinstance(self.bvec, np.ndarray):
-                self.bvec = self.bvec.todense()
+                self.bvec = np.asarray(self.bvec.todense()).ravel()
+            # Near-zero RHS (FE assembly noise) has trivial solution x=0
+            if np.linalg.norm(self.bvec) < 1e-12:
+                self.x = np.zeros(self.bvec.shape[0])
+                if self.del_matrices:
+                    del self.Amat, self.bvec, self.initial_guess, self.M
+                print(" ... Done (zero RHS)")
+                return
             print()
 
         # iterative solvers
         if self.solver_type == 'gmres' and self.solver_type in self.allowed_solvers:
             self.x, info = gmres(self.Amat, self.bvec, x0=self.initial_guess, M=self.M,
-                                 rtol=self.tolerance, atol=self.tolerance,
-                                 maxiter=self.maxiter,
+                                 rtol=self.tolerance, maxiter=self.maxiter,
                                  callback=self.callback, callback_type='pr_norm')
 
         elif self.solver_type == 'minres' and self.solver_type in self.allowed_solvers:
@@ -67,10 +73,9 @@ class PropertySolver:
             # MINRES rtol controls backward error ||r||/(||A||*||x||), not ||r||/||b||.
             # For ill-conditioned systems this can be much looser than expected.
             if info == 0:
-                b = self.bvec if isinstance(self.bvec, np.ndarray) else np.asarray(self.bvec).ravel()
-                bnorm = np.linalg.norm(b)
+                bnorm = np.linalg.norm(self.bvec)
                 if bnorm > 0:
-                    rel_res = np.linalg.norm(self.Amat @ self.x - b) / bnorm
+                    rel_res = np.linalg.norm(self.Amat @ self.x - self.bvec) / bnorm
                     if rel_res > 100 * self.tolerance:
                         print_warning(f"MINRES converged but relative residual ({rel_res:.2e}) "
                                       f"exceeds requested tolerance ({self.tolerance:.0e}). "
@@ -79,13 +84,11 @@ class PropertySolver:
 
         elif self.solver_type == 'cg' and self.solver_type in self.allowed_solvers:
             self.x, info = cg(self.Amat, self.bvec, x0=self.initial_guess, M=self.M,
-                              rtol=self.tolerance, atol=self.tolerance,
-                              maxiter=self.maxiter, callback=self.callback)
+                              rtol=self.tolerance, maxiter=self.maxiter, callback=self.callback)
 
         elif self.solver_type == 'bicgstab' and self.solver_type in self.allowed_solvers:
             self.x, info = bicgstab(self.Amat, self.bvec, x0=self.initial_guess, M=self.M,
-                                    rtol=self.tolerance, atol=self.tolerance,
-                                    maxiter=self.maxiter, callback=self.callback)
+                                    rtol=self.tolerance, maxiter=self.maxiter, callback=self.callback)
 
         if info > 0:
             raise Exception("Convergence to tolerance not achieved.")
