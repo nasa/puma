@@ -17,7 +17,7 @@ import pyvista as pv
 
 
 def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', prescribed_bc=None, tolerance=1e-5,
-                                 maxiter=10000, solver_type='bicgstab', display_iter=True, method="fv", matrix_free=True):
+                                 maxiter=10000, solver_type=None, display_iter=True, method="fv", matrix_free=True):
     """ Compute the thermal conductivity
 
         :param workspace: domain
@@ -36,13 +36,16 @@ def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', pr
         :type tolerance: float
         :param maxiter: maximum Iterations for solver
         :type maxiter: int
-        :param solver_type: solver type, options: 'bicgstab' (default), 'cg', 'gmres', 'minres' (only for method='fe'), 'direct'
+        :param solver_type: solver type (default: 'cg' for method='fe', 'bicgstab' for method='fv').
+            Options: 'cg', 'bicgstab', 'gmres', 'minres' (only for method='fe'), 'direct'.
+            Avoid 'minres' for high-contrast materials (>100:1): its backward-error convergence criterion
+            can give inaccurate results for ill-conditioned systems. Avoid 'bicgstab' for method='fe':
+            it can fail or converge very slowly, especially with matrix_free=True
         :type solver_type: string
         :param display_iter: display iterations and residual
         :type display_iter: bool
         :param method: whether to use finite volume solver ('fv', either isotropic solver if IsotropicConductivityMap
-            is passed, or mpfa if AnisotropicConductivityMap) or finite element Q1-Q1 EBE solver ('fe'). For the latter method,
-            it is recommended to use solver_type='minres' as lighter and faster
+            is passed, or mpfa if AnisotropicConductivityMap) or finite element Q1-Q1 EBE solver ('fe')
         :type method: string
         :param matrix_free: if True, then use matrix-free method if possible (only available for fv isotropic solver or
             for fe solver when the solver type is not 'direct')
@@ -80,6 +83,9 @@ def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', pr
         raise Exception("direction must be a string ('x', 'y', 'z', or '' for prescribed_bc).")
     direction = direction.lower()
 
+    if solver_type is None:
+        solver_type = 'cg' if method == 'fe' else 'bicgstab'
+
     if method == "fv":
         if isinstance(cond_map, IsotropicConductivityMap):
             solver = IsotropicConductivity(workspace, cond_map, direction, side_bc, prescribed_bc, tolerance, maxiter,
@@ -115,7 +121,7 @@ def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', pr
 
 
 def compute_electrical_conductivity(workspace, cond_map, direction, side_bc='p', prescribed_bc=None, tolerance=1e-5,
-                                    maxiter=10000, solver_type='bicgstab', display_iter=True, method="fv", matrix_free=True):
+                                    maxiter=10000, solver_type=None, display_iter=True, method="fv", matrix_free=True):
     """ Compute the electrical conductivity
 
         :param workspace: domain
@@ -134,13 +140,16 @@ def compute_electrical_conductivity(workspace, cond_map, direction, side_bc='p',
         :type tolerance: float
         :param maxiter: maximum Iterations for solver
         :type maxiter: int
-        :param solver_type: solver type, options: 'bicgstab' (default), 'cg', 'gmres', 'minres' (only for method='fe'), 'direct'
+        :param solver_type: solver type (default: 'cg' for method='fe', 'bicgstab' for method='fv').
+            Options: 'cg', 'bicgstab', 'gmres', 'minres' (only for method='fe'), 'direct'.
+            Avoid 'minres' for high-contrast materials (>100:1): its backward-error convergence criterion
+            can give inaccurate results for ill-conditioned systems. Avoid 'bicgstab' for method='fe':
+            it can fail or converge very slowly, especially with matrix_free=True
         :type solver_type: string
         :param display_iter: display iterations and residual
         :type display_iter: bool
         :param method: whether to use finite volume solver ('fv', either isotropic solver if IsotropicConductivityMap
-            is passed, or mpfa if AnisotropicConductivityMap) or finite element Q1-Q1 EBE solver ('fe'). For the latter method,
-            it is recommended to use solver_type='minres' as lighter and faster
+            is passed, or mpfa if AnisotropicConductivityMap) or finite element Q1-Q1 EBE solver ('fe')
         :type method: string
         :param matrix_free: if True, then use matrix-free method if possible (only available for fv isotropic solver or
             for fe solver when the solver type is not 'direct')
