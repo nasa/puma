@@ -29,16 +29,16 @@ class TestTortuosity(unittest.TestCase):
 
         n_eff, _, _, _ = puma.compute_continuum_tortuosity(self.ws_channel_x, (0, 0), 'y', side_bc='s',
                                                            solver_type='direct', matrix_free=False)
-        np.testing.assert_array_almost_equal(n_eff, [0, 0, 0], decimal=8)
+        np.testing.assert_array_equal(n_eff, [float('inf'), float('inf'), float('inf')])
 
         n_eff, _, _, _ = puma.compute_continuum_tortuosity(self.ws_channel_x, (0, 0), 'z', side_bc='s',
                                                            solver_type='direct', matrix_free=False)
-        np.testing.assert_array_almost_equal(n_eff, [0, 0, 0], decimal=8)
+        np.testing.assert_array_equal(n_eff, [float('inf'), float('inf'), float('inf')])
 
     def test_channel_y(self):
         n_eff, _, _, _ = puma.compute_continuum_tortuosity(self.ws_channel_y, (0, 0), 'x', side_bc='s',
                                                            solver_type='direct', matrix_free=False)
-        np.testing.assert_array_almost_equal(n_eff, [0, 0, 0], decimal=8)
+        np.testing.assert_array_equal(n_eff, [float('inf'), float('inf'), float('inf')])
 
         n_eff, _, _, _ = puma.compute_continuum_tortuosity(self.ws_channel_y, (0, 0), 'y', side_bc='s',
                                                            solver_type='direct', matrix_free=False)
@@ -46,16 +46,16 @@ class TestTortuosity(unittest.TestCase):
 
         n_eff, _, _, _ = puma.compute_continuum_tortuosity(self.ws_channel_y, (0, 0), 'z', side_bc='s',
                                                            solver_type='direct', matrix_free=False)
-        np.testing.assert_array_almost_equal(n_eff, [0, 0, 0], decimal=8)
+        np.testing.assert_array_equal(n_eff, [float('inf'), float('inf'), float('inf')])
 
     def test_channel_z(self):
         n_eff, _, _, _ = puma.compute_continuum_tortuosity(self.ws_channel_z, (0, 0), 'x', side_bc='s',
                                                            solver_type='direct', matrix_free=False)
-        np.testing.assert_array_almost_equal(n_eff, [0, 0, 0], decimal=8)
+        np.testing.assert_array_equal(n_eff, [float('inf'), float('inf'), float('inf')])
 
         n_eff, _, _, _ = puma.compute_continuum_tortuosity(self.ws_channel_z, (0, 0), 'y', side_bc='s',
                                                            solver_type='direct', matrix_free=False)
-        np.testing.assert_array_almost_equal(n_eff, [0, 0, 0], decimal=8)
+        np.testing.assert_array_equal(n_eff, [float('inf'), float('inf'), float('inf')])
 
         n_eff, _, _, _ = puma.compute_continuum_tortuosity(self.ws_channel_z, (0, 0), 'z', side_bc='s',
                                                            solver_type='direct', matrix_free=False)

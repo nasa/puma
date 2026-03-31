@@ -500,28 +500,28 @@ class TestFiniteElementAnisotropicTC(unittest.TestCase):
         keff, T, _ = puma.compute_thermal_conductivity(self.ws_matSeriesInz, self.cond_map_matSeries, 'z', solver_type='direct', method='fe')
         np.testing.assert_array_almost_equal(keff, [0.3, 0.5, 1.818181818])
 
-    def test_matSeriesInx_x_sym(self):
-        keff, T, _ = puma.compute_thermal_conductivity(self.ws_matSeriesInx, self.cond_map_matSeries, 'x', solver_type='direct', method='fe')
-        np.testing.assert_array_almost_equal(keff, [1.818181818, 0.2, 0.3])
+    def test_matSeriesInx_x_per_cg_mf(self):
+        keff, T, _ = puma.compute_thermal_conductivity(self.ws_matSeriesInx, self.cond_map_matSeries, 'x', solver_type='cg', tolerance=1e-6, method='fe', matrix_free=True)
+        np.testing.assert_array_almost_equal(keff, [1.818181818, 0.2, 0.3], decimal=4)
 
-    def test_matSeriesInx_x_sym_bicgstab(self):
+    def test_matSeriesInx_y_per_cg_mf(self):
+        keff, T, _ = puma.compute_thermal_conductivity(self.ws_matSeriesInx, self.cond_map_matSeries, 'y', solver_type='cg', tolerance=1e-6, method='fe', matrix_free=True)
+        np.testing.assert_array_almost_equal(keff, [0.2, 5.5, 0.5], decimal=4)
+
+    def test_matSeriesInx_z_per_cg_mf(self):
+        keff, T, _ = puma.compute_thermal_conductivity(self.ws_matSeriesInx, self.cond_map_matSeries, 'z', solver_type='cg', tolerance=1e-6, method='fe', matrix_free=True)
+        np.testing.assert_array_almost_equal(keff, [0.3, 0.5, 5.5], decimal=4)
+
+    def test_matSeriesInx_x_per_bicgstab(self):
         keff, T, _ = puma.compute_thermal_conductivity(self.ws_matSeriesInx, self.cond_map_matSeries, 'x', solver_type='bicgstab', tolerance=1e-6, method='fe', matrix_free=False)
         np.testing.assert_array_almost_equal(keff, [1.818181818, 0.2, 0.3], decimal=4)
 
-    def test_matSeriesInx_y_sym_bicgstab(self):
-        keff, T, _ = puma.compute_thermal_conductivity(self.ws_matSeriesInx, self.cond_map_matSeries, 'y', solver_type='bicgstab', tolerance=1e-6, method='fe', matrix_free=False)
+    def test_matSeriesInx_y_per_minres(self):
+        keff, T, _ = puma.compute_thermal_conductivity(self.ws_matSeriesInx, self.cond_map_matSeries, 'y', solver_type='minres', tolerance=1e-6, method='fe', matrix_free=False)
         np.testing.assert_array_almost_equal(keff, [0.2, 5.5, 0.5], decimal=4)
 
-    def test_matSeriesInx_z_sym_bicgstab(self):
-        keff, T, _ = puma.compute_thermal_conductivity(self.ws_matSeriesInx, self.cond_map_matSeries, 'z', solver_type='bicgstab', tolerance=1e-6, method='fe', matrix_free=False)
-        np.testing.assert_array_almost_equal(keff, [0.3, 0.5, 5.5], decimal=4)
-
-    def test_matSeriesInx_y_sym_minres(self):
-        keff, T, _ = puma.compute_thermal_conductivity(self.ws_matSeriesInx, self.cond_map_matSeries, 'y', solver_type='minres', tolerance=1e-6, method='fe', matrix_free=True)
-        np.testing.assert_array_almost_equal(keff, [0.2, 5.5, 0.5], decimal=4)
-
-    def test_matSeriesInx_z_sym_gmres(self):
-        keff, T, _ = puma.compute_thermal_conductivity(self.ws_matSeriesInx, self.cond_map_matSeries, 'z', solver_type='gmres', tolerance=1e-6, method='fe', matrix_free=True)
+    def test_matSeriesInx_z_per_gmres(self):
+        keff, T, _ = puma.compute_thermal_conductivity(self.ws_matSeriesInx, self.cond_map_matSeries, 'z', solver_type='gmres', tolerance=1e-6, method='fe', matrix_free=False)
         np.testing.assert_array_almost_equal(keff, [0.3, 0.5, 5.5], decimal=4)
 
     def test_tensor_rotation_x(self):
@@ -656,6 +656,46 @@ class TestConductivityFixes(unittest.TestCase):
                 ws.copy(), cond_map, d, 's', solver_type='direct', method='fv')
             np.testing.assert_allclose(keff_p, keff_s, atol=1e-10,
                                        err_msg=f"direction='{d}'")
+
+
+    def test_fe_cg_respects_tolerance(self):
+        """FE CG with tol=1e-8 should match direct to better than 1e-8."""
+        ws = puma.Workspace.from_shape_value((15, 15, 15), 1)
+        ws[7:, :, :] = 2
+        cond_map = puma.AnisotropicConductivityMap()
+        cond_map.add_material((1, 1), 100, 100, 100, 0, 0, 0)
+        cond_map.add_material((2, 2), 1, 1, 1, 0, 0, 0)
+        keff_ref, _, _ = puma.compute_thermal_conductivity(
+            ws.copy(), cond_map, 'x', 'p', solver_type='direct', display_iter=False, method='fe')
+        keff_cg, _, _ = puma.compute_thermal_conductivity(
+            ws.copy(), cond_map, 'x', 'p', solver_type='cg', tolerance=1e-8, display_iter=False, method='fe')
+        np.testing.assert_allclose(keff_cg, keff_ref, rtol=1e-8)
+
+    def test_fv_iso_bicgstab_respects_tolerance(self):
+        """FV isotropic BiCGSTAB with tol=1e-8 should match direct to better than 1e-8."""
+        ws = puma.Workspace.from_shape_value((15, 15, 15), 1)
+        ws[7:, :, :] = 2
+        cond_map = puma.IsotropicConductivityMap()
+        cond_map.add_material((1, 1), 100)
+        cond_map.add_material((2, 2), 1)
+        keff_ref, _, _ = puma.compute_thermal_conductivity(
+            ws.copy(), cond_map, 'x', 'p', solver_type='direct', display_iter=False)
+        keff_bicg, _, _ = puma.compute_thermal_conductivity(
+            ws.copy(), cond_map, 'x', 'p', solver_type='bicgstab', tolerance=1e-8, display_iter=False)
+        np.testing.assert_allclose(keff_bicg, keff_ref, rtol=1e-8)
+
+    def test_fv_mpfa_bicgstab_respects_tolerance(self):
+        """FV MPFA BiCGSTAB with tol=1e-8 should match direct to better than 1e-8."""
+        ws = puma.Workspace.from_shape_value((15, 15, 15), 1)
+        ws[7:, :, :] = 2
+        cond_map = puma.AnisotropicConductivityMap()
+        cond_map.add_material((1, 1), 100, 100, 100, 0, 0, 0)
+        cond_map.add_material((2, 2), 1, 1, 1, 0, 0, 0)
+        keff_ref, _, _ = puma.compute_thermal_conductivity(
+            ws.copy(), cond_map, 'x', 'p', solver_type='direct', display_iter=False, method='fv-mpfa')
+        keff_bicg, _, _ = puma.compute_thermal_conductivity(
+            ws.copy(), cond_map, 'x', 'p', solver_type='bicgstab', tolerance=1e-8, display_iter=False, method='fv-mpfa')
+        np.testing.assert_allclose(keff_bicg, keff_ref, rtol=1e-8)
 
 
 if __name__ == '__main__':

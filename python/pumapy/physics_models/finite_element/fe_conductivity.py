@@ -10,7 +10,7 @@ from pumapy.utilities.timer import Timer
 from pumapy.physics_models.utils.linear_solvers import PropertySolver
 from pumapy.utilities.generic_checks import estimate_max_memory
 from pumapy.physics_models.utils.property_maps import AnisotropicConductivityMap, IsotropicConductivityMap
-from scipy.sparse import coo_matrix
+from scipy.sparse import coo_matrix, diags
 from scipy.sparse.linalg import LinearOperator
 import numpy as np
 
@@ -19,7 +19,7 @@ class ConductivityFE(PropertySolver):
 
     def __init__(self, workspace, cond_map, direction, side_bc, tolerance, maxiter, solver_type, display_iter, matrix_free):
 
-        allowed_solvers = ['minres', 'direct', 'bicgstab', 'gmres']
+        allowed_solvers = ['cg', 'minres', 'direct', 'bicgstab', 'gmres']
         super().__init__(workspace, solver_type, allowed_solvers, tolerance, maxiter, display_iter)
 
         self.cond_map = cond_map
@@ -48,6 +48,12 @@ class ConductivityFE(PropertySolver):
         self.initialize()
         self.compute_rhs()
         self.assemble_Amatrix()
+        if self.solver_type != 'direct' and hasattr(self.Amat, 'diagonal'):
+            d = self.Amat.diagonal()
+            dmax = np.max(np.abs(d))
+            if dmax > 0:
+                d[np.abs(d) < 1e-12 * dmax] = dmax
+                self.M = diags(1. / d, 0).tocsr()
         print("Time to assemble matrices: ", t.elapsed()); t.reset()
         super().solve()
         print("Time to solve: ", t.elapsed())

@@ -22,7 +22,7 @@ import sys
 class AnisotropicConductivity(PropertySolver):
 
     def __init__(self, workspace, cond_map, direction, side_bc, dirichlet_bc, tolerance, maxiter, solver_type, display_iter):
-        allowed_solvers = ['direct', 'gmres', 'bicgstab']
+        allowed_solvers = ['bicgstab', 'direct', 'gmres']
         super().__init__(workspace, solver_type, allowed_solvers, tolerance, maxiter, display_iter)
 
         self.cond_map = cond_map

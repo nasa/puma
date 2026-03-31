@@ -63,4 +63,4 @@ def divide_zero(x,y):
     try:
         return x/y
     except ZeroDivisionError:
-        return 0
+        return float('inf')

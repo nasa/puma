@@ -75,7 +75,7 @@ def setup_matrices_cy(double [:] _kf, int l_x, int l_y, int l_z, short domain_bc
                     data[count] = 1
                     count += 1
                 else:
-                    if bc_check == 1 and prescribed_bc[i, j, k] != np.Inf:
+                    if bc_check == 1 and prescribed_bc[i, j, k] != np.inf:
                         data[count] = 1
                         count += 1
                     else:
@@ -124,7 +124,7 @@ def setup_matrices_cy(double [:] _kf, int l_x, int l_y, int l_z, short domain_bc
                 row[count] = index
                 col[count] = index
 
-                if bc_check == 1 and prescribed_bc[i, j, k] != np.Inf:
+                if bc_check == 1 and prescribed_bc[i, j, k] != np.inf:
                         data[count] = 1
                         count += 1
                 else:
@@ -172,7 +172,7 @@ def setup_matrices_cy(double [:] _kf, int l_x, int l_y, int l_z, short domain_bc
                 row[count] = index
                 col[count] = index
 
-                if bc_check == 1 and prescribed_bc[i, j, k] != np.Inf:
+                if bc_check == 1 and prescribed_bc[i, j, k] != np.inf:
                         data[count] = 1
                         count += 1
                 else:
@@ -235,7 +235,7 @@ def setup_matrices_cy(double [:] _kf, int l_x, int l_y, int l_z, short domain_bc
                 row[myCount] = index
                 col[myCount] = index
 
-                if bc_check == 1 and prescribed_bc[i, j, k] != np.Inf:
+                if bc_check == 1 and prescribed_bc[i, j, k] != np.inf:
                         data[myCount] = 1
                 else:
                     ixm = l_xy * k + l_x * j + (i - 1)

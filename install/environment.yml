@@ -7,7 +7,7 @@ dependencies:
   # pumapy
   - numpy
   - scikit-image
-  - scipy=1.11
+  - scipy>=1.14
   - matplotlib 
   - pyvista
 

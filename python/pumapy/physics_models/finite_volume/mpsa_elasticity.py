@@ -15,7 +15,7 @@ class Elasticity(PropertySolver):
     def __init__(self, workspace, elast_map, direction, side_bc, tolerance, maxiter, solver_type, display_iter, dirichlet_bc):
         # MPSA produces an asymmetric stiffness matrix for heterogeneous materials.
         # Only solvers for non-symmetric systems are allowed.
-        allowed_solvers = ['direct', 'gmres', 'bicgstab']
+        allowed_solvers = ['bicgstab', 'direct', 'gmres']
         super().__init__(workspace, solver_type, allowed_solvers, tolerance, maxiter, display_iter)
 
         self.elast_map = elast_map

@@ -382,28 +382,28 @@ class TestFiniteElementElasticity(unittest.TestCase):
         Ceff, u, _, _ = puma.experimental.compute_elasticity(self.ws_matSeriesInz, self.elast_matSeries, 'z', 'p', solver_type='direct', method='fe')
         np.testing.assert_array_almost_equal(Ceff, [0.3, 0.5, 1.818181818, 0, 0, 0])
 
-    def test_matSeriesInx_x_mf(self):
-        Ceff, u, _, _ = puma.experimental.compute_elasticity(self.ws_matSeriesInx, self.elast_matSeries, 'x', 's', solver_type='minres', matrix_free=False)
-        np.testing.assert_array_almost_equal(Ceff, [1.818181818, 0.2, 0.3, 0, 0, 0])
-
-    def test_matSeriesInx_y_mf(self):
-        Ceff, u, _, _ = puma.experimental.compute_elasticity(self.ws_matSeriesInx, self.elast_matSeries, 'y', 's', solver_type='minres', matrix_free=False)
-        np.testing.assert_array_almost_equal(Ceff, [0.2, 5.5, 0.5, 0, 0, 0])
-
-    def test_matSeriesInx_z_mf(self):
-        Ceff, u, _, _ = puma.experimental.compute_elasticity(self.ws_matSeriesInx, self.elast_matSeries, 'z', 's', solver_type='minres', matrix_free=False)
-        np.testing.assert_array_almost_equal(Ceff, [0.3, 0.5, 5.5, 0, 0, 0])
-
-    def test_matSeriesInx_x_sym_bicgstab(self):
-        Ceff, u, _, _ = puma.experimental.compute_elasticity(self.ws_matSeriesInx, self.elast_matSeries, 'x', 's', solver_type='bicgstab', matrix_free=True)
+    def test_matSeriesInx_x_per_cg_mf(self):
+        Ceff, u, _, _ = puma.experimental.compute_elasticity(self.ws_matSeriesInx, self.elast_matSeries, 'x', 'p', solver_type='cg', method='fe', matrix_free=True)
         np.testing.assert_array_almost_equal(Ceff, [1.818181818, 0.2, 0.3, 0, 0, 0], decimal=4)
 
-    def test_matSeriesInx_y_sym_bicgstab(self):
-        Ceff, u, _, _ = puma.experimental.compute_elasticity(self.ws_matSeriesInx, self.elast_matSeries, 'y', 's', solver_type='bicgstab', matrix_free=True)
+    def test_matSeriesInx_y_per_cg_mf(self):
+        Ceff, u, _, _ = puma.experimental.compute_elasticity(self.ws_matSeriesInx, self.elast_matSeries, 'y', 'p', solver_type='cg', method='fe', matrix_free=True)
         np.testing.assert_array_almost_equal(Ceff, [0.2, 5.5, 0.5, 0, 0, 0], decimal=4)
 
-    def test_matSeriesInx_z_sym_bicgstab(self):
-        Ceff, u, _, _ = puma.experimental.compute_elasticity(self.ws_matSeriesInx, self.elast_matSeries, 'z', 's', solver_type='bicgstab', matrix_free=True)
+    def test_matSeriesInx_z_per_cg_mf(self):
+        Ceff, u, _, _ = puma.experimental.compute_elasticity(self.ws_matSeriesInx, self.elast_matSeries, 'z', 'p', solver_type='cg', method='fe', matrix_free=True)
+        np.testing.assert_array_almost_equal(Ceff, [0.3, 0.5, 5.5, 0, 0, 0], decimal=4)
+
+    def test_matSeriesInx_x_per_bicgstab(self):
+        Ceff, u, _, _ = puma.experimental.compute_elasticity(self.ws_matSeriesInx, self.elast_matSeries, 'x', 'p', solver_type='bicgstab', method='fe', matrix_free=False)
+        np.testing.assert_array_almost_equal(Ceff, [1.818181818, 0.2, 0.3, 0, 0, 0], decimal=4)
+
+    def test_matSeriesInx_y_per_minres(self):
+        Ceff, u, _, _ = puma.experimental.compute_elasticity(self.ws_matSeriesInx, self.elast_matSeries, 'y', 'p', solver_type='minres', method='fe', matrix_free=False)
+        np.testing.assert_array_almost_equal(Ceff, [0.2, 5.5, 0.5, 0, 0, 0], decimal=4)
+
+    def test_matSeriesInx_z_per_gmres(self):
+        Ceff, u, _, _ = puma.experimental.compute_elasticity(self.ws_matSeriesInx, self.elast_matSeries, 'z', 'p', solver_type='gmres', method='fe', matrix_free=False)
         np.testing.assert_array_almost_equal(Ceff, [0.3, 0.5, 5.5, 0, 0, 0], decimal=4)
 
     def test_tensor_rotation_x(self):
@@ -604,6 +604,32 @@ class TestElasticityFixes(unittest.TestCase):
             err_msg="Periodic Ceff deviates from Schoenberg-Muir analytical solution")
         np.testing.assert_allclose(Ceff_s, C_exact_diag, rtol=0.02,
             err_msg="Symmetric Ceff deviates from Schoenberg-Muir analytical solution")
+
+    def test_fe_cg_respects_tolerance(self):
+        """FE CG with tol=1e-8 should match direct to better than 1e-8."""
+        ws = puma.Workspace.from_shape_value((10, 10, 10), 1)
+        ws[5:, :, :] = 2
+        elast_map = puma.experimental.ElasticityMap()
+        elast_map.add_isotropic_material((1, 1), 200, 0.3)
+        elast_map.add_isotropic_material((2, 2), 50, 0.3)
+        C_ref, _, _, _ = puma.experimental.compute_elasticity(
+            ws.copy(), elast_map, 'x', 'p', solver_type='direct', display_iter=False, method='fe')
+        C_cg, _, _, _ = puma.experimental.compute_elasticity(
+            ws.copy(), elast_map, 'x', 'p', solver_type='cg', tolerance=1e-8, display_iter=False, method='fe')
+        np.testing.assert_allclose(C_cg, C_ref, rtol=1e-8, atol=1e-8)
+
+    def test_fv_bicgstab_respects_tolerance(self):
+        """FV BiCGSTAB with tol=1e-8 should match direct to better than 1e-8."""
+        ws = puma.Workspace.from_shape_value((10, 10, 10), 1)
+        ws[5:, :, :] = 2
+        elast_map = puma.experimental.ElasticityMap()
+        elast_map.add_isotropic_material((1, 1), 200, 0.3)
+        elast_map.add_isotropic_material((2, 2), 50, 0.3)
+        C_ref, _, _, _ = puma.experimental.compute_elasticity(
+            ws.copy(), elast_map, 'x', 'p', solver_type='direct', display_iter=False, method='fv')
+        C_bicg, _, _, _ = puma.experimental.compute_elasticity(
+            ws.copy(), elast_map, 'x', 'p', solver_type='bicgstab', tolerance=1e-8, display_iter=False, method='fv')
+        np.testing.assert_allclose(C_bicg, C_ref, rtol=1e-8, atol=1e-8)
 
     def test_mpsa_rejects_uncovered_material(self):
         ws = puma.Workspace.from_shape_value((5, 5, 5), 1)

@@ -9,7 +9,7 @@ import pyvista as pv
 
 
 def compute_elasticity(workspace, elast_map, direction, side_bc='p', tolerance=1e-5, maxiter=100000,
-                       solver_type='bicgstab', display_iter=True, method="fv", matrix_free=True):
+                       solver_type=None, display_iter=True, method="fv", matrix_free=True):
     """ Compute the effective elasticity coefficient
 
         :param workspace: domain
@@ -24,12 +24,15 @@ def compute_elasticity(workspace, elast_map, direction, side_bc='p', tolerance=1
         :type: tolerance: float
         :param maxiter: maximum Iterations for solver
         :type maxiter: int
-        :param solver_type: solver type, options: 'bicgstab' (default), 'minres' (only for method='fe'), 'gmres', 'direct'
+        :param solver_type: solver type (default: 'cg' for method='fe', 'bicgstab' for method='fv').
+            Options: 'cg', 'bicgstab', 'gmres', 'minres' (only for method='fe'), 'direct'.
+            Avoid 'minres' for high-contrast materials (>100:1): its backward-error convergence criterion
+            can give inaccurate results for ill-conditioned systems. Avoid 'bicgstab' for method='fe':
+            it can fail or converge very slowly, especially with matrix_free=True
         :type solver_type: string
         :param display_iter: display iterations and residual
         :type display_iter: bool
-        :param method: whether to use finite volume solver ('fv', i.e. mpsa) or finite element Q1-Q1 EBE solver ('fe').
-            For the latter method, it is recommended to use solver_type='minres' as lighter and faster
+        :param method: whether to use finite volume solver ('fv', i.e. mpsa) or finite element Q1-Q1 EBE solver ('fe')
         :type method: string
         :param matrix_free: if True, then use matrix-free method if possible (only available for fe solver when
             the solver type is not 'direct')
@@ -72,6 +75,9 @@ def compute_elasticity(workspace, elast_map, direction, side_bc='p', tolerance=1
     if not isinstance(direction, str):
         raise Exception("direction must be a string ('x', 'y', 'z', 'yz', 'xz', 'xy').")
     direction = direction.lower()
+
+    if solver_type is None:
+        solver_type = 'cg' if method == 'fe' else 'bicgstab'
 
     if method == "fv":
         solver = Elasticity(workspace, elast_map, direction, side_bc, tolerance, maxiter, solver_type, display_iter, dirichlet_bc=None)
@@ -230,7 +236,7 @@ def warp_elasticity_fields(workspace, u, s, t, scale_factor=1, show_original=0.,
 
     if rm_id is not None:
         gas_mask = ws == rm_id
-        orientation[gas_mask] = np.NAN
+        orientation[gas_mask] = np.nan
 
     x = np.linspace(0, orientation.shape[0] - 1, orientation.shape[0])
     y = np.linspace(0, orientation.shape[1] - 1, orientation.shape[1])
@@ -318,9 +324,9 @@ def plot_elasticity_fields(workspace, u, s, t, show_cbar=True, show_edges=False,
     t_cp = t.copy()
     if rm_id is not None:
         gas_mask = ws == rm_id
-        u_cp[gas_mask] = np.NAN
-        s_cp[gas_mask] = np.NAN
-        t_cp[gas_mask] = np.NAN
+        u_cp[gas_mask] = np.nan
+        s_cp[gas_mask] = np.nan
+        t_cp[gas_mask] = np.nan
 
     grid = pv.ImageData()
     grid.dimensions = np.array(ws.shape) + 1
