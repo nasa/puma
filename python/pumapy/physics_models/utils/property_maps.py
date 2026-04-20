@@ -1,3 +1,6 @@
+import numpy as np
+
+
 class MaterialPropertyMap:
     def __init__(self):
         self._lowCutoffs = []
@@ -11,6 +14,9 @@ class MaterialPropertyMap:
         for i in range(len(self._lowCutoffs)):
             if self._lowCutoffs[i] <= cutoff[1] and cutoff[0] <= self._highCutoffs[i]:
                 raise Exception("Invalid material range. The range overlaps an existing material range")
+
+        if not np.all(np.isfinite(conductivity)):
+            raise Exception("Invalid property. NaN or Inf values not allowed.")
 
         check = False
         if isinstance(conductivity, tuple):
