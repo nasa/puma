@@ -9,8 +9,7 @@ class MaterialPropertyMap:
             raise Exception("Cutoff has to be a tuple(int,int) specifying the low and high cutoffs")
 
         for i in range(len(self._lowCutoffs)):
-            if (self._highCutoffs[i] >= cutoff[0] >= self._lowCutoffs[i]) \
-                    or (self._highCutoffs[i] >= cutoff[1] >= self._lowCutoffs[i]):
+            if self._lowCutoffs[i] <= cutoff[1] and cutoff[0] <= self._highCutoffs[i]:
                 raise Exception("Invalid material range. The range overlaps an existing material range")
 
         check = False
