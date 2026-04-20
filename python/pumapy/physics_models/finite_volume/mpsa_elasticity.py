@@ -523,9 +523,9 @@ class Elasticity(PropertySolver):
                 raise Exception("For compute_stress_analysis function, dirichlet_bc needs to be a puma.ElasticityBC object.")
 
         # side_bc checks
-        if self.side_bc.lower() == "periodic" or self.side_bc == "p":
+        if self.side_bc.lower() in ["periodic", "p"]:
             self.side_bc = "p"
-        elif self.side_bc.lower() == "symmetric" or self.side_bc == "s":
+        elif self.side_bc.lower() in ["symmetric", "s"]:
             self.side_bc = "s"
         else:
-            raise Exception("Invalid side boundary conditions.")
+            raise Exception("Invalid side boundary conditions. Must be 'p' (periodic) or 's' (symmetric).")

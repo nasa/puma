@@ -365,4 +365,4 @@ class ConductivityFE(PropertySolver):
         elif self.side_bc.lower() in ["symmetric", "s"]:
             raise Exception("FE solver only supports periodic boundary conditions. Use method='fv' for symmetric BCs.")
         else:
-            raise Exception("Invalid side boundary conditions.")
+            raise Exception("Invalid side boundary conditions. Must be 'p' (periodic) or 's' (symmetric).")

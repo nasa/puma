@@ -372,4 +372,4 @@ class IsotropicConductivity(PropertySolver):
         elif self.side_bc.lower() in ["symmetric", "s"]:
             self.side_bc = "s"
         else:
-            raise Exception("Invalid side boundary conditions.")
+            raise Exception("Invalid side boundary conditions. Must be 'p' (periodic) or 's' (symmetric).")
