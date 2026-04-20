@@ -1,4 +1,5 @@
 from pumapy.utilities.workspace import Workspace
+from pumapy.utilities.logger import print_warning
 import math
 import numpy as np
 
@@ -57,6 +58,19 @@ def check_ws_cutoff(workspace, cutoff):
         raise Exception("Invalid cutoff. Must be positive")
     if cutoff[0] > cutoff[1]:
         raise Exception("Invalid cutoff. cutoff[0] should be <= cutoff[1]")
+
+
+def validate_and_normalize_orientation(workspace, low, high, err_msg):
+    if workspace.orientation.shape[:3] != workspace.matrix.shape:
+        raise Exception(err_msg)
+    mask = (workspace.matrix >= low) & (workspace.matrix <= high)
+    orient_vecs = workspace.orientation[mask]
+    norms = np.linalg.norm(orient_vecs, axis=1)
+    if norms.size == 0 or np.min(norms) < 0.9 or np.max(norms) > 1.1:
+        raise Exception(err_msg)
+    if not np.allclose(norms, 1.0, atol=1e-10):
+        print_warning("Orientation vectors not unit length; normalizing in-place.")
+        workspace.orientation[mask] = orient_vecs / norms[:, np.newaxis]
 
 
 def estimate_max_memory(material_property, workspace_shape, solver_type='iterative', need_to_orient=False,

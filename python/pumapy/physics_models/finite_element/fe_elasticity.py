@@ -8,7 +8,7 @@ Computational Materials Science, 219, p.112021.
 """
 from pumapy.utilities.timer import Timer
 from pumapy.physics_models.utils.linear_solvers import PropertySolver
-from pumapy.utilities.generic_checks import estimate_max_memory
+from pumapy.utilities.generic_checks import estimate_max_memory, validate_and_normalize_orientation
 from scipy.sparse import coo_matrix, diags
 from scipy.sparse.linalg import LinearOperator
 import numpy as np
@@ -398,11 +398,9 @@ class ElasticityFE(PropertySolver):
             self.mat_elast[low] = np.array(C)
             if len(C) == 5:
                 self.need_to_orient = True
-                if self.ws.orientation.shape[:3] != self.ws.matrix.shape or \
-                        not 0.9 < np.min(np.linalg.norm(self.ws.orientation[np.logical_and(self.ws.matrix >= low,
-                                                                                           self.ws.matrix <= high)],
-                                                        axis=1)) < 1.1:
-                    raise Exception("The Workspace needs an orientation in order to align the elasticity.")
+                validate_and_normalize_orientation(
+                    self.ws, low, high,
+                    "The Workspace needs an orientation in order to align the elasticity.")
 
             # segmenting tmp domain to check if all values covered by mat_elast
             ws_tmp_tocheck[np.logical_and(self.ws.matrix >= low, self.ws.matrix <= high)] = low
