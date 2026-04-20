@@ -548,8 +548,8 @@ class Workspace:
         """
         if value < 0:
             raise Exception("Value ID can only be positive. Leaving matrix unchanged.")
-        if value > 1000000:
-            raise Exception("Value ID cannot be > 1000000. Leaving matrix unchanged.")
+        if value > 65535:
+            raise Exception("Value ID cannot exceed 65535 (uint16 max). Leaving matrix unchanged.")
 
         self.matrix = np.where(np.logical_and(self.matrix >= cutoff[0], self.matrix <= cutoff[1]), np.uint16(value), self.matrix)
 

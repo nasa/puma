@@ -56,6 +56,8 @@ def check_ws_cutoff(workspace, cutoff):
         raise Exception("Cutoff should be of length 2. Ex: (128,255)")
     if min(cutoff[0], cutoff[1]) < 0:
         raise Exception("Invalid cutoff. Must be positive")
+    if max(cutoff[0], cutoff[1]) > 65535:
+        raise Exception("Invalid cutoff. Cannot exceed 65535 (uint16 max).")
     if cutoff[0] > cutoff[1]:
         raise Exception("Invalid cutoff. cutoff[0] should be <= cutoff[1]")
 
