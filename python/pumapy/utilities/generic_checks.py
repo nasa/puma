@@ -49,7 +49,7 @@ def less_than_exc(var, lim, var_name):
 def check_ws_cutoff(workspace, cutoff):
     if not isinstance(workspace, Workspace):
         raise Exception("Need to pass pumapy.Workspace.")
-    if workspace.matrix.shape == [1, 1, 1]:
+    if workspace.matrix.shape == (1, 1, 1):
         raise Exception("Empty workspace")
     if len(cutoff) != 2:
         raise Exception("Cutoff should be of length 2. Ex: (128,255)")

@@ -60,7 +60,7 @@ class VolumeFraction:
         if isinstance(self.workspace, Workspace):
             check_ws_cutoff(self.workspace, self.cutoff)
         elif isinstance(self.workspace, np.ndarray):
-            if self.workspace.shape == [1, 1, 1]:
+            if self.workspace.shape == (1, 1, 1):
                 raise Exception("Empty workspace")
             if len(self.cutoff) != 2:
                 raise Exception("Cutoff should be of length 2. Ex: (128,255)")
