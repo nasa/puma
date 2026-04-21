@@ -82,6 +82,9 @@ def compute_elasticity(workspace, elast_map, direction, side_bc='p', tolerance=1
     if method == "fv":
         solver = Elasticity(workspace, elast_map, direction, side_bc, tolerance, maxiter, solver_type, display_iter, dirichlet_bc=None)
     elif method == "fe":
+        if side_bc.lower() not in ['p', 'periodic']:
+            raise Exception("FE elasticity solver only supports periodic boundary conditions "
+                            "(side_bc='p'). Use method='fv' for symmetric BCs.")
         solver = ElasticityFE(workspace, elast_map, direction, tolerance, maxiter, solver_type, display_iter, matrix_free)
     else:
         raise Exception("The method can only be set as 'fv' (i.e. MPSA finite volume) or 'fe' (i.e. Q1-Q1 EBE finite element)")

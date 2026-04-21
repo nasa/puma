@@ -367,9 +367,9 @@ class IsotropicConductivity(PropertySolver):
             print_warning(f"{self.tolerance} tolerance value is large. 1e-4 or smaller is recommended")
 
         # side_bc checks
-        if self.side_bc == "periodic" or self.side_bc == "Periodic" or self.side_bc == "p":
+        if self.side_bc.lower() in ["periodic", "p"]:
             self.side_bc = "p"
-        elif self.side_bc == "symmetric" or self.side_bc == "Symmetric" or self.side_bc == "s":
+        elif self.side_bc.lower() in ["symmetric", "s"]:
             self.side_bc = "s"
         else:
-            raise Exception("Invalid side boundary conditions.")
+            raise Exception("Invalid side boundary conditions. Must be 'p' (periodic) or 's' (symmetric).")

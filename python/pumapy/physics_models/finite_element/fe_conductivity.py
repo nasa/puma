@@ -8,7 +8,7 @@ Computational Materials Science, 219, p.112021.
 """
 from pumapy.utilities.timer import Timer
 from pumapy.physics_models.utils.linear_solvers import PropertySolver
-from pumapy.utilities.generic_checks import estimate_max_memory
+from pumapy.utilities.generic_checks import estimate_max_memory, validate_and_normalize_orientation
 from pumapy.physics_models.utils.property_maps import AnisotropicConductivityMap, IsotropicConductivityMap
 from scipy.sparse import coo_matrix, diags
 from scipy.sparse.linalg import LinearOperator
@@ -341,10 +341,9 @@ class ConductivityFE(PropertySolver):
 
             if len(k) == 2:
                 self.need_to_orient = True
-                if self.ws.orientation.shape[:3] != self.ws.matrix.shape or \
-                        not 0.9 < np.min(np.linalg.norm(self.ws.orientation[(self.ws.matrix >= low) &
-                                                                            (self.ws.matrix <= high)], axis=1)) < 1.1:
-                    raise Exception("The Workspace needs an orientation in order to align the conductivities.")
+                validate_and_normalize_orientation(
+                    self.ws, low, high,
+                    "The Workspace needs an orientation in order to align the conductivities.")
 
             # segmenting tmp domain to check if all values covered by mat_cond
             ws_tmp_tocheck[(self.ws.matrix >= low) & (self.ws.matrix <= high)] = low
@@ -366,4 +365,4 @@ class ConductivityFE(PropertySolver):
         elif self.side_bc.lower() in ["symmetric", "s"]:
             raise Exception("FE solver only supports periodic boundary conditions. Use method='fv' for symmetric BCs.")
         else:
-            raise Exception("Invalid side boundary conditions.")
+            raise Exception("Invalid side boundary conditions. Must be 'p' (periodic) or 's' (symmetric).")
