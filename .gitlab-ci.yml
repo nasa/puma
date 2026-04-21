@@ -27,6 +27,7 @@ test:
     - pytest test_conductivity.py
     - pytest test_filters.py
     - pytest test_generation.py
+    - pytest test_input_validation.py
     - pytest test_io.py
     - pytest test_isosurf_sa_mil_vf_orient.py
     - pytest test_elasticity.py
