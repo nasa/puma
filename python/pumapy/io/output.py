@@ -111,10 +111,10 @@ def export_3Dtiff(filename, ws_or_nparray, to8bit=True):
     """
 
     # error checks
-    if filename[-4:] != '.tif' and filename[-5:] != '.tiff':
-        filename += '.tif'
     if not isinstance(filename, str):
         raise Exception("Filename has to be a string.")
+    if filename[-4:] != '.tif' and filename[-5:] != '.tiff':
+        filename += '.tif'
     filename_split = path.split(filename)
     if filename_split[0] != '' and not path.exists(path.split(filename)[0]):
         raise Exception("Directory " + filename_split[0] + " not found.")
@@ -159,10 +159,10 @@ def export_bin(filename, ws):
     """
 
     # error checks
-    if filename[-7:] != ".pumapy":
-        filename += '.pumapy'
     if not isinstance(filename, str):
         raise Exception("Filename has to be a string.")
+    if filename[-7:] != ".pumapy":
+        filename += '.pumapy'
     filename_split = path.split(filename)
     if filename_split[0] != '' and not path.exists(path.split(filename)[0]):
         raise Exception("Directory " + filename_split[0] + " not found.")
@@ -200,10 +200,10 @@ def export_stl(filename, ws, cutoff, flag_closed_edges=True, flag_gaussian=False
     """
 
     # error checks
-    if filename[-4:] != ".stl":
-        filename += '.stl'
     if not isinstance(filename, str):
         raise Exception("Filename has to be a string.")
+    if filename[-4:] != ".stl":
+        filename += '.stl'
     filename_split = path.split(filename)
     if filename_split[0] != '' and not path.exists(path.split(filename)[0]):
         raise Exception("Directory " + filename_split[0] + " not found.")
@@ -246,6 +246,8 @@ def export_for_chfem(filename, ws, analysis, solver=0, export_nf=True, export_js
         >>> puma.export_for_chfem('200_fiberform', ws, 2, tol=1e-6, max_iter=100000)
     """
 
+    if not isinstance(filename, str):
+        raise Exception("Filename has to be a string.")
     if ws.matrix.max() > 255:
         raise Exception(
             "export_for_chfem supports material IDs 0-255 (uint8 format); "
@@ -327,10 +329,10 @@ def export_sparta_implicit_surfaces(filename, ws):
     """
 
     # error checks
-    if filename[-7:] != ".pumapy.isurf":
-        filename += '.pumapy.isurf'
     if not isinstance(filename, str):
         raise Exception("Filename has to be a string.")
+    if filename[-7:] != ".pumapy.isurf":
+        filename += '.pumapy.isurf'
     filename_split = path.split(filename)
     if filename_split[0] != '' and not path.exists(path.split(filename)[0]):
         raise Exception("Directory " + filename_split[0] + " not found.")
