@@ -132,7 +132,7 @@ class TestImportExportbin(unittest.TestCase):
         np.testing.assert_equal("ws.pumapy" in os.listdir(os.path.join(test_dir, "out")), True)
 
     def test_import_bin_ws(self):
-        ws = puma.import_bin(os.path.join(test_dir, "out", "ws.pumapy"))
+        ws = puma.import_bin(os.path.join(test_dir, "out", "ws.pumapy"), trusted=True)
         ws2 = puma.Workspace.from_shape_value((10, 11, 12), 34)
         ws2.matrix[0, -1, 0] = 1
         ws2.matrix[0, 0, -1] = 2

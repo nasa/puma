@@ -60,19 +60,33 @@ def import_3Dtiff(filename, voxel_length=1e-6, import_ws=True):
     return nparray
 
 
-def import_bin(filename):
-    """ Import a pumapy.Workspace to binary (.pumapy extension)
+def import_bin(filename, trusted=False):
+    """ Import a pumapy.Workspace from binary (.pumapy extension)
+
+        .. warning::
+            This function uses ``pickle.load``, which executes code embedded
+            in the file while decoding it. Only open ``.pumapy`` files from
+            trusted sources; a malicious file can run arbitrary Python on
+            the caller's machine. Pass ``trusted=True`` to confirm the source.
 
         :param filename: filepath and name
         :type filename: string
+        :param trusted: must be True to load the file; callers must
+            acknowledge the pickle-based code-execution risk
+        :type trusted: bool
         :return: domain
         :rtype: pumapy.Workspace
 
         :Example:
         >>> import pumapy as puma
-        >>> ws_binary = puma.import_bin(puma.path_to_example_file("fibers_with_orientation.pumapy"))
+        >>> ws_binary = puma.import_bin(puma.path_to_example_file("fibers_with_orientation.pumapy"), trusted=True)
         Importing ...
     """
+    if not trusted:
+        raise Exception(
+            "import_bin runs arbitrary code via pickle.load. Pass trusted=True "
+            "to confirm the .pumapy file is from a trusted source.")
+
     print("Importing " + filename + " ... ", end='')
 
     if not path.exists(filename):
@@ -384,7 +398,7 @@ def import_sparta_implicit_surfaces(filename, dimension=3, voxel_length=1e-6, im
 
         :Example:
         >>> import pumapy as puma
-        >>> ws = puma.import_bin(puma.path_to_example_file("fibers_with_orientation.pumapy"))
+        >>> ws = puma.import_bin(puma.path_to_example_file("fibers_with_orientation.pumapy"), trusted=True)
         Importing ...
         >>> puma.experimental.export_sparta_implicit_surfaces("surfaces", ws)
         Exporting ...

@@ -152,7 +152,7 @@ def export_bin(filename, ws):
 
         :Example:
         >>> import pumapy as puma
-        >>> ws_binary = puma.import_bin(puma.path_to_example_file("fibers_with_orientation.pumapy"))
+        >>> ws_binary = puma.import_bin(puma.path_to_example_file("fibers_with_orientation.pumapy"), trusted=True)
         Importing ...
         >>> puma.export_bin("fibers_with_orientation.vti", ws_binary)
         Exporting ...
@@ -316,7 +316,7 @@ def export_sparta_implicit_surfaces(filename, ws):
         
         :Example:
         >>> import pumapy as puma
-        >>> ws = puma.import_bin(puma.path_to_example_file("fibers_with_orientation.pumapy"))
+        >>> ws = puma.import_bin(puma.path_to_example_file("fibers_with_orientation.pumapy"), trusted=True)
         Importing ...
         >>> puma.experimental.export_sparta_implicit_surfaces("surfaces", ws)
         Exporting ...
