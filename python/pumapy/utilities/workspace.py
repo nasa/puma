@@ -575,7 +575,7 @@ class Workspace:
         self.matrix = np.where(self.matrix < threshold, np.uint16(0), np.uint16(1))
 
         self.log.log_section("Binarize domain")
-        self.log.log_line(">" + str(threshold) + " -> 1; 0 otherwise")
+        self.log.log_line(">=" + str(threshold) + " -> 1; <" + str(threshold) + " -> 0")
         self.log.write_log()
 
     def binarize_range(self, ones_cutoff):
@@ -596,7 +596,7 @@ class Workspace:
         self.matrix = np.where(np.logical_and(self.matrix >= ones_cutoff[0], self.matrix <= ones_cutoff[1]), np.uint16(1), np.uint16(0))
 
         self.log.log_section("Binarize domain")
-        self.log.log_line(str(ones_cutoff[0]) + " < matrix < " + str(ones_cutoff[1]) + " -> 1; 0 otherwise")
+        self.log.log_line(str(ones_cutoff[0]) + " <= matrix <= " + str(ones_cutoff[1]) + " -> 1; 0 otherwise")
         self.log.write_log()
 
     def rotate(self, degrees, around_axis, reshape=True, boundary_mode='reflect', apply_to_orientation=True):
