@@ -639,25 +639,30 @@ class Workspace:
         else:
             raise Exception("Axis not recognized: around_axis can only be 'x', 'y' or 'z'")
 
-        self.matrix = rotate(self.matrix, angle=degrees, axes=axes, mode=boundary_mode, reshape=reshape)
+        # check orientation before rotating the matrix; rotate(reshape=True)
+        # may change matrix.shape, after which orientation.shape[:3] would no
+        # longer match and the whole block below would silently be skipped
+        has_orientation = (apply_to_orientation
+                           and self.orientation.shape[:3] == self.matrix.shape)
 
-        if self.orientation.shape[:3] == self.matrix.shape and apply_to_orientation:
+        if has_orientation:
             from scipy.spatial.transform import Rotation
-            rotation_degrees = degrees
-            rotation_radians = np.radians(rotation_degrees)
+            rotation_radians = np.radians(degrees)
             if around_axis == 'x':
                 rotation_axis = np.array([1, 0, 0])
             elif around_axis == 'y':
                 rotation_axis = np.array([0, 1, 0])
             else:
                 rotation_axis = np.array([0, 0, 1])
-            rotation_vector = rotation_radians * rotation_axis
-            rotation = Rotation.from_rotvec(rotation_vector)
+            rotation = Rotation.from_rotvec(rotation_radians * rotation_axis)
             for i in range(self.len_x()):
                 for j in range(self.len_y()):
                     for k in range(self.len_z()):
                         self.orientation[i, j, k] = rotation.apply(self.orientation[i, j, k])
 
+        self.matrix = rotate(self.matrix, angle=degrees, axes=axes, mode=boundary_mode, reshape=reshape)
+
+        if has_orientation:
             self.orientation = rotate(self.orientation, angle=degrees, axes=axes, mode=boundary_mode,
                                       reshape=reshape, order=0)
 
