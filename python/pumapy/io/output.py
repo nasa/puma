@@ -335,7 +335,7 @@ def export_sparta_implicit_surfaces(filename, ws):
 
     print("Exporting " + filename + " ... ", end='')
     # need to set boundary values equal to zero, using temporary matrix
-    temp = ws.matrix
+    temp = ws.matrix.copy()
     # 2D
     if ws.len_z() == 1: 
         for k in range(ws.len_z()):

@@ -1,6 +1,7 @@
 from skimage.io import imread
 import numpy as np
 import pickle
+import struct
 from pumapy.utilities.workspace import Workspace
 from os import path
 from glob import glob
@@ -401,8 +402,7 @@ def import_sparta_implicit_surfaces(filename, dimension=3, voxel_length=1e-6, im
     # 2D
     if dimension == 2:
         # extraxt domain size
-        nx = b[0]
-        ny = b[4]
+        nx, ny = struct.unpack_from("2i", b, 0)
         nz = 1
         nparray = np.zeros((nx,ny,nz))
         # extract matrix
@@ -423,9 +423,7 @@ def import_sparta_implicit_surfaces(filename, dimension=3, voxel_length=1e-6, im
     # 3D
     if dimension == 3:
         # extraxt domain size
-        nx = b[0]
-        ny = b[4]
-        nz = b[8]
+        nx, ny, nz = struct.unpack_from("3i", b, 0)
         nparray = np.zeros((nx,ny,nz))
         # extract matrix
         for i in range(nx):
