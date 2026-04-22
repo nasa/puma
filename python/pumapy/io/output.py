@@ -246,6 +246,10 @@ def export_for_chfem(filename, ws, analysis, solver=0, export_nf=True, export_js
         >>> puma.export_for_chfem('200_fiberform', ws, 2, tol=1e-6, max_iter=100000)
     """
 
+    if ws.matrix.max() > 255:
+        raise Exception(
+            "export_for_chfem supports material IDs 0-255 (uint8 format); "
+            "found max={}. Remap IDs before export.".format(int(ws.matrix.max())))
     domain = ws.matrix.astype(np.uint8)
 
     if filename[-4:] != '.raw':
