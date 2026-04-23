@@ -97,3 +97,12 @@ class TestTortuosity(unittest.TestCase):
                                                                        solver_type='cg', matrix_free=False)
         np.testing.assert_array_almost_equal(n_eff_x, [1.3133487164843647, 51.124052632447885, -19.286810954243887], decimal=4)
         np.testing.assert_array_almost_equal(Deff_x, [0.6341499325704143, 0.0162909620250135, -0.043182877769470586], decimal=4)
+
+    def test_high_material_id(self):
+        # Solid ids above 32000 must be covered by the tortuosity property map.
+        ws = puma.Workspace.from_array(np.zeros((self.X, self.Y, self.Z), dtype=np.uint16))
+        ws.matrix[:, [0, -1]] = 40000
+        ws.matrix[:, :, [0, -1]] = 40000
+        n_eff, _, _, _ = puma.compute_continuum_tortuosity(ws, (0, 0), 'x', side_bc='s',
+                                                           solver_type='direct', matrix_free=False)
+        np.testing.assert_array_almost_equal(n_eff[0], 1, decimal=8)
