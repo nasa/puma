@@ -1,6 +1,7 @@
 from skimage.io import imread
 import numpy as np
 import pickle
+import struct
 from pumapy.utilities.workspace import Workspace
 from os import path
 from glob import glob
@@ -59,19 +60,33 @@ def import_3Dtiff(filename, voxel_length=1e-6, import_ws=True):
     return nparray
 
 
-def import_bin(filename):
-    """ Import a pumapy.Workspace to binary (.pumapy extension)
+def import_bin(filename, trusted=False):
+    """ Import a pumapy.Workspace from binary (.pumapy extension)
+
+        .. warning::
+            This function uses ``pickle.load``, which executes code embedded
+            in the file while decoding it. Only open ``.pumapy`` files from
+            trusted sources; a malicious file can run arbitrary Python on
+            the caller's machine. Pass ``trusted=True`` to confirm the source.
 
         :param filename: filepath and name
         :type filename: string
+        :param trusted: must be True to load the file; callers must
+            acknowledge the pickle-based code-execution risk
+        :type trusted: bool
         :return: domain
         :rtype: pumapy.Workspace
 
         :Example:
         >>> import pumapy as puma
-        >>> ws_binary = puma.import_bin(puma.path_to_example_file("fibers_with_orientation.pumapy"))
+        >>> ws_binary = puma.import_bin(puma.path_to_example_file("fibers_with_orientation.pumapy"), trusted=True)
         Importing ...
     """
+    if not trusted:
+        raise Exception(
+            "import_bin runs arbitrary code via pickle.load. Pass trusted=True "
+            "to confirm the .pumapy file is from a trusted source.")
+
     print("Importing " + filename + " ... ", end='')
 
     if not path.exists(filename):
@@ -139,7 +154,8 @@ def import_vti(filename, voxel_length=None, import_ws=True):
         if vtkobject.GetCellData().GetNumberOfArrays() + vtkobject.GetPointData().GetNumberOfArrays() > 2:
             raise Exception("More than two arrays in file detected: set the import_ws to False to import it.")
 
-        # checking for CELL_DATA
+        # CellData has one fewer entry per axis than GetDimensions();
+        # PointData has the same count as GetDimensions()
         if vtkobject.GetCellData().GetNumberOfArrays() > 0:
             if vtkobject.GetCellData().GetNumberOfArrays() == 1:  # if one array, could either be orientation or matrix
                 nparray = vtk_to_numpy(vtkobject.GetCellData().GetArray(0))
@@ -149,8 +165,8 @@ def import_vti(filename, voxel_length=None, import_ws=True):
             else:
                 nparray = vtk_to_numpy(vtkobject.GetCellData().GetArray(0))
                 orientation = vtk_to_numpy(vtkobject.GetCellData().GetArray(1))
+            dshape = (shape[0] - 1, shape[1] - 1, shape[2] - 1)
 
-        # checking for POINT_DATA
         else:
             if vtkobject.GetPointData().GetNumberOfArrays() == 1:  # if one array, could either be orientation or matrix
                 nparray = vtk_to_numpy(vtkobject.GetPointData().GetArray(0))
@@ -160,15 +176,16 @@ def import_vti(filename, voxel_length=None, import_ws=True):
             else:
                 nparray = vtk_to_numpy(vtkobject.GetPointData().GetArray(0))
                 orientation = vtk_to_numpy(vtkobject.GetPointData().GetArray(1))
+            dshape = (shape[0], shape[1], shape[2])
 
         if nparray is not None:
-            nparray = nparray.reshape(shape[0] - 1, shape[1] - 1, shape[2] - 1, order="F")
+            nparray = nparray.reshape(*dshape, order="F")
         if orientation is not None:
-            orientation = orientation.reshape(shape[0] - 1, shape[1] - 1, shape[2] - 1, 3, order="F")
+            orientation = orientation.reshape(*dshape, 3, order="F")
         print("Done")
 
         if nparray is None:
-            ws = Workspace.from_shape((shape[0] - 1, shape[1] - 1, shape[2] - 1))
+            ws = Workspace.from_shape(dshape)
         else:
             ws = Workspace.from_array(nparray)
         if orientation is not None:
@@ -182,19 +199,21 @@ def import_vti(filename, voxel_length=None, import_ws=True):
 
     else:
         nparray_list = dict()
+        cell_shape = (shape[0] - 1, shape[1] - 1, shape[2] - 1)
+        point_shape = (shape[0], shape[1], shape[2])
         for i in range(vtkobject.GetCellData().GetNumberOfArrays()):
             tmp = vtk_to_numpy(vtkobject.GetCellData().GetArray(i))
             if tmp.ndim == 1:
-                tmp = tmp.reshape(shape[0] - 1, shape[1] - 1, shape[2] - 1, order="F")
+                tmp = tmp.reshape(*cell_shape, order="F")
             else:
-                tmp = tmp.reshape(shape[0] - 1, shape[1] - 1, shape[2] - 1, 3, order="F")
+                tmp = tmp.reshape(*cell_shape, 3, order="F")
             nparray_list[vtkobject.GetCellData().GetArrayName(i)] = tmp
         for i in range(vtkobject.GetPointData().GetNumberOfArrays()):
             tmp = vtk_to_numpy(vtkobject.GetPointData().GetArray(i))
             if tmp.ndim == 1:
-                tmp = tmp.reshape(shape[0] - 1, shape[1] - 1, shape[2] - 1, order="F")
+                tmp = tmp.reshape(*point_shape, order="F")
             else:
-                tmp = tmp.reshape(shape[0] - 1, shape[1] - 1, shape[2] - 1, 3, order="F")
+                tmp = tmp.reshape(*point_shape, 3, order="F")
             nparray_list[vtkobject.GetPointData().GetArrayName(i)] = tmp
         print("Done")
         return nparray_list
@@ -379,7 +398,7 @@ def import_sparta_implicit_surfaces(filename, dimension=3, voxel_length=1e-6, im
 
         :Example:
         >>> import pumapy as puma
-        >>> ws = puma.import_bin(puma.path_to_example_file("fibers_with_orientation.pumapy"))
+        >>> ws = puma.import_bin(puma.path_to_example_file("fibers_with_orientation.pumapy"), trusted=True)
         Importing ...
         >>> puma.experimental.export_sparta_implicit_surfaces("surfaces", ws)
         Exporting ...
@@ -401,8 +420,7 @@ def import_sparta_implicit_surfaces(filename, dimension=3, voxel_length=1e-6, im
     # 2D
     if dimension == 2:
         # extraxt domain size
-        nx = b[0]
-        ny = b[4]
+        nx, ny = struct.unpack_from("2i", b, 0)
         nz = 1
         nparray = np.zeros((nx,ny,nz))
         # extract matrix
@@ -423,9 +441,7 @@ def import_sparta_implicit_surfaces(filename, dimension=3, voxel_length=1e-6, im
     # 3D
     if dimension == 3:
         # extraxt domain size
-        nx = b[0]
-        ny = b[4]
-        nz = b[8]
+        nx, ny, nz = struct.unpack_from("3i", b, 0)
         nparray = np.zeros((nx,ny,nz))
         # extract matrix
         for i in range(nx):

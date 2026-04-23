@@ -91,7 +91,7 @@ puma.export_vti(os.path.join(export_path, "fibers_with_orientation.vti"), ws_vtk
 
 # ### Loading and exporting a .pumapy binary file
 
-ws_binary = puma.import_bin(puma.path_to_example_file("fibers_with_orientation.pumapy"))
+ws_binary = puma.import_bin(puma.path_to_example_file("fibers_with_orientation.pumapy"), trusted=True)
 
 print("Voxel Length: ", ws_binary.voxel_length)
 print("Domain shape: ", ws_binary.get_shape())

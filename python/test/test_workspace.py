@@ -237,5 +237,18 @@ class TestWorkspace(unittest.TestCase):
         self.assertEqual((40, 10, 30), ws_cp.matrix.shape)
         self.assertEqual(ws.porosity(), ws_cp.porosity())
 
+    def test_rotate_reshape_true_preserves_orientation(self):
+        # non-square grid so a 90 deg z rotation changes the matrix shape
+        ws = puma.Workspace.from_shape_value((10, 20, 5), 1)
+        ws.orientation = np.zeros(ws.matrix.shape + (3,))
+        ws.orientation[..., 0] = 1.0
+
+        ws.rotate(90, 'z', reshape=True)
+
+        self.assertEqual(ws.matrix.shape, (20, 10, 5))
+        self.assertEqual(ws.orientation.shape[:3], ws.matrix.shape)
+        mid = tuple(s // 2 for s in ws.matrix.shape)
+        np.testing.assert_allclose(ws.orientation[mid], [0.0, 1.0, 0.0], atol=1e-6)
+
 if __name__ == '__main__':
     unittest.main()

@@ -2,6 +2,9 @@ import unittest
 import numpy as np
 import pumapy as puma
 import os
+from vtkmodules.vtkCommonDataModel import vtkImageData
+from vtkmodules.vtkIOXML import vtkXMLImageDataWriter
+from vtkmodules.util.numpy_support import numpy_to_vtk
 test_dir = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -80,6 +83,25 @@ class TestImportExportVTKI(unittest.TestCase):
         nparray[3, 10, 2] = [3, 10, 2]
         np.testing.assert_equal(orient_test, nparray)
 
+    def test_io_vti_ws_point_data(self):
+        n = 5
+        img = vtkImageData()
+        img.SetDimensions(n, n, n)
+        img.SetSpacing(1.0, 1.0, 1.0)
+        arr = np.arange(n * n * n, dtype=np.uint16)
+        vtk_arr = numpy_to_vtk(arr, deep=True)
+        vtk_arr.SetName("matrix")
+        img.GetPointData().AddArray(vtk_arr)
+        out = os.path.join(test_dir, "out", "point_data.vti")
+        writer = vtkXMLImageDataWriter()
+        writer.SetFileName(out)
+        writer.SetInputData(img)
+        writer.Write()
+
+        ws = puma.import_vti(out)
+        np.testing.assert_equal(ws.matrix.shape, (n, n, n))
+        np.testing.assert_equal(ws.matrix.ravel(order="F"), arr)
+
 
 class TestImportExport3Dtiff(unittest.TestCase):
 
@@ -132,13 +154,29 @@ class TestImportExportbin(unittest.TestCase):
         np.testing.assert_equal("ws.pumapy" in os.listdir(os.path.join(test_dir, "out")), True)
 
     def test_import_bin_ws(self):
-        ws = puma.import_bin(os.path.join(test_dir, "out", "ws.pumapy"))
+        ws = puma.import_bin(os.path.join(test_dir, "out", "ws.pumapy"), trusted=True)
         ws2 = puma.Workspace.from_shape_value((10, 11, 12), 34)
         ws2.matrix[0, -1, 0] = 1
         ws2.matrix[0, 0, -1] = 2
         ws2.matrix[-1, -1, -1] = 3
         ws2.matrix[-1, 0, 0] = 4
         np.testing.assert_equal(ws.matrix, ws2.matrix)
+
+
+class TestImportExportSparta(unittest.TestCase):
+
+    def test_sparta_export_does_not_mutate_ws(self):
+        ws = puma.Workspace.from_shape_value((4, 4, 4), 5)
+        puma.experimental.export_sparta_implicit_surfaces(os.path.join(test_dir, "out", "sparta_mut"), ws)
+        np.testing.assert_equal(ws.matrix, np.full((4, 4, 4), 5, dtype=np.uint16))
+
+    def test_sparta_roundtrip_large_dim(self):
+        ws = puma.Workspace.from_shape_value((300, 10, 10), 1)
+        out = os.path.join(test_dir, "out", "sparta_big")
+        puma.experimental.export_sparta_implicit_surfaces(out, ws)
+        arr = puma.experimental.import_sparta_implicit_surfaces(
+            out + ".pumapy.isurf", dimension=3, voxel_length=1e-6, import_ws=False)
+        np.testing.assert_equal(arr.shape, (300, 10, 10))
 
 
 if __name__ == '__main__':
