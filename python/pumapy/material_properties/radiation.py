@@ -170,7 +170,8 @@ def compute_extinction_coefficients(ws, rays_distances, sources_number, particle
         cdf = np.cumsum(pdf)
         exp_curve_rays = 1. - cdf
 
-        beta, cov = curve_fit(f=lambda x, b: np.exp(-b * x), xdata=bins_midpoints, ydata=exp_curve_rays)
+        beta, cov = curve_fit(f=lambda x, b: np.exp(-b * x), xdata=bins_midpoints, ydata=exp_curve_rays,
+                              bounds=([0], [np.inf]))
         beta_std = np.sqrt(np.diag(cov))
         exp_curve_fit = np.exp(-beta * bins)
 
