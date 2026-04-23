@@ -88,7 +88,7 @@ class GeneratorTPMS:
         self._workspace.log.log_section("Generating TPMS")
         self._workspace.log.log_line("Domain Size: " + str(self._size))
         self._workspace.log.log_line("w: " + str(self._wmin) + ", " + str(self._wmax))
-        self._workspace.log.log_line("w: " + str(self._qmin) + ", " + str(self._qmax))
+        self._workspace.log.log_line("q: " + str(self._qmin) + ", " + str(self._qmax))
         self._workspace.log.log_line("Equation: " + str(self._equation))
         self._workspace.log.write_log()
 
@@ -117,7 +117,7 @@ class GeneratorTPMS:
             raise Exception("Error, invalid q, must be >= 0")
         if self._qmax <= 0:
             raise Exception("Error, invalid q, must be >= 0")
-        if self._qmax < self._wmin:
+        if self._qmax < self._qmin:
             raise Exception("Error, invalid q, q[1] cannot be < q[0]")
         if self._equation != 0 and self._equation != 1 and self._equation != 2:
             raise Exception("Error, invalid equation number. Must be 0, 1, or 2")

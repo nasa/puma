@@ -37,6 +37,15 @@ class TestRadiation(unittest.TestCase):
         np.testing.assert_approx_equal(beta[0], beta[2], 2)
         np.testing.assert_approx_equal(beta[1], beta[2], 2)
 
+    def test_void_cutoff_respected(self):
+        # void_cutoff (not the raw grayscale value) must drive source placement
+        # and sanity checks. Build a ws with no raw zeros: solid=20, void=7.
+        ws = puma.Workspace.from_shape_value((20, 20, 20), 20)
+        ws.matrix[:, :, :5] = 7
+        beta, beta_std, rays = puma.experimental.compute_radiation(ws, (5, 10), 4, 20)
+        self.assertTrue(np.all(np.isfinite(beta)))
+        self.assertTrue(np.all(np.asarray(beta) >= 0))
+
 
 class TestAnisotropicRadiation(unittest.TestCase):
 

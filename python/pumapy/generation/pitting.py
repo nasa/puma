@@ -85,8 +85,6 @@ class GeneratorPits:
 
         indices = np.argwhere(mask == 1)
 
-        print(indices.shape)
-
         if indices.size == 0:
             print_warning("No internal surfaces found. Please check threshold value")
             return

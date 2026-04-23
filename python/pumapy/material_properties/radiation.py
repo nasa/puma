@@ -79,8 +79,8 @@ class Radiation:
 
     def generate_sources(self):
         # randomly choosing the source locations
-        void_voxels_number = np.count_nonzero(self.workspace.matrix == 0)
-        source_locations = np.array(np.where(self.workspace.matrix == 0)).transpose()
+        void_voxels_number = np.count_nonzero(self.matrix == 0)
+        source_locations = np.array(np.where(self.matrix == 0)).transpose()
         if void_voxels_number <= self.sources_number:
             print_warning("Too many sources, limiting it to the number of void voxels: {}".format(void_voxels_number))
         else:
@@ -96,15 +96,15 @@ class Radiation:
             self.Y = self.workspace.matrix.shape[1]
             self.Z = self.workspace.matrix.shape[2]
 
-            self.matrix[self.matrix < self.void_cutoff[0]] = 1e4
-            self.matrix[self.matrix <= self.void_cutoff[1]] = 0
-            self.matrix[self.matrix > self.void_cutoff[1]] = 1
+            void_mask = ((self.matrix >= self.void_cutoff[0]) &
+                         (self.matrix <= self.void_cutoff[1]))
+            self.matrix = np.where(void_mask, 0, 1).astype(self.matrix.dtype)
 
 
-        if np.count_nonzero(self.workspace.matrix == 0) == 0:
+        if np.count_nonzero(self.matrix == 0) == 0:
             raise Exception("All voxels are solid, cannot run radiation ray tracing.")
 
-        if np.count_nonzero(self.workspace.matrix == 1) == 0:
+        if np.count_nonzero(self.matrix == 1) == 0:
             raise Exception("All voxels are void, cannot run radiation ray tracing.")
 
 
@@ -170,7 +170,8 @@ def compute_extinction_coefficients(ws, rays_distances, sources_number, particle
         cdf = np.cumsum(pdf)
         exp_curve_rays = 1. - cdf
 
-        beta, cov = curve_fit(f=lambda x, b: np.exp(-b * x), xdata=bins_midpoints, ydata=exp_curve_rays)
+        beta, cov = curve_fit(f=lambda x, b: np.exp(-b * x), xdata=bins_midpoints, ydata=exp_curve_rays,
+                              bounds=([0], [np.inf]))
         beta_std = np.sqrt(np.diag(cov))
         exp_curve_fit = np.exp(-beta * bins)
 

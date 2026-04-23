@@ -125,8 +125,8 @@ class OrientationST:
             Vy = gaussian_filter(distance, self.sigma, order=[0, 1, 0], mode='nearest')
             Vz = gaussian_filter(distance, self.sigma, order=[0, 0, 1], mode='nearest')
         else:
-            self.st = np.empty((self.ws.matrix.shape[0], self.ws.matrix.shape[1], self.ws.matrix.shape[2], 3, 3), dtype=int)
-            tmp = np.empty(self.ws.matrix.shape, dtype=int)
+            self.st = np.empty((self.ws.matrix.shape[0], self.ws.matrix.shape[1], self.ws.matrix.shape[2], 3, 3), dtype=float)
+            tmp = np.empty(self.ws.matrix.shape, dtype=float)
             Vx = gaussian_filter(self.ws.matrix, self.sigma, order=[1, 0, 0], mode='nearest')
             Vy = gaussian_filter(self.ws.matrix, self.sigma, order=[0, 1, 0], mode='nearest')
             Vz = gaussian_filter(self.ws.matrix, self.sigma, order=[0, 0, 1], mode='nearest')

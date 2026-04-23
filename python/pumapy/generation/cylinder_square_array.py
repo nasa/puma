@@ -110,7 +110,6 @@ class GeneratorSquareArray:
         self._workspace.log.write_log()
 
     def error_check(self):
-        if not check.size_check(self._size):
-            return False
+        check.size_check(self._size)
         if self._porosity < 0.214602:
             raise Exception("Error, invalid porosity. Cylinders cannot fit with a porosity of < 0.214602")

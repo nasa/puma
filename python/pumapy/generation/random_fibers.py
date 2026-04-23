@@ -328,12 +328,13 @@ def generate_random_fibers_helper(shape, radius, nfibers, porosity, angle_type, 
                                  allow_intersect=allow_intersect,
                                  angle_type=angle_type, variation=variation, direction=direction, length=length, existing_img=img)
 
-            fiber_count = np.unique(img).shape[0]
+            fiber_count = np.unique(img[img > 0]).shape[0]
 
             if i != max_iter - 1:  # update target for next iteration
                 porosity = np.sum(img == 0) / img.size
                 vol_added = -np.log(porosity) * vol_total
-                vol_fiber = vol_added / fiber_count
+                if fiber_count > 0:
+                    vol_fiber = vol_added / fiber_count
 
     ws.matrix = img.astype(np.uint16)
 

@@ -40,7 +40,7 @@ def compute_continuum_tortuosity(workspace, cutoff, direction, side_bc='p',
 
     if cutoff[0] > 0:  # assigning the solid k=0
         cond_map.add_material((0, cutoff[0]-1),0)
-    cond_map.add_material((cutoff[1]+1,32000),0)
+    cond_map.add_material((cutoff[1]+1,65535),0)
 
     solver = IsotropicConductivity(workspace, cond_map, direction, side_bc, None,
                                    tolerance, maxiter, solver_type, display_iter, matrix_free)
