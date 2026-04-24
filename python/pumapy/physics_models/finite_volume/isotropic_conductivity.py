@@ -126,8 +126,6 @@ class IsotropicConductivity(PropertySolver):
 
         [X,Y,Z] = self.cond.shape
 
-        self.kf_i = np.copy(self.cond)
-
         if self.side_bc == 'p':
             roll_xm = np.roll(self.cond, 1, axis=0)
             roll_xp = np.roll(self.cond, -1, axis=0)
@@ -149,74 +147,73 @@ class IsotropicConductivity(PropertySolver):
             roll_zp = np.roll(self.cond, -1, axis=2)
             roll_zp[:, :, -1] = roll_zp[:, :, -2]
 
-        self.kf_i = (- roll_xm * self.cond / (roll_xm + self.cond) - roll_xp * self.cond / (roll_xp + self.cond)
-                     - roll_ym * self.cond / (roll_ym + self.cond) - roll_yp * self.cond / (roll_yp + self.cond)
-                     - roll_zm * self.cond / (roll_zm + self.cond) - roll_zp * self.cond / (roll_zp + self.cond))
-        np.nan_to_num(self.kf_i, copy=False, nan=0.0)
-        if self.bc_check==1:
-            self.kf_i[self.prescribed_bc != np.inf] = 1
-        if self.domain_bc_check == 1:
-            self.kf_i[[0,X-1],:,:] = 1
-        self.kf_i = self.kf_i.flatten('F')
+        # Harmonic means produce 0/0 = NaN whenever both neighbours are
+        # zero conductivity; np.nan_to_num cleans them immediately, so
+        # suppress the RuntimeWarnings that the divisions would otherwise
+        # raise on solid-solid faces.
+        with np.errstate(divide='ignore', invalid='ignore'):
+            self.kf_i = (- roll_xm * self.cond / (roll_xm + self.cond) - roll_xp * self.cond / (roll_xp + self.cond)
+                         - roll_ym * self.cond / (roll_ym + self.cond) - roll_yp * self.cond / (roll_yp + self.cond)
+                         - roll_zm * self.cond / (roll_zm + self.cond) - roll_zp * self.cond / (roll_zp + self.cond))
+            np.nan_to_num(self.kf_i, copy=False, nan=0.0)
+            if self.bc_check==1:
+                self.kf_i[self.prescribed_bc != np.inf] = 1
+            if self.domain_bc_check == 1:
+                self.kf_i[[0,X-1],:,:] = 1
+            self.kf_i = self.kf_i.flatten('F')
 
-        self.kf_inonzero = np.copy(self.kf_i)
-        self.kf_inonzero[self.kf_i == 0] = 1
-        self.kf_inonzero[:] = 1./self.kf_inonzero[:]
-        self.kf_inonzero = self.kf_inonzero.flatten('F')
+            self.kf_inonzero = np.copy(self.kf_i)
+            self.kf_inonzero[self.kf_i == 0] = 1
+            self.kf_inonzero[:] = 1./self.kf_inonzero[:]
+            self.kf_inonzero = self.kf_inonzero.flatten('F')
 
-        self.kf_ixm = np.copy(self.cond)
-        self.kf_ixm = (roll_xm * self.cond / (roll_xm + self.cond))
-        np.nan_to_num(self.kf_ixm, copy=False, nan=0.0)
-        if self.bc_check==1:
-            self.kf_ixm[self.prescribed_bc != np.inf] = 0
-        if self.domain_bc_check == 1:
-            self.kf_ixm[[0, X - 1], :, :] = 0
-        self.kf_ixm = self.kf_ixm.flatten('F')
+            self.kf_ixm = (roll_xm * self.cond / (roll_xm + self.cond))
+            np.nan_to_num(self.kf_ixm, copy=False, nan=0.0)
+            if self.bc_check==1:
+                self.kf_ixm[self.prescribed_bc != np.inf] = 0
+            if self.domain_bc_check == 1:
+                self.kf_ixm[[0, X - 1], :, :] = 0
+            self.kf_ixm = self.kf_ixm.flatten('F')
 
-        self.kf_ixp = np.copy(self.cond)
-        self.kf_ixp = (roll_xp * self.cond / (roll_xp + self.cond))
-        np.nan_to_num(self.kf_ixp, copy=False, nan=0.0)
-        if self.bc_check==1:
-            self.kf_ixp[self.prescribed_bc != np.inf] = 0
-        if self.domain_bc_check == 1:
-            self.kf_ixp[[0, X - 1], :, :] = 0
-        self.kf_ixp = self.kf_ixp.flatten('F')
+            self.kf_ixp = (roll_xp * self.cond / (roll_xp + self.cond))
+            np.nan_to_num(self.kf_ixp, copy=False, nan=0.0)
+            if self.bc_check==1:
+                self.kf_ixp[self.prescribed_bc != np.inf] = 0
+            if self.domain_bc_check == 1:
+                self.kf_ixp[[0, X - 1], :, :] = 0
+            self.kf_ixp = self.kf_ixp.flatten('F')
 
-        self.kf_iym = np.copy(self.cond)
-        self.kf_iym = (roll_ym * self.cond / (roll_ym + self.cond))
-        np.nan_to_num(self.kf_iym, copy=False, nan=0.0)
-        if self.bc_check==1:
-            self.kf_iym[self.prescribed_bc != np.inf] = 0
-        if self.domain_bc_check == 1:
-            self.kf_iym[[0, X - 1], :, :] = 0
-        self.kf_iym = self.kf_iym.flatten('F')
+            self.kf_iym = (roll_ym * self.cond / (roll_ym + self.cond))
+            np.nan_to_num(self.kf_iym, copy=False, nan=0.0)
+            if self.bc_check==1:
+                self.kf_iym[self.prescribed_bc != np.inf] = 0
+            if self.domain_bc_check == 1:
+                self.kf_iym[[0, X - 1], :, :] = 0
+            self.kf_iym = self.kf_iym.flatten('F')
 
-        self.kf_iyp = np.copy(self.cond)
-        self.kf_iyp = (roll_yp * self.cond / (roll_yp + self.cond))
-        np.nan_to_num(self.kf_iyp, copy=False, nan=0.0)
-        if self.bc_check==1:
-            self.kf_iyp[self.prescribed_bc != np.inf] = 0
-        if self.domain_bc_check == 1:
-            self.kf_iyp[[0, X - 1], :, :] = 0
-        self.kf_iyp = self.kf_iyp.flatten('F')
+            self.kf_iyp = (roll_yp * self.cond / (roll_yp + self.cond))
+            np.nan_to_num(self.kf_iyp, copy=False, nan=0.0)
+            if self.bc_check==1:
+                self.kf_iyp[self.prescribed_bc != np.inf] = 0
+            if self.domain_bc_check == 1:
+                self.kf_iyp[[0, X - 1], :, :] = 0
+            self.kf_iyp = self.kf_iyp.flatten('F')
 
-        self.kf_izm = np.copy(self.cond)
-        self.kf_izm = (roll_zm * self.cond / (roll_zm + self.cond))
-        np.nan_to_num(self.kf_izm, copy=False, nan=0.0)
-        if self.bc_check==1:
-            self.kf_izm[self.prescribed_bc != np.inf] = 0
-        if self.domain_bc_check == 1:
-            self.kf_izm[[0, X - 1], :, :] = 0
-        self.kf_izm = self.kf_izm.flatten('F')
+            self.kf_izm = (roll_zm * self.cond / (roll_zm + self.cond))
+            np.nan_to_num(self.kf_izm, copy=False, nan=0.0)
+            if self.bc_check==1:
+                self.kf_izm[self.prescribed_bc != np.inf] = 0
+            if self.domain_bc_check == 1:
+                self.kf_izm[[0, X - 1], :, :] = 0
+            self.kf_izm = self.kf_izm.flatten('F')
 
-        self.kf_izp = np.copy(self.cond)
-        self.kf_izp = (roll_zp * self.cond / (roll_zp + self.cond))
-        np.nan_to_num(self.kf_izp, copy=False, nan=0.0)
-        if self.bc_check==1:
-            self.kf_izp[self.prescribed_bc != np.inf] = 0
-        if self.domain_bc_check == 1:
-            self.kf_izp[[0, X - 1], :, :] = 0
-        self.kf_izp = self.kf_izp.flatten('F')
+            self.kf_izp = (roll_zp * self.cond / (roll_zp + self.cond))
+            np.nan_to_num(self.kf_izp, copy=False, nan=0.0)
+            if self.bc_check==1:
+                self.kf_izp[self.prescribed_bc != np.inf] = 0
+            if self.domain_bc_check == 1:
+                self.kf_izp[[0, X - 1], :, :] = 0
+            self.kf_izp = self.kf_izp.flatten('F')
 
     def assemble_Amatrix(self):
         if not self.matrix_free or self.solver_type == "direct":
