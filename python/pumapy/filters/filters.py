@@ -194,7 +194,7 @@ def filter_dilate(ws, cutoff, size=5):
 
 
 def filter_opening(ws, cutoff, size=5):
-    """ 3D morphological opening filter (i.e. dilation first and then erosion).
+    """ 3D morphological opening filter (i.e. erosion first and then dilation).
 
         :param ws: input workspace
         :type ws: Workspace
@@ -226,7 +226,7 @@ def filter_opening(ws, cutoff, size=5):
 
 
 def filter_closing(ws, cutoff, size=5):
-    """ 3D morphological closing filter (i.e. erosion first and then dilation).
+    """ 3D morphological closing filter (i.e. dilation first and then erosion).
 
         :param ws: input workspace
         :type ws: Workspace

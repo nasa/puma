@@ -33,6 +33,8 @@ Please refer to this publication for a detailed software architecture explanatio
 # - gh release create v$(python setup.py --version) --target main
 __version__ = "3.2.2"
 
+import warnings
+
 # experimental submodule:
 from . import experimental
 
@@ -50,8 +52,8 @@ from pumapy.io.input import (import_3Dtiff, import_bin, import_weave_vtu, import
 from pumapy.io.output import export_vti, export_3Dtiff, export_bin, export_stl, export_for_chfem
 try:
     from pumapy.io.export_texgen_weave import export_weave_vtu
-except:
-    print("'import TexGen.Core' failed (TexGen is only made available when installing puma with conda on UNIX).")
+except ImportError:
+    warnings.warn("'import TexGen.Core' failed (TexGen is only made available when installing puma with conda on UNIX).")
 
 # material properties
 from pumapy.material_properties.surface_area import compute_surface_area
