@@ -19,6 +19,11 @@ def io_logs(ws, filename, input=True):
     ws.log.write_log()
 
 
+def _require_file(filename):
+    if not path.exists(filename):
+        raise Exception("File " + filename + " not found.")
+
+
 def import_3Dtiff(filename, voxel_length=1e-6, import_ws=True):
     """ Function to io 3D tiff
 
@@ -40,8 +45,7 @@ def import_3Dtiff(filename, voxel_length=1e-6, import_ws=True):
     """
     print("Importing " + filename + " ... ", end='')
 
-    if not path.exists(filename):
-        raise Exception("File " + filename + " not found.")
+    _require_file(filename)
 
     nparray = imread(filename).astype(np.uint16)
 
@@ -89,8 +93,7 @@ def import_bin(filename, trusted=False):
 
     print("Importing " + filename + " ... ", end='')
 
-    if not path.exists(filename):
-        raise Exception("File " + filename + " not found.")
+    _require_file(filename)
 
     pumapy_file = open(filename, 'rb')
     ws = pickle.load(pumapy_file)
@@ -120,8 +123,7 @@ def import_vti(filename, voxel_length=None, import_ws=True):
     """
     print("Importing " + filename + " ... ", end='')
 
-    if not path.exists(filename):
-        raise Exception("File " + filename + " not found.")
+    _require_file(filename)
 
     if filename[-4:] == ".vti":
         reader = vtkXMLImageDataReader()
@@ -407,8 +409,7 @@ def import_sparta_implicit_surfaces(filename, dimension=3, voxel_length=1e-6, im
     """
     print("Importing " + filename + " ... ", end='')
 
-    if not path.exists(filename):
-        raise Exception("File " + filename + " not found.")
+    _require_file(filename)
 
     if dimension not in [2, 3]:
         raise Exception("Dimension must be 2 or 3.")
