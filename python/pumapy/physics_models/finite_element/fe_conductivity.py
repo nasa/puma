@@ -315,7 +315,7 @@ class ConductivityFE(PropertySolver):
         for i in range(self.cond_map.get_size()):
             low, high, cond = self.cond_map.get_material(i)
             self.ws.log.log_line("  - Material " + str(i) + "[" + str(low) + "," + str(high) + "," + str(cond) + "]")
-            self.ws.log.log_line("Solver Type: " + str(self.solver_type))
+        self.ws.log.log_line("Solver Type: " + str(self.solver_type))
         self.ws.log.log_line("Solver Tolerance: " + str(self.tolerance))
         self.ws.log.log_line("Max Iterations: " + str(self.maxiter))
         self.ws.log.write_log()
