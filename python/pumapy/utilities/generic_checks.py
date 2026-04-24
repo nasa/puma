@@ -8,11 +8,11 @@ def size_check(size):
     if not (isinstance(size, tuple) and len(size) == 3):
         raise Exception("Error, invalid size, must be tuple of size 3")
     if size[0] <= 0:
-        raise Exception("Error, invalid size, must be >= 0")
+        raise Exception("Error, invalid size, must be > 0")
     if size[1] <= 0:
-        raise Exception("Error, invalid size, must be >= 0")
+        raise Exception("Error, invalid size, must be > 0")
     if size[2] <= 0:
-        raise Exception("Error, invalid size, must be >= 0")
+        raise Exception("Error, invalid size, must be > 0")
 
 
 def range_inc(var, var_range, var_name):
@@ -127,10 +127,10 @@ def estimate_max_memory(material_property, workspace_shape, solver_type='iterati
         len_z += 2
 
         if material_property == "anisotropic_conductivity":
-            values_in_Amat_rows = 27
+            values_in_Amat_rows = 27  # 3**3 cube stencil (center + 26 neighbors) for MPFA
             dof = 1.  # degrees of freedom
         else:
-            values_in_Amat_rows = 81
+            values_in_Amat_rows = 81  # 27 stencil x 3 DOF for elasticity MPSA
             dof = 3.
 
         len_xyz = len_x * len_y * len_z
@@ -155,7 +155,8 @@ def estimate_max_memory(material_property, workspace_shape, solver_type='iterati
 
     elif material_property in ["isotropic_conductivity", "tortuosity"]:
 
-        # Amat size (V, I, J)
+        # Amat size (V, I, J). Interior voxels: 7-point stencil (center + 6 face
+        # neighbors). Domain boundary faces add 2 * len_y * len_z extra rows.
         A_rows = (len_x - 2) * len_y * len_z * 7 + 2 * len_y * len_z
         total_bytes += 2 * (A_rows * float_size + 2 * A_rows * uint32_size)
 
