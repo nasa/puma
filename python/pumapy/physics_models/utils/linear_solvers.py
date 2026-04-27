@@ -97,7 +97,12 @@ class PropertySolver:
 
         if self.del_matrices:
             del self.Amat, self.bvec, self.initial_guess, self.M
-        print(" ... Done")
+        if (self.solver_type != 'direct'
+                and self.callback is not None
+                and self.callback.niter == 0):
+            print(" (converged from initial guess, 0 iterations) ... Done")
+        else:
+            print(" ... Done")
 
 
 class SolverDisplay(object):
