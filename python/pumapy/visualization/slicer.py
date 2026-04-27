@@ -3,6 +3,11 @@ import numpy as np
 import pumapy.utilities.workspace as ws
 
 
+# Slice-index step for arrow-key navigation in the interactive slicer.
+_SLICE_STEP_SMALL = 10   # left / right
+_SLICE_STEP_LARGE = 100  # up / down
+
+
 def plot_slices(ws_nparray, slice_direction='z', crange=None, cmap='gray', index=1):
     """ Plot slices of domain along a specified direction (z default)
 
@@ -87,17 +92,17 @@ class IndexTracker:
 
     def onkey(self, event):
         if event.key == "right":
-            if self.ind < self.slices - 10:
-                self.ind += 10
+            if self.ind < self.slices - _SLICE_STEP_SMALL:
+                self.ind += _SLICE_STEP_SMALL
         elif event.key == "left":
-            if self.ind >= 10:
-                self.ind -= 10
+            if self.ind >= _SLICE_STEP_SMALL:
+                self.ind -= _SLICE_STEP_SMALL
         elif event.key == "up":
-            if self.ind < self.slices - 100:
-                self.ind += 100
+            if self.ind < self.slices - _SLICE_STEP_LARGE:
+                self.ind += _SLICE_STEP_LARGE
         elif event.key == "down":
-            if self.ind >= 100:
-                self.ind -= 100
+            if self.ind >= _SLICE_STEP_LARGE:
+                self.ind -= _SLICE_STEP_LARGE
         self.update()
 
     def onscroll(self, event):

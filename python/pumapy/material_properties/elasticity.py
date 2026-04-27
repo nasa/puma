@@ -195,7 +195,8 @@ def get_E_nu_from_elasticity(C):
     nu13 = - E1 * compliance[2, 0]
     nu12 = - E1 * compliance[1, 0]
     coeffs = [E1, E2, E3, G23, G13, G12, nu23, nu13, nu12]
-    [print(i, j) for i, j in zip(["E1", "E2", "E3", "G23", "G13", "G12", "nu23", "nu13", "nu12"], coeffs)]
+    for name, value in zip(["E1", "E2", "E3", "G23", "G13", "G12", "nu23", "nu13", "nu12"], coeffs):
+        print(name, value)
     return coeffs
 
 
