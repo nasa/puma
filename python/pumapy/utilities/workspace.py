@@ -7,8 +7,20 @@ from scipy.ndimage import rotate
 
 
 class Workspace:
+    """ Workspace class holding the domain as a numpy matrix.
+
+        **Axis convention.** ``self.matrix`` is indexed as
+        ``matrix[x, y, z]`` (Fortran-style, axis 0 = x, axis 1 = y,
+        axis 2 = z). ``self.orientation`` is indexed as
+        ``orientation[x, y, z, c]`` where ``c`` selects the vector
+        component in the same x/y/z order. All physics solvers and
+        I/O importers conform to this; importers transpose external
+        formats (TIFF stores (z, y, x) per skimage) into this layout
+        before constructing the workspace.
+    """
+
     def __init__(self, **kwargs):
-        """ Workspace class holding the domain as a numpy matrix
+        """ Workspace constructor.
 
             :param kwargs: keyword arguments
                 - No arguments --> zero matrix of shape (1,1,1)

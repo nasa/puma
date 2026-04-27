@@ -1,3 +1,14 @@
+"""I/O exporters for PuMA workspaces.
+
+PuMA's canonical layout is (x, y, z) (see `pumapy.Workspace` docstring).
+Exporters here transpose into the destination format on the way out:
+
+- TIFF: write as (z, y, x) for skimage (transpose ``(2, 1, 0)``).
+- VTI: write in (x, y, z) directly with ``order='F'``.
+- CHFEM RAW: each z-slice is written as ``slice.T`` so CHFEM's
+  "left to right (x), top to bottom (y), near to far (z)" voxel
+  ordering matches PuMA's.
+"""
 import numpy as np
 from skimage.io import imsave
 import pickle

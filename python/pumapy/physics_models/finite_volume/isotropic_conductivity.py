@@ -37,7 +37,6 @@ class IsotropicConductivity(PropertySolver):
         self.len_xyz = self.len_xy * self.len_z
         self.bc_check = 0
         self.domain_bc_check = 1
-        self.side_bc = side_bc
 
         self.kf_i = None
         self.kf_inonzero = None
@@ -236,11 +235,14 @@ class IsotropicConductivity(PropertySolver):
             self.setup_cond_matrices()
             del self.prescribed_bc
 
+            # Resolve side_bc once instead of comparing the string per CG iteration.
+            is_periodic = (self.side_bc == 'p')
+
             def matvec(x):  # overload matvec for Amat=LinearOperator
                 y = self.kf_i * x
                 x = x.reshape((self.len_x, self.len_y, self.len_z), order='F')
 
-                if self.side_bc == 'p':
+                if is_periodic:
                     y += self.kf_ixm * np.roll(x, 1, axis=0).flatten('F')
                     y += self.kf_ixp * np.roll(x, -1, axis=0).flatten('F')
                     y += self.kf_iym * np.roll(x, 1, axis=1).flatten('F')

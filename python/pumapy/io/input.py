@@ -1,3 +1,13 @@
+"""I/O importers for PuMA workspaces.
+
+All importers return arrays in PuMA's canonical (x, y, z) layout (see
+`pumapy.Workspace` docstring). Source-format transposes happen here:
+
+- TIFF: skimage reads as (z, y, x); we transpose to (x, y, z).
+- VTI/VTK: native (x, y, z); reshaped with ``order='F'``.
+- CHFEM binary: stored as (z, x, y) and rotated back to (x, y, z) by
+  ``rotate_domain=True`` in the field importers.
+"""
 from skimage.io import imread
 import numpy as np
 import pickle
