@@ -345,8 +345,14 @@ class Elasticity(PropertySolver):
         del self.Cmat, self.Eu, self.Ed, self.mpsa36x36, self.c, self.Dd, self.not_dir_x, self.not_dir_y, self.not_dir_z
 
         print("\nAssembling sparse matrices ... ", end='')
+        # Compact in place so the 81 * 3 * len_xyz buffers are freed before
+        # COO/CSR makes its own copies.
         nonzero_V = V_A != 0
-        self.Amat = coo_matrix((V_A[nonzero_V], (I_A[nonzero_V], J_A[nonzero_V])),
+        V_A = V_A[nonzero_V]
+        I_A = I_A[nonzero_V]
+        J_A = J_A[nonzero_V]
+        del nonzero_V
+        self.Amat = coo_matrix((V_A, (I_A, J_A)),
                                shape=(3 * self.len_xyz, 3 * self.len_xyz)).tocsr()
         del I_A, J_A, V_A
 
