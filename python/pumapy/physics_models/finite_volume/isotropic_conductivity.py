@@ -3,7 +3,7 @@ from pumapy.physics_models.utils.linear_solvers import PropertySolver
 from pumapy.physics_models.utils.boundary_conditions import IsotropicConductivityBC
 from pumapy.utilities.workspace import Workspace
 from pumapy.physics_models.finite_volume.isotropic_conductivity_utils import setup_matrices_cy, compute_flux
-from pumapy.utilities.generic_checks import estimate_max_memory
+from pumapy.utilities.generic_checks import estimate_max_memory, normalize_side_bc
 from pumapy.utilities.logger import print_warning
 from scipy.sparse import coo_matrix, diags
 from scipy.sparse.linalg import LinearOperator
@@ -363,10 +363,4 @@ class IsotropicConductivity(PropertySolver):
         if self.tolerance > 1e-4:
             print_warning(f"{self.tolerance} tolerance value is large. 1e-4 or smaller is recommended")
 
-        # side_bc checks
-        if self.side_bc.lower() in ["periodic", "p"]:
-            self.side_bc = "p"
-        elif self.side_bc.lower() in ["symmetric", "s"]:
-            self.side_bc = "s"
-        else:
-            raise Exception("Invalid side boundary conditions. Must be 'p' (periodic) or 's' (symmetric).")
+        self.side_bc = normalize_side_bc(self.side_bc)

@@ -17,7 +17,7 @@ import numpy as np
 
 class ConductivityFE(PropertySolver):
 
-    def __init__(self, workspace, cond_map, direction, side_bc, tolerance, maxiter, solver_type, display_iter, matrix_free):
+    def __init__(self, workspace, cond_map, direction, tolerance, maxiter, solver_type, display_iter, matrix_free):
 
         allowed_solvers = ['cg', 'minres', 'direct', 'bicgstab', 'gmres']
         super().__init__(workspace, solver_type, allowed_solvers, tolerance, maxiter, display_iter)
@@ -25,7 +25,6 @@ class ConductivityFE(PropertySolver):
         self.cond_map = cond_map
         self.matrix_free = matrix_free
         self.direction = direction
-        self.side_bc = side_bc
         self.voxlength = self.ws.voxel_length
         self.len_x, self.len_y, self.len_z = self.ws.matrix.shape
         self.mat_cond = dict()
@@ -359,10 +358,3 @@ class ConductivityFE(PropertySolver):
         else:
             raise Exception("Invalid simulation direction, it can only be 'x', 'y', 'z'.")
 
-        # side_bc checks
-        if self.side_bc.lower() in ["periodic", "p"]:
-            self.side_bc = "p"
-        elif self.side_bc.lower() in ["symmetric", "s"]:
-            raise Exception("FE solver only supports periodic boundary conditions. Use method='fv' for symmetric BCs.")
-        else:
-            raise Exception("Invalid side boundary conditions. Must be 'p' (periodic) or 's' (symmetric).")

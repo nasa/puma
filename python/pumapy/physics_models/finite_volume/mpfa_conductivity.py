@@ -13,7 +13,7 @@ from pumapy.physics_models.utils.linear_solvers import PropertySolver
 from pumapy.physics_models.utils.boundary_conditions import AnisotropicConductivityBC
 from pumapy.utilities.timer import Timer
 from pumapy.utilities.logger import print_warning
-from pumapy.utilities.generic_checks import estimate_max_memory, validate_and_normalize_orientation
+from pumapy.utilities.generic_checks import estimate_max_memory, validate_and_normalize_orientation, normalize_side_bc
 from scipy.sparse import coo_matrix, diags
 import numpy as np
 import sys
@@ -442,10 +442,4 @@ class AnisotropicConductivity(PropertySolver):
         if self.tolerance > 1e-4:
             print_warning(f"{self.tolerance} tolerance value is large. 1e-4 or smaller is recommended")
 
-        # side_bc checks
-        if self.side_bc.lower() in ["periodic", "p"]:
-            self.side_bc = "p"
-        elif self.side_bc.lower() in ["symmetric", "s"]:
-            self.side_bc = "s"
-        else:
-            raise Exception("Invalid side boundary conditions. Must be 'p' (periodic) or 's' (symmetric).")
+        self.side_bc = normalize_side_bc(self.side_bc)

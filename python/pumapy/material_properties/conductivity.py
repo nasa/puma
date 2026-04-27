@@ -101,9 +101,12 @@ def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', pr
         solver = AnisotropicConductivity(workspace, cond_map, direction, side_bc, prescribed_bc, tolerance, maxiter,
                                          solver_type, display_iter)
     elif method == "fe":
+        if side_bc.lower() not in ['p', 'periodic']:
+            raise Exception("FE conductivity solver only supports periodic boundary conditions "
+                            "(side_bc='p'). Use method='fv' for symmetric BCs.")
         if isinstance(cond_map, IsotropicConductivityMap):
             print_warning("For isotropic materials, method='fv' is recommended for better performance.")
-        solver = ConductivityFE(workspace, cond_map, direction, side_bc, tolerance, maxiter, solver_type, display_iter, matrix_free)
+        solver = ConductivityFE(workspace, cond_map, direction, tolerance, maxiter, solver_type, display_iter, matrix_free)
     else:
         raise Exception("The method can only be set as 'fv' (finite volume, isotropic or MPFA based on map type), "
                         "'fv-mpfa' (force MPFA), or 'fe' (Q1-Q1 EBE finite element).")

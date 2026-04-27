@@ -47,6 +47,17 @@ def less_than_exc(var, lim, var_name):
         raise Exception("Error, invalid " + str(var_name) + ", must be less than " + str(lim) + ", exclusive")
 
 
+def normalize_side_bc(side_bc):
+    """ Canonicalise a side-boundary-condition string to 'p' or 's',
+        raising on anything else.
+    """
+    if side_bc.lower() in ["periodic", "p"]:
+        return "p"
+    if side_bc.lower() in ["symmetric", "s"]:
+        return "s"
+    raise Exception("Invalid side boundary conditions. Must be 'p' (periodic) or 's' (symmetric).")
+
+
 def check_ws_cutoff(workspace, cutoff):
     if not isinstance(workspace, Workspace):
         raise Exception("Need to pass pumapy.Workspace.")
