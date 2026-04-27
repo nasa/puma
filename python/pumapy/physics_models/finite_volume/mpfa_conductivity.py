@@ -13,7 +13,7 @@ from pumapy.physics_models.utils.linear_solvers import PropertySolver
 from pumapy.physics_models.utils.boundary_conditions import AnisotropicConductivityBC
 from pumapy.utilities.timer import Timer
 from pumapy.utilities.logger import print_warning
-from pumapy.utilities.generic_checks import estimate_max_memory, validate_and_normalize_orientation
+from pumapy.utilities.generic_checks import estimate_max_memory, validate_and_normalize_orientation, normalize_side_bc
 from scipy.sparse import coo_matrix, diags
 import numpy as np
 import sys
@@ -294,8 +294,14 @@ class AnisotropicConductivity(PropertySolver):
         del self.Kmat, self.Eu, self.Ed, self.mpfa12x12, self.kf, self.Td, self.not_dir_x, self.not_dir_y, self.not_dir_z
 
         print("\nAssembling sparse matrices ... ", end='')
+        # Compact in place so the 27 * len_xyz buffers are freed before
+        # COO/CSR makes its own copies.
         nonzero_V = V_A != 0
-        self.Amat = coo_matrix((V_A[nonzero_V], (I_A[nonzero_V], J_A[nonzero_V])),
+        V_A = V_A[nonzero_V]
+        I_A = I_A[nonzero_V]
+        J_A = J_A[nonzero_V]
+        del nonzero_V
+        self.Amat = coo_matrix((V_A, (I_A, J_A)),
                                shape=(self.len_xyz, self.len_xyz)).tocsr()
         del I_A, J_A, V_A
 
@@ -436,10 +442,4 @@ class AnisotropicConductivity(PropertySolver):
         if self.tolerance > 1e-4:
             print_warning(f"{self.tolerance} tolerance value is large. 1e-4 or smaller is recommended")
 
-        # side_bc checks
-        if self.side_bc.lower() in ["periodic", "p"]:
-            self.side_bc = "p"
-        elif self.side_bc.lower() in ["symmetric", "s"]:
-            self.side_bc = "s"
-        else:
-            raise Exception("Invalid side boundary conditions. Must be 'p' (periodic) or 's' (symmetric).")
+        self.side_bc = normalize_side_bc(self.side_bc)

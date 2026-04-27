@@ -78,7 +78,10 @@ class Permeability(PropertySolver):
     def initialize(self):
         print("Initializing indexing matrices ... ", flush=True, end='')
 
-        # matrix with element connectivity with Periodic boundary conditions (PBC)
+        # matrix with element connectivity with Periodic boundary conditions (PBC).
+        # Node IDs are reshaped/ravelled in Fortran order throughout this block
+        # to match the workspace flattening (`self.ws.matrix.ravel(order='F')`)
+        # consumed by the downstream solver path.
         mConectP1 = np.zeros((self.nel, 4, self.len_z + 1), dtype=np.uint32)
         aux = 1
         for k in range(self.len_z):

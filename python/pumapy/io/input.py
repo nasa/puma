@@ -1,3 +1,13 @@
+"""I/O importers for PuMA workspaces.
+
+All importers return arrays in PuMA's canonical (x, y, z) layout (see
+`pumapy.Workspace` docstring). Source-format transposes happen here:
+
+- TIFF: skimage reads as (z, y, x); we transpose to (x, y, z).
+- VTI/VTK: native (x, y, z); reshaped with ``order='F'``.
+- CHFEM binary: stored as (z, x, y) and rotated back to (x, y, z) by
+  ``rotate_domain=True`` in the field importers.
+"""
 from skimage.io import imread
 import numpy as np
 import pickle
@@ -17,6 +27,11 @@ def io_logs(ws, filename, input=True):
         s = ["Exporting", "to "]
     ws.log.log_section(s[0] + " Domain " + s[1] + filename)
     ws.log.write_log()
+
+
+def _require_file(filename):
+    if not path.exists(filename):
+        raise Exception("File " + filename + " not found.")
 
 
 def import_3Dtiff(filename, voxel_length=1e-6, import_ws=True):
@@ -40,8 +55,7 @@ def import_3Dtiff(filename, voxel_length=1e-6, import_ws=True):
     """
     print("Importing " + filename + " ... ", end='')
 
-    if not path.exists(filename):
-        raise Exception("File " + filename + " not found.")
+    _require_file(filename)
 
     nparray = imread(filename).astype(np.uint16)
 
@@ -89,8 +103,7 @@ def import_bin(filename, trusted=False):
 
     print("Importing " + filename + " ... ", end='')
 
-    if not path.exists(filename):
-        raise Exception("File " + filename + " not found.")
+    _require_file(filename)
 
     pumapy_file = open(filename, 'rb')
     ws = pickle.load(pumapy_file)
@@ -120,8 +133,7 @@ def import_vti(filename, voxel_length=None, import_ws=True):
     """
     print("Importing " + filename + " ... ", end='')
 
-    if not path.exists(filename):
-        raise Exception("File " + filename + " not found.")
+    _require_file(filename)
 
     if filename[-4:] == ".vti":
         reader = vtkXMLImageDataReader()
@@ -407,8 +419,7 @@ def import_sparta_implicit_surfaces(filename, dimension=3, voxel_length=1e-6, im
     """
     print("Importing " + filename + " ... ", end='')
 
-    if not path.exists(filename):
-        raise Exception("File " + filename + " not found.")
+    _require_file(filename)
 
     if dimension not in [2, 3]:
         raise Exception("Dimension must be 2 or 3.")

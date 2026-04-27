@@ -29,17 +29,12 @@ class Logger:
                 os.mkdir(self.location)
             except PermissionError:
                 self.location = ""
-                print("\nInvalid log location. No log will be generated")
+                print_warning("Invalid log location. No log will be generated")
 
 
         now = datetime.datetime.now()
-        month = str(now.month) if len(str(now.month)) == 2 else "0" + str(now.month)
-        day = str(now.day) if len(str(now.day)) == 2 else "0" + str(now.day)
-        hour = str(now.hour) if len(str(now.hour)) == 2 else "0" + str(now.hour)
-        minute = str(now.minute) if len(str(now.minute)) == 2 else "0" + str(now.minute)
-        second = str(now.second) if len(str(now.second)) == 2 else "0" + str(now.second)
-        self.location = os.path.join(self.location, "pumapy_log_" + str(now.year) + '-' + month + '-' + day + "_" +
-                                     hour + ';' + minute + ';' + second + ".txt")
+        self.location = os.path.join(self.location,
+                                     "pumapy_log_" + now.strftime("%Y-%m-%d_%H;%M;%S") + ".txt")
 
     def log_section(self, name):
         self.log += "\n---------------------------- \n" + str(name) + "\n---------------------------- \n"
@@ -62,6 +57,7 @@ class Logger:
     def log_value(self, var_name, val):
         self.log_line(str(var_name) + ": " + str(val))
 
+    @staticmethod
     def print_error(error_text):
         print(Colors.WARNING + "ERROR: " + error_text + Colors.ENDC)
         raise Exception("pumapy ERROR: " + error_text)
@@ -71,9 +67,8 @@ class Logger:
             return
 
         try:
-            txt_file = open(self.location, "w")
-            txt_file.write(self.log)
-            txt_file.close()
+            with open(self.location, "w") as txt_file:
+                txt_file.write(self.log)
         except PermissionError:
             self.location = ""
-            print("\nInvalid log location. No log will be generated")
+            print_warning("Invalid log location. No log will be generated")

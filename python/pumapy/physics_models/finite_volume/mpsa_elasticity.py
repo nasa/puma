@@ -4,7 +4,7 @@ from pumapy.physics_models.finite_volume.mpxa_matrices import (fill_Ampsa, fill_
 from pumapy.physics_models.utils.linear_solvers import PropertySolver
 from pumapy.physics_models.utils.boundary_conditions import ElasticityBC
 from pumapy.utilities.timer import Timer
-from pumapy.utilities.generic_checks import estimate_max_memory, validate_and_normalize_orientation
+from pumapy.utilities.generic_checks import estimate_max_memory, validate_and_normalize_orientation, normalize_side_bc
 from scipy.sparse import coo_matrix, diags
 import numpy as np
 import sys
@@ -345,8 +345,14 @@ class Elasticity(PropertySolver):
         del self.Cmat, self.Eu, self.Ed, self.mpsa36x36, self.c, self.Dd, self.not_dir_x, self.not_dir_y, self.not_dir_z
 
         print("\nAssembling sparse matrices ... ", end='')
+        # Compact in place so the 81 * 3 * len_xyz buffers are freed before
+        # COO/CSR makes its own copies.
         nonzero_V = V_A != 0
-        self.Amat = coo_matrix((V_A[nonzero_V], (I_A[nonzero_V], J_A[nonzero_V])),
+        V_A = V_A[nonzero_V]
+        I_A = I_A[nonzero_V]
+        J_A = J_A[nonzero_V]
+        del nonzero_V
+        self.Amat = coo_matrix((V_A, (I_A, J_A)),
                                shape=(3 * self.len_xyz, 3 * self.len_xyz)).tocsr()
         del I_A, J_A, V_A
 
@@ -522,10 +528,4 @@ class Elasticity(PropertySolver):
             if not isinstance(self.dirichlet_bc, ElasticityBC):
                 raise Exception("For compute_stress_analysis function, dirichlet_bc needs to be a puma.ElasticityBC object.")
 
-        # side_bc checks
-        if self.side_bc.lower() in ["periodic", "p"]:
-            self.side_bc = "p"
-        elif self.side_bc.lower() in ["symmetric", "s"]:
-            self.side_bc = "s"
-        else:
-            raise Exception("Invalid side boundary conditions. Must be 'p' (periodic) or 's' (symmetric).")
+        self.side_bc = normalize_side_bc(self.side_bc)

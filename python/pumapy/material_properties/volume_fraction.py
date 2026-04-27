@@ -83,3 +83,4 @@ class VolumeFraction:
         if isinstance(self.workspace, Workspace):
             self.workspace.log.log_section("Finished Volume Fraction Calculation")
             self.workspace.log.log_line("Volume Fraction: " + str(self.vf))
+            self.workspace.log.write_log()

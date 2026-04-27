@@ -64,3 +64,4 @@ class SurfaceArea:
         self.workspace.log.log_section("Finished Surface Area Calculation")
         self.workspace.log.log_line("Surface Area: " + str(self.area))
         self.workspace.log.log_line("Specific Surface Area: " + str(self.specific_area))
+        self.workspace.log.write_log()
