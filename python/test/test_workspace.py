@@ -71,14 +71,17 @@ class TestWorkspace(unittest.TestCase):
         self.ws.set_voxel_length(12)
         np.testing.assert_equal(self.ws.voxel_length, 12)
 
-        # wrong voxel_length
-        try:
-            self.ws.set_voxel_length((10, 12))
-        except:
-            print("Correctly caught exception.")
+        # invalid type (incl. bool), non-positive, and non-finite are all rejected
+        for bad_value in [(10, 12), True, False, 0, -1.0, float('inf'), float('nan')]:
+            with self.assertRaises(Exception):
+                self.ws.set_voxel_length(bad_value)
             np.testing.assert_equal(self.ws.voxel_length, 12)
-            return
-        self.assertTrue(False)
+
+        # direct attribute assignment is guarded too
+        for bad_value in [True, False, 0, -1.0, float('inf'), float('nan')]:
+            with self.assertRaises(Exception):
+                self.ws.voxel_length = bad_value
+            np.testing.assert_equal(self.ws.voxel_length, 12)
 
     def test_set_matrix(self):
         matrix = np.random.randint(0, 255, size=self.ws.get_shape(), dtype=np.uint16)
@@ -204,6 +207,16 @@ class TestWorkspace(unittest.TestCase):
         porosity_scaled = ws_cp.porosity(cutoff=(0, 128))
         porosity_diff = abs(porosity_original - porosity_scaled)
         self.assertLess(porosity_diff, 0.005)
+
+        # invalid scale fails fast and leaves the workspace untouched
+        for bad_scale in [(1, 2), True, 0, -0.5, float('inf'), float('nan')]:
+            guarded = ws.copy()
+            shape_before = guarded.matrix.shape
+            voxel_before = guarded.voxel_length
+            with self.assertRaises(Exception):
+                guarded.rescale(bad_scale, segmented=False)
+            np.testing.assert_equal(guarded.matrix.shape, shape_before)
+            np.testing.assert_equal(guarded.voxel_length, voxel_before)
 
     def test_resize(self):
         ws = puma.import_3Dtiff(puma.path_to_example_file("200_fiberform.tif"), 1.3e-6)

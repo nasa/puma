@@ -171,6 +171,18 @@ class Workspace:
         """
         return cls(nparray=nparray, vectors=False)
 
+    @property
+    def voxel_length(self):
+        return self._voxel_length
+
+    @voxel_length.setter
+    def voxel_length(self, value):
+        if isinstance(value, bool) or (not isinstance(value, int) and not isinstance(value, float)):
+            raise Exception("Voxel_length needs to be an int or float, got " + str(type(value)))
+        if not np.isfinite(value) or value <= 0:
+            raise Exception("Voxel_length must be a finite positive number, got " + str(value))
+        self._voxel_length = float(value)
+
     def set_voxel_length(self, voxel_length):
         """ Set voxel size, which by default is set to 1e-6
 
@@ -185,10 +197,7 @@ class Workspace:
             >>> ws.set_voxel_length(1)  # equivalent to ws.voxel_length = 1
             >>> # puma.render_volume(ws, style='edges')  # to visualize it
         """
-        if not isinstance(voxel_length, int) and not isinstance(voxel_length, float):
-            raise Exception("Voxel_length needs to be an int or float, got " + str(type(voxel_length)))
-        else:
-            self.voxel_length = voxel_length
+        self.voxel_length = voxel_length
 
     def set_matrix(self, nparray):
         """ Set matrix with numpy array
@@ -454,6 +463,11 @@ class Workspace:
             Rescaled workspace size: (100, 100, 100)
             >>> # puma.compare_slices(ws_fiberform, ws2)    # to visualize it, pay attention to the shape
         """
+
+        if isinstance(scale, bool) or (not isinstance(scale, int) and not isinstance(scale, float)):
+            raise Exception("scale needs to be an int or float, got " + str(type(scale)))
+        if not np.isfinite(scale) or scale <= 0:
+            raise Exception("scale must be a finite positive number, got " + str(scale))
 
         unit_dim_check = None
         if min(self.get_shape()) == 1:
