@@ -57,28 +57,9 @@ def _fit_single_direction_impl(ray_distances, voxel_length, *,
         if max_distance <= 0.0:
             max_distance = 1.0
 
-    bins = np.linspace(0.0, max_distance, bin_density, dtype=float)
-    bins_midpoints = (bins[:-1] + bins[1:]) / 2.0
-
-    pdf, _ = np.histogram(finite, bins=bins)
-    pdf_sum = pdf.sum()
-    if pdf_sum == 0:
-        raise ValueError(
-            "All finite ray distances exceed max_distance; increase "
-            "max_distance or omit it to auto-derive from the data."
-        )
-    pdf = pdf.astype(float) / pdf_sum
-
-    cdf = np.cumsum(pdf)
-    exp_curve_rays = 1.0 - cdf
-
-    beta_arr, cov = curve_fit(
-        f=lambda x, b: np.exp(-b * x),
-        xdata=bins_midpoints, ydata=exp_curve_rays,
-        bounds=([0], [np.inf]),
+    bins, bins_midpoints, exp_curve_rays, beta_voxels, beta_std_voxels = (
+        _compute_curves_and_fit(finite, max_distance, bin_density)
     )
-    beta_voxels = float(beta_arr[0])
-    beta_std_voxels = float(np.sqrt(np.diag(cov))[0])
 
     beta = beta_voxels / voxel_length
     beta_std = beta_std_voxels / voxel_length
@@ -102,3 +83,41 @@ def _fit_single_direction_impl(ray_distances, voxel_length, *,
         plt.close(fig)
 
     return beta, beta_std
+
+
+def _compute_curves_and_fit(finite_distances, max_distance, bin_density):
+    """Compute the empirical complementary CDF and Beer-Lambert fit.
+
+    Inner math primitive shared by ``_fit_single_direction_impl`` and
+    by solver classes that need the curves to render a multi-panel plot.
+    Caller is responsible for passing finite, non-negative distances and
+    a positive ``max_distance``.
+
+    Returns ``(bins, bins_midpoints, exp_curve_rays, beta_voxels,
+    beta_std_voxels)``. ``beta_voxels`` is in inverse voxel units;
+    callers convert to physical units by dividing by voxel_length.
+    """
+    bins = np.linspace(0.0, max_distance, bin_density, dtype=float)
+    bins_midpoints = (bins[:-1] + bins[1:]) / 2.0
+
+    pdf, _ = np.histogram(finite_distances, bins=bins)
+    pdf_sum = pdf.sum()
+    if pdf_sum == 0:
+        raise ValueError(
+            "All finite ray distances exceed max_distance; increase "
+            "max_distance or omit it to auto-derive from the data."
+        )
+    pdf = pdf.astype(float) / pdf_sum
+
+    cdf = np.cumsum(pdf)
+    exp_curve_rays = 1.0 - cdf
+
+    beta_arr, cov = curve_fit(
+        f=lambda x, b: np.exp(-b * x),
+        xdata=bins_midpoints, ydata=exp_curve_rays,
+        bounds=([0], [np.inf]),
+    )
+    beta_voxels = float(beta_arr[0])
+    beta_std_voxels = float(np.sqrt(np.diag(cov))[0])
+
+    return bins, bins_midpoints, exp_curve_rays, beta_voxels, beta_std_voxels
