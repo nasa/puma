@@ -1,6 +1,11 @@
 import unittest
+from unittest.mock import patch
 import numpy as np
 import pumapy as puma
+
+from pumapy.physics_models.particle.axial_raycasting import AxialRayCasting
+from pumapy.physics_models.particle.radiation_solver import AxialRadiationSolver
+from pumapy.physics_models.particle.extinction_fit import _fit_single_direction_impl
 
 
 class TestRadiation(unittest.TestCase):
@@ -47,12 +52,12 @@ class TestRadiation(unittest.TestCase):
         self.assertTrue(np.all(np.asarray(beta) >= 0))
 
 
-class TestAnisotropicRadiation(unittest.TestCase):
+class TestAxialRadiation(unittest.TestCase):
 
     def test_novoid(self):
         ws = puma.Workspace.from_shape_value((10, 10, 10), 1)
         try:
-            puma.experimental.compute_radiation_anisotropic(ws, (0, 0), 10)
+            puma.experimental.compute_radiation_axial(ws, (0, 0), 'z', 10)
         except:
             print("Correctly caught exception.")
             return
@@ -62,7 +67,7 @@ class TestAnisotropicRadiation(unittest.TestCase):
     def test_nosolid(self):
         ws = puma.Workspace.from_shape_value((10, 10, 10), 0)
         try:
-            puma.experimental.compute_radiation_anisotropic(ws, (0, 0), 10)
+            puma.experimental.compute_radiation_axial(ws, (0, 0), 'z', 10)
         except:
             print("Correctly caught exception.")
             return
@@ -72,18 +77,123 @@ class TestAnisotropicRadiation(unittest.TestCase):
         ws = puma.Workspace.from_shape_value((10, 10, 10), 1)
         ws[4, 4, 4] = 0
         try:
-            puma.experimental.compute_radiation_anisotropic(ws, (1, 1), 1000)
+            puma.experimental.compute_radiation_axial(ws, (1, 1), 'z', 1000)
         except:
             self.assertTrue(False)
             return
 
     def test_sphere(self):
-        ws_sphere = puma.import_3Dtiff(puma.path_to_example_file("100_sphere_r40.tif"), 1e-6)
-        beta, beta_std, rays_distances = puma.experimental.compute_radiation_anisotropic(ws_sphere, (128, 255), 10000)
-        print(beta)
-        np.testing.assert_approx_equal(beta[0], beta[1], 2)
-        np.testing.assert_approx_equal(beta[0], beta[2], 2)
-        np.testing.assert_approx_equal(beta[1], beta[2], 2)
+        betas = []
+        for direction in ('x', 'y', 'z'):
+            ws = puma.import_3Dtiff(puma.path_to_example_file("100_sphere_r40.tif"), 1e-6)
+            beta, beta_std, _ = puma.experimental.compute_radiation_axial(
+                ws, (128, 255), direction, 10000, random_seed=42,
+            )
+            betas.append(beta)
+        print(betas)
+        np.testing.assert_approx_equal(betas[0], betas[1], 2)
+        np.testing.assert_approx_equal(betas[0], betas[2], 2)
+        np.testing.assert_approx_equal(betas[1], betas[2], 2)
+
+    def test_void_cutoff_above_old_sentinel(self):
+        # The pre-PR-12 axial path used a 1e4 sentinel during binarization;
+        # cutoffs above 1e4 silently broke. The new mask-based binarization
+        # must run cleanly with void_cutoff=(10000, 20000).
+        ws = puma.Workspace.from_shape_value((20, 20, 20), 5000)
+        ws.matrix[:, :, :8] = 15000
+        beta, beta_std, _ = puma.experimental.compute_radiation_axial(
+            ws, (10000, 20000), 'z', 50, random_seed=42,
+        )
+        self.assertTrue(np.isfinite(beta))
+        self.assertTrue(beta >= 0)
+
+    def test_orthotropic_assembly_via_three_calls(self):
+        # On an isotropic random fixture, the per-direction axial betas
+        # should agree within sampling noise. Documents the
+        # build-orthotropic-from-3-calls workflow.
+        rng = np.random.default_rng(0)
+        ws = puma.Workspace.from_shape_value((50, 50, 50), 0)
+        ws.voxel_length = 1e-6
+        ws.matrix = rng.choice([0, 1], size=(50, 50, 50), p=[0.7, 0.3]).astype(np.uint16)
+        betas = []
+        for direction in ('x', 'y', 'z'):
+            beta, _, _ = puma.experimental.compute_radiation_axial(
+                ws, (0, 0), direction, 500, random_seed=42,
+            )
+            betas.append(beta)
+        # Sampling noise on an isotropic 70/30 fixture should keep the three
+        # values within ~15% of each other.
+        mean = np.mean(betas)
+        for b in betas:
+            self.assertLess(abs(b - mean) / mean, 0.15)
+
+    def test_source_sampling_without_replacement(self):
+        # Direct-instantiate AxialRadiationSolver and exercise
+        # _select_sources without running the full fit; assert all source
+        # locations are unique.
+        rng = np.random.default_rng(0)
+        ws = puma.Workspace.from_shape_value((20, 20, 20), 0)
+        ws.voxel_length = 1e-6
+        ws.matrix = rng.choice([0, 1], size=(20, 20, 20), p=[0.5, 0.5]).astype(np.uint16)
+        solver = AxialRadiationSolver(ws, (0, 0), 'z', 200, 1000, None, random_seed=42)
+        solver.error_check()
+        solver._select_sources()
+        unique = np.unique(solver.source_locations, axis=0)
+        np.testing.assert_equal(unique.shape, solver.source_locations.shape)
+
+
+class TestAxialRayCastingPrimitive(unittest.TestCase):
+
+    def test_class_isolation(self):
+        # Build a ws-shape matrix with a solid plane at z=3; rays from any
+        # in-plane source should hit at offset 3 (or fewer with periodic wrap).
+        m = np.zeros((4, 4, 6), dtype=np.uint16)
+        m[:, :, 3] = 1
+        sources = np.array([[0, 0, 0], [2, 2, 0], [3, 3, 1]])
+        tracer = AxialRayCasting(m, sources, 'z')
+        tracer.error_check()
+        tracer.expand_sources()
+        np.testing.assert_array_equal(tracer.ray_distances, [3.0, 3.0, 2.0])
+
+    def test_all_void_slice_yields_inf(self):
+        # A column with no solid at the source's in-plane coordinate must
+        # report np.inf (periodic continuation never hits solid).
+        m = np.zeros((1, 1, 8), dtype=np.uint16)
+        sources = np.array([[0, 0, 4]])
+        tracer = AxialRayCasting(m, sources, 'z')
+        tracer.error_check()
+        tracer.expand_sources()
+        self.assertTrue(np.isinf(tracer.ray_distances[0]))
+
+
+class TestExtinctionFitPrimitive(unittest.TestCase):
+
+    def test_returns_finite_beta(self):
+        # Synthetic exponentials with rate beta_true=0.05/voxel; voxel_length
+        # converts to physical units.
+        rng = np.random.default_rng(42)
+        samples = rng.exponential(scale=20.0, size=10000)
+        beta, beta_std = _fit_single_direction_impl(samples, voxel_length=1e-6)
+        # Expected: beta_voxels=0.05 / 1e-6 = 50000 (1/m). Allow ~10% MC noise.
+        self.assertTrue(np.isfinite(beta))
+        self.assertGreater(beta, 45000)
+        self.assertLess(beta, 55000)
+
+    def test_all_inf_raises(self):
+        with self.assertRaises(ValueError):
+            _fit_single_direction_impl(np.full(10, np.inf), voxel_length=1.0)
+
+    def test_mixed_inf_warns_and_fits(self):
+        rng = np.random.default_rng(42)
+        samples = rng.exponential(scale=20.0, size=10000)
+        finite_only_beta, _ = _fit_single_direction_impl(samples, voxel_length=1.0)
+        mixed = np.concatenate([samples, np.full(1000, np.inf)])
+        with patch('pumapy.physics_models.particle.extinction_fit.print_warning') as mock_warn:
+            mixed_beta, _ = _fit_single_direction_impl(mixed, voxel_length=1.0)
+        mock_warn.assert_called_once()
+        # Conditional-on-hit: dropping the inf entries should give a fit
+        # numerically equivalent to the finite-only fit.
+        np.testing.assert_allclose(mixed_beta, finite_only_beta, rtol=1e-12)
 
 
 if __name__ == '__main__':
