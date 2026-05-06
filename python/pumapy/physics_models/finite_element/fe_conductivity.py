@@ -8,7 +8,8 @@ Computational Materials Science, 219, p.112021.
 """
 from pumapy.utilities.timer import Timer
 from pumapy.physics_models.utils.linear_solvers import PropertySolver
-from pumapy.utilities.generic_checks import estimate_max_memory, validate_and_normalize_orientation
+from pumapy.utilities.generic_checks import (estimate_max_memory, validate_and_normalize_orientation,
+                                              validate_material_coverage)
 from pumapy.physics_models.utils.property_maps import AnisotropicConductivityMap, IsotropicConductivityMap
 from scipy.sparse import coo_matrix, diags
 from scipy.sparse.linalg import LinearOperator
@@ -326,12 +327,17 @@ class ConductivityFE(PropertySolver):
         self.ws.log.write_log()
 
     def error_check(self):
-        # cond_map checks
+        # cond_map checks: validate coverage, then populate mat_cond and
+        # validate orientation only for ranges actually present in the workspace
         if not isinstance(self.cond_map, (AnisotropicConductivityMap, IsotropicConductivityMap)):
             raise Exception("cond_map has to be an AnisotropicConductivityMap or IsotropicConductivityMap object.")
-        ws_tmp_tocheck = self.ws.matrix.copy()
-        for i in range(self.cond_map.get_size()):
-            low, high, k = self.cond_map.get_material(i)
+        entries = [self.cond_map.get_material(i) for i in range(self.cond_map.get_size())]
+        map_ranges = [(low, high) for low, high, _ in entries]
+        range_has_voxels = validate_material_coverage(self.ws.matrix, map_ranges, "ConductivityMap")
+
+        for low, high, k in entries:
+            if not range_has_voxels[(int(low), int(high))]:
+                continue
             if isinstance(k, (int, float)):
                 # Convert scalar isotropic conductivity to 6-component anisotropic format.
                 # For isotropic materials, method='fv' is recommended for better performance.
@@ -343,14 +349,6 @@ class ConductivityFE(PropertySolver):
                 validate_and_normalize_orientation(
                     self.ws, low, high,
                     "The Workspace needs an orientation in order to align the conductivities.")
-
-            # segmenting tmp domain to check if all values covered by mat_cond
-            ws_tmp_tocheck[(self.ws.matrix >= low) & (self.ws.matrix <= high)] = low
-
-        unique_matrixvalues = np.unique(ws_tmp_tocheck)
-        if not np.array_equal(unique_matrixvalues,
-                              np.sort(np.array(list(self.mat_cond.keys()), dtype=np.uint16))):
-            raise Exception("All values in workspace must be included in ConductivityMap.")
 
         # direction checks
         if self.direction.lower() in ['x', 'y', 'z']:

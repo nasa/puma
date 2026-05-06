@@ -1,7 +1,9 @@
 import unittest
+from unittest.mock import patch
 import numpy as np
 import pumapy as puma
 from pumapy.physics_models.finite_volume.mpfa_conductivity import AnisotropicConductivity
+from pumapy.physics_models.finite_volume.mpsa_elasticity import Elasticity
 from pumapy.utilities.generic_checks import check_ws_cutoff
 
 
@@ -47,6 +49,44 @@ class TestPropertyMapValidation(unittest.TestCase):
         cmap.add_material((1, 10), 2.5)
         cmap.add_material((11, 20), 7.0)
         cmap.show()  # must not raise TypeError for scalar properties
+
+    def test_subset_coverage_accepted_and_warns(self):
+        # Workspace uses only material 0 but the map declares 0 and 1.
+        # Solver should not raise; a warning should announce the unused range.
+        ws = puma.Workspace.from_shape_value((4, 4, 4), 0)
+        emap = puma.experimental.ElasticityMap()
+        emap.add_isotropic_material((0, 0), 1.0, 0.2)
+        emap.add_isotropic_material((1, 1), 200.0, 0.3)
+        with patch("pumapy.utilities.generic_checks.print_warning") as mock_warn:
+            puma.experimental.compute_elasticity(ws, emap, 'x', 'p', solver_type='direct')
+        mock_warn.assert_called_once()
+        msg = mock_warn.call_args[0][0]
+        self.assertIn("(1, 1)", msg)
+
+    def test_uncovered_value_still_raises(self):
+        # Workspace contains a value (2) that no map range covers.
+        ws = puma.Workspace.from_shape_value((4, 4, 4), 2)
+        emap = puma.experimental.ElasticityMap()
+        emap.add_isotropic_material((1, 1), 200.0, 0.3)
+        with self.assertRaises(Exception) as ctx:
+            puma.experimental.compute_elasticity(ws, emap, 'x', 'p', solver_type='direct')
+        self.assertIn("not covered", str(ctx.exception))
+        self.assertIn("2", str(ctx.exception))
+
+    def test_unused_oriented_entry_handled(self):
+        # Workspace contains only an isotropic material (id=1). Map also
+        # declares an unused oriented entry (id=2). The solver must not
+        # raise on the empty-orientation mask, and the unused 5-entry
+        # range must not be added to mat_elast (would later poison FE
+        # element-matrix paths).
+        ws = puma.Workspace.from_shape_value((4, 4, 4), 1)
+        emap = puma.experimental.ElasticityMap()
+        emap.add_isotropic_material((1, 1), 200.0, 0.3)
+        emap.add_material_to_orient((2, 2), 200.0, 150.0, 0.23, 0.30, 50.0)
+        solver = Elasticity(ws, emap, 'x', 'p', 1e-4, 100, 'bicgstab', False, dirichlet_bc=None)
+        solver.error_check()
+        self.assertNotIn(2, solver.mat_elast)
+        self.assertIn(1, solver.mat_elast)
 
 
 class TestCutoffValidation(unittest.TestCase):
