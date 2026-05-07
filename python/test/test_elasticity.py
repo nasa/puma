@@ -671,6 +671,85 @@ class TestElasticityFixes(unittest.TestCase):
             emap.add_orthotropic_material((1, 1), 1.0, 1.0, 1.0,
                                           0.9, 0.9, 0.9, 1.0, 1.0, 1.0)
 
+    def test_remove_floating_components_basic(self):
+        # x-spanning bar of solid id=7 plus an isolated 3^3 island.
+        # Workspace has orientation; retained voxels must keep their
+        # original id and orientation; removed voxels must become
+        # void_id with zeroed orientation.
+        ws = puma.Workspace.from_shape_value((12, 12, 12), 0)
+        ws.create_orientation()
+        ws.matrix[:, 5:8, 5:8] = 7  # connected x-bar
+        ws.matrix[1:4, 1:4, 1:4] = 7  # isolated island
+        ws.orientation[ws.matrix == 7] = (1.0, 0.0, 0.0)
+        bar_mask = np.zeros_like(ws.matrix, dtype=bool)
+        bar_mask[:, 5:8, 5:8] = True
+        island_mask = np.zeros_like(ws.matrix, dtype=bool)
+        island_mask[1:4, 1:4, 1:4] = True
+
+        cleaned = puma.experimental.remove_floating_components(ws, 0, 'any')
+
+        np.testing.assert_array_equal(cleaned.matrix[bar_mask], 7)
+        np.testing.assert_array_equal(cleaned.matrix[island_mask], 0)
+        np.testing.assert_array_equal(cleaned.orientation[bar_mask],
+                                      np.tile([1.0, 0.0, 0.0], (bar_mask.sum(), 1)))
+        np.testing.assert_array_equal(cleaned.orientation[island_mask], 0.0)
+
+    def test_remove_floating_components_void_id_nonzero(self):
+        # void_id=5 with solid voxels labelled 1. Old code initialized the
+        # output at void_id and then forced > 0 voxels to 1, turning the
+        # void phase into solid. New code preserves void value 5.
+        ws = puma.Workspace.from_shape_value((8, 8, 8), 5)
+        ws.matrix[:, 3:5, 3:5] = 1  # x-spanning bar
+        cleaned = puma.experimental.remove_floating_components(ws, 5, 'x')
+        bar_mask = np.zeros_like(ws.matrix, dtype=bool)
+        bar_mask[:, 3:5, 3:5] = True
+        np.testing.assert_array_equal(cleaned.matrix[~bar_mask], 5)
+        np.testing.assert_array_equal(cleaned.matrix[bar_mask], 1)
+
+    def test_remove_floating_components_direction_any_vs_x(self):
+        # z-spanning bar with no x or y span. direction='any' retains it;
+        # direction='x' would leave nothing and must raise ValueError.
+        ws = puma.Workspace.from_shape_value((8, 8, 8), 0)
+        ws.matrix[3:5, 3:5, :] = 1  # z-spanning bar
+        cleaned_any = puma.experimental.remove_floating_components(ws, 0, 'any')
+        bar_mask = np.zeros_like(ws.matrix, dtype=bool)
+        bar_mask[3:5, 3:5, :] = True
+        np.testing.assert_array_equal(cleaned_any.matrix[bar_mask], 1)
+        with self.assertRaises(ValueError):
+            puma.experimental.remove_floating_components(ws, 0, 'x')
+
+    def test_remove_floating_components_empty_result_message(self):
+        # Single 4^3 floating cube in a 24^3 void domain, well separated
+        # from every face. direction='any' has nothing to retain and must
+        # raise with a message naming the direction.
+        ws = puma.Workspace.from_shape_value((24, 24, 24), 0)
+        ws.matrix[10:14, 10:14, 10:14] = 1
+        with self.assertRaises(ValueError) as ctx:
+            puma.experimental.remove_floating_components(ws, 0, 'any')
+        self.assertIn("'any'", str(ctx.exception))
+
+    def test_compute_elasticity_after_explicit_clean_baseline(self):
+        # F-3 Case B fixture: 24^3 x-spanning bar + 3 floating islands.
+        # After explicit cleanup, FE compute_elasticity converges; this
+        # documents the recommended user workflow.
+        ws = puma.Workspace.from_shape_value((24, 24, 24), 0)
+        mid = 12
+        ws.matrix[:, mid - 2:mid + 3, mid - 2:mid + 3] = 1
+        ws.matrix[2:6, 2:6, 2:6] = 1
+        ws.matrix[18:22, 2:6, 18:22] = 1
+        ws.matrix[2:5, 19:22, 2:5] = 1
+
+        ws_clean = puma.experimental.remove_floating_components(ws, 0, 'any')
+
+        emap = puma.experimental.ElasticityMap()
+        emap.add_isotropic_material((0, 0), 1e-3, 0.20)
+        emap.add_isotropic_material((1, 1), 200.0, 0.30)
+        Ceff, _, _, _ = puma.experimental.compute_elasticity(
+            ws_clean, emap, 'x', 'p', solver_type='cg', method='fe',
+            tolerance=1e-6, display_iter=False)
+        self.assertGreater(Ceff[0], 0.0)
+        self.assertTrue(np.all(np.isfinite(Ceff)))
+
 
 if __name__ == '__main__':
     unittest.main()
