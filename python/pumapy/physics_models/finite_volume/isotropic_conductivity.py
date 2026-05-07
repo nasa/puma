@@ -3,7 +3,7 @@ from pumapy.physics_models.utils.linear_solvers import PropertySolver
 from pumapy.physics_models.utils.boundary_conditions import IsotropicConductivityBC
 from pumapy.utilities.workspace import Workspace
 from pumapy.physics_models.finite_volume.isotropic_conductivity_utils import setup_matrices_cy, compute_flux
-from pumapy.utilities.generic_checks import estimate_max_memory, normalize_side_bc
+from pumapy.utilities.generic_checks import estimate_max_memory, normalize_side_bc, validate_material_coverage
 from pumapy.utilities.logger import print_warning
 from scipy.sparse import coo_matrix, diags
 from scipy.sparse.linalg import LinearOperator
@@ -339,16 +339,8 @@ class IsotropicConductivity(PropertySolver):
             raise Exception("Workspace must be at least 3x3x3 for Conductivity finite volume solvers.")
 
         # cond_map coverage check
-        ws_tmp_tocheck = self.ws.matrix.copy()
-        covered_ids = set()
-        for i in range(self.cond_map.get_size()):
-            low, high, _ = self.cond_map.get_material(i)
-            covered_ids.add(np.uint16(low))
-            ws_tmp_tocheck[np.logical_and(self.ws.matrix >= low, self.ws.matrix <= high)] = low
-        unique_matrixvalues = np.unique(ws_tmp_tocheck)
-        if not np.array_equal(unique_matrixvalues,
-                              np.sort(np.array(list(covered_ids), dtype=np.uint16))):
-            raise Exception("All values in workspace must be included in IsotropicConductivityMap.")
+        map_ranges = [self.cond_map.get_material(i)[:2] for i in range(self.cond_map.get_size())]
+        validate_material_coverage(self.ws.matrix, map_ranges, "IsotropicConductivityMap")
 
         # direction and prescribed_bc checks
         if self.direction != '':

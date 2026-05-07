@@ -86,6 +86,30 @@ def validate_and_normalize_orientation(workspace, low, high, err_msg):
         workspace.orientation[mask] = orient_vecs / norms[:, np.newaxis]
 
 
+def validate_material_coverage(workspace_matrix, map_ranges, map_name):
+    """ Validate that every workspace voxel value falls inside a map range,
+        raising on uncovered values and warning on unused ranges. Returns
+        a dict {(int(low), int(high)): bool} so callers can skip work for
+        ranges with no voxels in the workspace.
+    """
+    covered = np.zeros_like(workspace_matrix, dtype=bool)
+    range_has_voxels = {}
+    for low, high in map_ranges:
+        in_range = (workspace_matrix >= low) & (workspace_matrix <= high)
+        range_has_voxels[(int(low), int(high))] = bool(np.any(in_range))
+        covered |= in_range
+    if not covered.all():
+        uncovered_values = np.unique(workspace_matrix[~covered])
+        raise Exception("Workspace contains values not covered by " +
+                        str(map_name) + ": " + str(list(uncovered_values)) + ".")
+    unused = [r for r, has in range_has_voxels.items() if not has]
+    if unused:
+        print_warning(str(map_name) + " contains range(s) not present in the "
+                      "workspace: " + str(unused) +
+                      ". These entries will be ignored.")
+    return range_has_voxels
+
+
 def estimate_max_memory(material_property, workspace_shape, solver_type='iterative', need_to_orient=False,
                         mf=True, perm_fluid_vf=1.):
     """ Compute an estimate of the extra maximum memory required to run a specified material property on a domain
