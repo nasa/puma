@@ -203,11 +203,12 @@ def index_at_s(index, size):
     return index
 
 
-def create_Ab_indices_cy(np.ndarray I_A, np.ndarray J_A, np.ndarray I_b, int counter_A, int counter_b,
-                      int i_cv, int len_x, int len_y, int len_z, int len_xyz, str side_bc):
+def create_Ab_indices_cy(np.ndarray I_A, np.ndarray J_A, np.ndarray I_b, long long counter_A, long long counter_b,
+                      int i_cv, int len_x, int len_y, int len_z, long long len_xyz, str side_bc):
 
-    cdef int j_cv, k_cv, i2, j2, k2, i_bc, j_bc, k_bc, counter, global_i
-    cdef np.ndarray global_js = np.zeros(27, dtype=DTYPE)
+    cdef int j_cv, k_cv, i2, j2, k2, i_bc, j_bc, k_bc, counter
+    cdef long long global_i
+    cdef np.ndarray global_js = np.zeros(27, dtype=np.int64)
 
     if side_bc == 'p':
         index_at = index_at_p

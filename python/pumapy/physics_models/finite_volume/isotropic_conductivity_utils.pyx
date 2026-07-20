@@ -19,7 +19,7 @@ def index_at_p(int i, int j, int k, int len_x, int len_y, int len_z):
         k = len_z - 1
     elif k == len_z:
         k = 0
-    return len_x * len_y * k + len_x * j + i
+    return (<long long> len_x * len_y) * k + <long long> len_x * j + i
 
 
 def index_at_s(int i, int j, int k, int len_x, int len_y, int len_z):
@@ -35,7 +35,7 @@ def index_at_s(int i, int j, int k, int len_x, int len_y, int len_z):
         k = 0
     elif k == len_z:
         k = len_z - 1
-    return len_x * len_y * k + len_x * j + i
+    return (<long long> len_x * len_y) * k + <long long> len_x * j + i
 
 
 def setup_matrices_cy(double [:] _kf, int l_x, int l_y, int l_z, short domain_bc_check, short bc_check, double [:, :, :] prescribed_bc, str side_bc):
@@ -46,15 +46,15 @@ def setup_matrices_cy(double [:] _kf, int l_x, int l_y, int l_z, short domain_bc
         index_at = index_at_s
 
     cdef int i, j, k
-    cdef int index, ixm, ixp, iym, iyp, izm, izp
+    cdef long long index, ixm, ixp, iym, iyp, izm, izp
 
-    cdef int l_xy = l_x * l_y
-    cdef int l_xyz = l_xy * l_z
+    cdef long long l_xy = <long long> l_x * l_y
+    cdef long long l_xyz = l_xy * l_z
 
     # number of Array entries = (lengthX-2)*lengthY*lengthZ * 7 + 2*lengthY*lengthZ
     # have to split computation for large domains
 
-    cdef unsigned long long nEntries = l_x * l_y * l_z * 7 # Maximum number of entries
+    cdef unsigned long long nEntries = <unsigned long long> l_x * l_y * l_z * 7 # Maximum number of entries
 
     _row = np.zeros(nEntries, dtype=np.uint32)
     _col = np.zeros(nEntries, dtype=np.uint32)
@@ -277,9 +277,9 @@ def setup_matrices_cy(double [:] _kf, int l_x, int l_y, int l_z, short domain_bc
 
 def compute_flux(double[:,:,:] T, double[:,:,:] cond, l_x, l_y, l_z, str side_bc):
 
-    cdef int len_x = l_x
-    cdef int len_y = l_y
-    cdef int len_z = l_z
+    cdef long long len_x = l_x
+    cdef long long len_y = l_y
+    cdef long long len_z = l_z
     cdef int i,j,k,jm,jp,km,kp
 
     cdef double flux_x = 0

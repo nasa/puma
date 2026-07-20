@@ -415,6 +415,10 @@ class AnisotropicConductivity(PropertySolver):
         self.ws.log.write_log()
 
     def error_check(self):
+        if self.len_xyz > 2 ** 32 - 1:
+            raise Exception("Domain too large for the MPFA solver: {0} cells exceeds the "
+                            "2^32 - 1 sparse index range.".format(self.len_xyz))
+
         # cond_map checks: validate coverage, then populate mat_cond and
         # validate orientation only for ranges actually present in the workspace
         entries = [self.cond_map.get_material(i) for i in range(self.cond_map.get_size())]

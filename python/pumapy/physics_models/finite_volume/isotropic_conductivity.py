@@ -346,6 +346,9 @@ class IsotropicConductivity(PropertySolver):
             raise Exception("Workspace must be a puma.Workspace.")
         if self.ws.len_x() < 3 or self.ws.len_y() < 3 or self.ws.len_z() < 3:
             raise Exception("Workspace must be at least 3x3x3 for Conductivity finite volume solvers.")
+        if self.len_xyz > 2 ** 32 - 1:
+            raise Exception("Domain too large for the isotropic FV solver: {0} cells exceeds the "
+                            "2^32 - 1 sparse index range.".format(self.len_xyz))
 
         # cond_map coverage check
         map_ranges = [self.cond_map.get_material(i)[:2] for i in range(self.cond_map.get_size())]
