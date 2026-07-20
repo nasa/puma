@@ -362,6 +362,16 @@ class Elasticity(PropertySolver):
                                shape=(3 * self.len_xyz, 1)).tocsr()
         del I_b, V_b
 
+        scale = max(float(np.abs(np.asarray(v)).max()) for v in self.mat_elast.values())
+        if self.direction == '':
+            pres = np.concatenate([np.asarray(f, dtype=float).ravel() for f in
+                                   (self.dirichlet_bc.xfaces, self.dirichlet_bc.yfaces,
+                                    self.dirichlet_bc.zfaces)])
+            pres = pres[np.isfinite(pres)]
+            if pres.size > 0 and np.abs(pres).mean() > 0:
+                scale *= float(np.abs(pres).mean())
+        self.rhs_zero_threshold = 1e-12 * scale * np.sqrt(3 * self.len_xyz)
+
         # Jacobi preconditioner: clamp near-zero diagonals to avoid disabling
         # the entire preconditioner when a few entries are degenerate
         diag = self.Amat.diagonal()

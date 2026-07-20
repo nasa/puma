@@ -119,6 +119,15 @@ class IsotropicConductivity(PropertySolver):
                 self.prescribed_bc[(self._matrix >= low) * (self._matrix <= high)] = 0
 
         self.bvec = bsq.flatten('F')
+
+        # b carries boundary temperatures directly (Dirichlet identity rows),
+        # so its scale is the load, not the conductivity
+        scale = 1.0
+        if self.bc_check == 1:
+            pres = self.prescribed_bc[np.isfinite(self.prescribed_bc)]
+            if pres.size > 0 and np.abs(pres).mean() > 0:
+                scale = float(np.abs(pres).mean())
+        self.rhs_zero_threshold = 1e-12 * scale * np.sqrt(self.bvec.size)
         print("Done")
 
     def setup_cond_matrices(self):

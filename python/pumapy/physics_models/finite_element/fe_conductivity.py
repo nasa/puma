@@ -134,6 +134,8 @@ class ConductivityFE(PropertySolver):
             for e in range(self.nElems):
                 np.add.at(self.bvec, self.pElemDOFNum[:, e], self.m_B[self.axis, :, e])
         del self.m_B
+        self.rhs_zero_threshold = 1e-12 * max(
+            float(np.abs(np.asarray(v)).max()) for v in self.mat_cond.values()) * np.sqrt(self.bvec.size)
         print("Done")
 
     def assemble_Amatrix(self):

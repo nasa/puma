@@ -52,9 +52,11 @@ class PropertySolver:
         else:  # in order to use UMFPACK in spsolve, bvec needs to be a sparse matrix
             if not isinstance(self.bvec, np.ndarray):
                 self.bvec = np.asarray(self.bvec.todense()).ravel()
-            # Near-zero RHS (FE assembly noise) has trivial solution x=0
-            if np.linalg.norm(self.bvec) < 1e-12:
-                self.x = np.zeros(self.bvec.shape[0])
+            # Near-zero RHS (assembly noise) has trivial solution x=0; solvers
+            # whose RHS carries a physical scale set rhs_zero_threshold to a
+            # problem-relative value
+            if np.linalg.norm(self.bvec) <= getattr(self, 'rhs_zero_threshold', 1e-12):
+                self.x = np.zeros(self.bvec.shape[0], dtype=self.bvec.dtype)
                 if self.del_matrices:
                     del self.Amat, self.bvec, self.initial_guess, self.M
                 print(" ... Done (zero RHS)")
