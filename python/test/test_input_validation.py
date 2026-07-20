@@ -158,6 +158,15 @@ class TestOrientationValidation(unittest.TestCase):
         with self.assertRaises(Exception):
             solver.error_check()
 
+    def test_orientation_nonfinite_rejected(self):
+        ws = puma.Workspace.from_shape_value((4, 4, 4), 1)
+        ws.orientation = np.zeros(ws.matrix.shape + (3,))
+        ws.orientation[..., 2] = 1.0
+        ws.orientation[2, 2, 2] = (np.nan, 0., 0.)
+        solver = self._make_solver(ws)
+        with self.assertRaises(Exception):
+            solver.error_check()
+
 
 if __name__ == '__main__':
     unittest.main()

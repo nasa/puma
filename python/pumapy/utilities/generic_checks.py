@@ -78,6 +78,11 @@ def validate_and_normalize_orientation(workspace, low, high, err_msg):
         raise Exception(err_msg)
     mask = (workspace.matrix >= low) & (workspace.matrix <= high)
     orient_vecs = workspace.orientation[mask]
+    finite_rows = np.isfinite(orient_vecs).all(axis=1)
+    if not finite_rows.all():
+        raise Exception("Orientation contains {0} non-finite vector(s) (NaN or Inf) in the "
+                        "material range [{1}, {2}]; every oriented voxel needs a finite unit "
+                        "vector.".format(int((~finite_rows).sum()), low, high))
     norms = np.linalg.norm(orient_vecs, axis=1)
     if norms.size == 0 or np.min(norms) < 0.9 or np.max(norms) > 1.1:
         raise Exception(err_msg)
