@@ -74,6 +74,33 @@ class AnisotropicConductivityMap(MaterialPropertyMap):
     def __init__(self):
         super().__init__()
 
+    def error_check(self, cutoff, conductivity):
+        # Off-diagonal conductivities are legitimately negative (e.g. rotated
+        # tensors), so validate the assembled 3x3 tensor as positive
+        # semi-definite (semi: zero-conductivity phases stay accepted).
+        if not isinstance(cutoff, tuple) or len(cutoff) != 2:
+            raise Exception("Cutoff has to be a tuple(int,int) specifying the low and high cutoffs")
+
+        for i in range(len(self._lowCutoffs)):
+            if self._lowCutoffs[i] <= cutoff[1] and cutoff[0] <= self._highCutoffs[i]:
+                raise Exception("Invalid material range. The range overlaps an existing material range")
+
+        if not np.all(np.isfinite(conductivity)):
+            raise Exception("Invalid property. NaN or Inf values not allowed.")
+
+        k = np.asarray(conductivity, dtype=float)
+        if k.size == 6:
+            k3 = np.array([[k[0], k[3], k[4]],
+                           [k[3], k[1], k[5]],
+                           [k[4], k[5], k[2]]])
+            if float(np.linalg.eigvalsh(k3).min()) < 0.0:
+                raise Exception("Invalid conductivity. Must be positive semi-definite as a "
+                                "3x3 tensor (off-diagonal components may be negative).")
+        else:
+            if np.any(k < 0):
+                raise Exception("Invalid conductivity. Must be positive")
+        return conductivity
+
     def add_material(self, cutoff, kxx, kyy, kzz, kxy, kxz, kyz):
         conductivity = (kxx, kyy, kzz, kxy, kxz, kyz)
         conductivity = self.error_check(cutoff, conductivity)

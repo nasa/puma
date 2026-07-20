@@ -608,6 +608,22 @@ class TestConductivityFixes(unittest.TestCase):
 
 class TestConductivityFixes(unittest.TestCase):
 
+    def test_aniso_map_psd_validation(self):
+        # valid SPD tensor with negative off-diagonal components must be accepted
+        cond_map = puma.AnisotropicConductivityMap()
+        cond_map.add_material((1, 1), 10, 11, 12, -0.5, 0.2, 0.4)
+        low, high, k = cond_map.get_material(0)
+        self.assertEqual((low, high), (1, 1))
+        self.assertEqual(tuple(k), (10, 11, 12, -0.5, 0.2, 0.4))
+        # all-positive but non-positive-semi-definite tensor must be rejected
+        with self.assertRaises(Exception):
+            puma.AnisotropicConductivityMap().add_material((1, 1), 1, 1, 1, 5, 5, 5)
+        # oriented entries keep element-wise non-negativity
+        with self.assertRaises(Exception):
+            puma.AnisotropicConductivityMap().add_material_to_orient((1, 1), -1., 1.)
+        # degenerate all-zero tensor (void phase) stays accepted
+        puma.AnisotropicConductivityMap().add_material((1, 1), 0, 0, 0, 0, 0, 0)
+
     def test_isotropic_map_all_methods(self):
         ws = puma.Workspace.from_shape_value((10, 10, 10), 1)
         ws[5:, :, :] = 2
