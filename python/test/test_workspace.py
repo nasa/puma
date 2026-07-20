@@ -263,5 +263,40 @@ class TestWorkspace(unittest.TestCase):
         mid = tuple(s // 2 for s in ws.matrix.shape)
         np.testing.assert_allclose(ws.orientation[mid], [0.0, 1.0, 0.0], atol=1e-6)
 
+    def test_rotate_orientation_vectorized_matches_reference(self):
+        # Per-voxel-varying orientation field rotated by a non-aligned angle.
+        # Compare against the two-step reference: vector rotation via R @ v
+        # einsum, then the same scipy.ndimage.rotate spatial permutation
+        # Workspace.rotate uses internally.
+        from scipy.ndimage import rotate as ndi_rotate
+        from scipy.spatial.transform import Rotation
+
+        nx, ny, nz = 6, 6, 6
+        ws = puma.Workspace.from_shape_value((nx, ny, nz), 1)
+        rng = np.random.default_rng(seed=0)
+        raw = rng.standard_normal((nx, ny, nz, 3))
+        raw /= np.linalg.norm(raw, axis=-1, keepdims=True)
+        ws.orientation = raw.copy()
+
+        degrees = 37.0
+        ws.rotate(degrees, 'y', reshape=False,
+                  boundary_mode='reflect', apply_to_orientation=True)
+
+        R = Rotation.from_rotvec(np.radians(degrees) * np.array([0, 1, 0])).as_matrix()
+        rotated_vectors = np.einsum('ij,xyzj->xyzi', R, raw)
+        expected = ndi_rotate(rotated_vectors, angle=degrees, axes=(0, 2),
+                              mode='reflect', reshape=False, order=0)
+
+        np.testing.assert_allclose(ws.orientation, expected, rtol=0, atol=1e-12)
+
+    def test_rotate_malformed_orientation_raises(self):
+        # If the orientation array's spatial dims match but the component
+        # dim is not 3, the vectorized reshape(-1, 3) path could silently
+        # scramble values when total size is divisible by 3. Raise instead.
+        ws = puma.Workspace.from_shape_value((4, 4, 6), 1)
+        ws.orientation = np.zeros((4, 4, 6, 2))  # 4*4*6*2 = 192, divisible by 3
+        with self.assertRaises(Exception):
+            ws.rotate(37, 'y', reshape=False, apply_to_orientation=True)
+
 if __name__ == '__main__':
     unittest.main()

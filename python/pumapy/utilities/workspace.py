@@ -670,6 +670,14 @@ class Workspace:
         # longer match and the whole block below would silently be skipped
         has_orientation = (apply_to_orientation
                            and self.orientation.shape[:3] == self.matrix.shape)
+        # guard against malformed orientation: spatial dims match but the
+        # component dim isn't 3. The vectorized reshape(-1, 3) below would
+        # silently scramble values when total size happens to be divisible
+        # by 3, so raise a clear error instead.
+        if has_orientation and self.orientation.shape[-1] != 3:
+            raise Exception(
+                "Workspace.rotate: orientation has shape " + str(self.orientation.shape)
+                + " but the component dimension must be 3.")
 
         if has_orientation:
             from scipy.spatial.transform import Rotation
@@ -681,10 +689,8 @@ class Workspace:
             else:
                 rotation_axis = np.array([0, 0, 1])
             rotation = Rotation.from_rotvec(rotation_radians * rotation_axis)
-            for i in range(self.len_x()):
-                for j in range(self.len_y()):
-                    for k in range(self.len_z()):
-                        self.orientation[i, j, k] = rotation.apply(self.orientation[i, j, k])
+            shape = self.orientation.shape
+            self.orientation = rotation.apply(self.orientation.reshape(-1, 3)).reshape(shape)
 
         self.matrix = rotate(self.matrix, angle=degrees, axes=axes, mode=boundary_mode, reshape=reshape)
 
