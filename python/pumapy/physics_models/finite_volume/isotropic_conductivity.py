@@ -296,9 +296,11 @@ class IsotropicConductivity(PropertySolver):
         del self.x
 
         # Compute flux in the transposed domain where x is always the loading direction.
-        # compute_flux skips x boundaries (Dirichlet) and wraps y/z for periodic side BCs.
+        # compute_flux skips x boundaries only in direction mode (Dirichlet-loaded)
+        # and wraps boundaries for periodic side BCs.
         print("Computing flux from converged temperature field ... ", end='')
-        flux_x, flux_y, flux_z, self.q = compute_flux(self.T, self.cond, self.len_x, self.len_y, self.len_z, self.side_bc)
+        flux_x, flux_y, flux_z, self.q = compute_flux(self.T, self.cond, self.len_x, self.len_y, self.len_z,
+                                                      self.side_bc, self.domain_bc_check)
         print("Done")
 
         self.keff[0] = flux_x * (self.len_x - 1)

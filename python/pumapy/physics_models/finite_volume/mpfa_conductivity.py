@@ -415,6 +415,8 @@ class AnisotropicConductivity(PropertySolver):
         self.ws.log.write_log()
 
     def error_check(self):
+        if self.len_x < 3 or self.len_y < 3 or self.len_z < 3:
+            raise Exception("Workspace must be at least 3x3x3 for the MPFA solver.")
         if self.len_xyz > 2 ** 32 - 1:
             raise Exception("Domain too large for the MPFA solver: {0} cells exceeds the "
                             "2^32 - 1 sparse index range.".format(self.len_xyz))

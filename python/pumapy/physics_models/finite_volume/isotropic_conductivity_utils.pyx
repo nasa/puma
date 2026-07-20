@@ -275,12 +275,12 @@ def setup_matrices_cy(double [:] _kf, int l_x, int l_y, int l_z, short domain_bc
 
     return _row, _col, _data
 
-def compute_flux(double[:,:,:] T, double[:,:,:] cond, l_x, l_y, l_z, str side_bc):
+def compute_flux(double[:,:,:] T, double[:,:,:] cond, l_x, l_y, l_z, str side_bc, short domain_bc_check):
 
     cdef long long len_x = l_x
     cdef long long len_y = l_y
     cdef long long len_z = l_z
-    cdef int i,j,k,jm,jp,km,kp
+    cdef int i,j,k,im,ip,jm,jp,km,kp
 
     cdef double flux_x = 0
     cdef double flux_y = 0
@@ -289,16 +289,30 @@ def compute_flux(double[:,:,:] T, double[:,:,:] cond, l_x, l_y, l_z, str side_bc
     _q = np.zeros([len_x, len_y, len_z, 3])
     cdef double[:,:,:,:] q = _q
 
-    # x-flux: always skip Dirichlet faces (i=0, i=len_x-1)
-    for i in range(1, len_x - 1):
-        for j in range(len_y):
-            for k in range(len_z):
-                if cond[i - 1, j, k] + cond[i, j, k] != 0:
-                    q[i, j, k, 0] = cond[i - 1, j, k] * cond[i, j, k] / (cond[i - 1, j, k] + cond[i, j, k]) * (T[i, j, k] - T[i - 1, j, k])
-                if cond[i + 1, j, k] + cond[i, j, k] != 0:
-                    q[i, j, k, 0] += cond[i + 1, j, k] * cond[i, j, k] / (cond[i + 1, j, k] + cond[i, j, k]) * (T[i + 1, j, k] - T[i, j, k])
-                flux_x += q[i, j, k, 0]
-    flux_x /= ((len_x - 2) * len_y * len_z)
+    # x-flux: the direction solve imposes Dirichlet x-faces (skip them);
+    # prescribed mode treats x like y/z (periodic wraps, symmetric skips)
+    if domain_bc_check == 1 or side_bc != 'p':
+        for i in range(1, len_x - 1):
+            for j in range(len_y):
+                for k in range(len_z):
+                    if cond[i - 1, j, k] + cond[i, j, k] != 0:
+                        q[i, j, k, 0] = cond[i - 1, j, k] * cond[i, j, k] / (cond[i - 1, j, k] + cond[i, j, k]) * (T[i, j, k] - T[i - 1, j, k])
+                    if cond[i + 1, j, k] + cond[i, j, k] != 0:
+                        q[i, j, k, 0] += cond[i + 1, j, k] * cond[i, j, k] / (cond[i + 1, j, k] + cond[i, j, k]) * (T[i + 1, j, k] - T[i, j, k])
+                    flux_x += q[i, j, k, 0]
+        flux_x /= ((len_x - 2) * len_y * len_z)
+    else:
+        for i in range(len_x):
+            im = (i - 1) % len_x
+            ip = (i + 1) % len_x
+            for j in range(len_y):
+                for k in range(len_z):
+                    if cond[im, j, k] + cond[i, j, k] != 0:
+                        q[i, j, k, 0] = cond[im, j, k] * cond[i, j, k] / (cond[im, j, k] + cond[i, j, k]) * (T[i, j, k] - T[im, j, k])
+                    if cond[ip, j, k] + cond[i, j, k] != 0:
+                        q[i, j, k, 0] += cond[ip, j, k] * cond[i, j, k] / (cond[ip, j, k] + cond[i, j, k]) * (T[ip, j, k] - T[i, j, k])
+                    flux_x += q[i, j, k, 0]
+        flux_x /= (len_x * len_y * len_z)
 
     # y-flux: periodic wraps boundary neighbors, symmetric skips boundaries
     if side_bc == 'p':
