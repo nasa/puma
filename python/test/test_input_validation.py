@@ -88,6 +88,68 @@ class TestPropertyMapValidation(unittest.TestCase):
         self.assertNotIn(2, solver.mat_elast)
         self.assertIn(1, solver.mat_elast)
 
+    def test_aniso_map_psd_validation(self):
+        # valid SPD tensor with negative off-diagonal components must be accepted
+        cond_map = puma.AnisotropicConductivityMap()
+        cond_map.add_material((1, 1), 10, 11, 12, -0.5, 0.2, 0.4)
+        low, high, k = cond_map.get_material(0)
+        self.assertEqual((low, high), (1, 1))
+        self.assertEqual(tuple(k), (10, 11, 12, -0.5, 0.2, 0.4))
+        # all-positive but non-positive-semi-definite tensor must be rejected
+        with self.assertRaises(Exception):
+            puma.AnisotropicConductivityMap().add_material((1, 1), 1, 1, 1, 5, 5, 5)
+        # oriented entries keep element-wise non-negativity
+        with self.assertRaises(Exception):
+            puma.AnisotropicConductivityMap().add_material_to_orient((1, 1), -1., 1.)
+        # degenerate all-zero tensor (void phase) stays accepted
+        puma.AnisotropicConductivityMap().add_material((1, 1), 0, 0, 0, 0, 0, 0)
+
+    def test_elasticity_map_psd_validation(self):
+        # PSD stiffness with negative couplings must be accepted
+        emap = puma.experimental.ElasticityMap()
+        emap.add_material((1, 1), 10., -2., -2., 0., 0., 0.,
+                          10., -2., 0., 0., 0.,
+                          10., 0., 0., 0.,
+                          8., 0., 0.,
+                          8., 0.,
+                          8.)
+        low, high, c = emap.get_material(0)
+        self.assertEqual((low, high), (1, 1))
+        self.assertEqual(c[1], -2.)
+        # auxetic isotropic inside the documented -1 < nu < 0.5 range
+        puma.experimental.ElasticityMap().add_isotropic_material((1, 1), 100.0, -0.3)
+        # oriented entry with a valid negative Poisson ratio
+        puma.experimental.ElasticityMap().add_material_to_orient(
+            (1, 1), 200.0, 100.0, -0.2, 0.3, 50.0)
+        # all-positive but non-positive-semi-definite tuple must be rejected
+        with self.assertRaises(Exception):
+            puma.experimental.ElasticityMap().add_material(
+                (1, 1), 1., 5., 5., 0., 0., 0.,
+                1., 5., 0., 0., 0.,
+                1., 0., 0., 0.,
+                1., 0., 0.,
+                1., 0.,
+                1.)
+        # degenerate all-zero tuple (void phase) stays accepted
+        puma.experimental.ElasticityMap().add_material((1, 1), *([0.0] * 21))
+
+    def test_map_accepts_numpy_scalar_dtypes(self):
+        # entries must be stored as built-in floats for the solvers'
+        # isinstance scalar-vs-tensor dispatch
+        iso_map = puma.IsotropicConductivityMap()
+        iso_map.add_material((1, 1), np.float32(10))
+        _, _, k = iso_map.get_material(0)
+        self.assertIs(type(k), float)
+        aniso_map = puma.AnisotropicConductivityMap()
+        aniso_map.add_material((1, 1), np.float32(10), np.int64(11), 12, 0, 0, 0)
+        _, _, kt = aniso_map.get_material(0)
+        self.assertTrue(all(type(v) is float for v in kt))
+        # end-to-end through the FE dispatch that used to crash
+        ws = puma.Workspace.from_shape_value((4, 4, 4), 1)
+        keff, _, _ = puma.compute_thermal_conductivity(
+            ws, iso_map, 'x', 'p', solver_type='direct', method='fe', display_iter=False)
+        self.assertAlmostEqual(keff[0], 10.0, places=8)
+
 
 class TestCutoffValidation(unittest.TestCase):
 
