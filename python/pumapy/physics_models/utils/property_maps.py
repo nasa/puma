@@ -30,6 +30,12 @@ class MaterialPropertyMap:
         return conductivity
 
     def _append_inputs(self, cutoff, conductivity):
+        # solvers dispatch scalar vs tensor via isinstance(..., (int, float)):
+        # store plain built-in floats
+        if isinstance(conductivity, tuple):
+            conductivity = tuple(float(v) for v in conductivity)
+        elif np.asarray(conductivity).ndim == 0:
+            conductivity = float(conductivity)
         self._lowCutoffs.append(cutoff[0])
         self._highCutoffs.append(cutoff[1])
         self._properties.append(conductivity)

@@ -624,6 +624,23 @@ class TestConductivityFixes(unittest.TestCase):
         # degenerate all-zero tensor (void phase) stays accepted
         puma.AnisotropicConductivityMap().add_material((1, 1), 0, 0, 0, 0, 0, 0)
 
+    def test_map_accepts_numpy_scalar_dtypes(self):
+        # entries must be stored as built-in floats for the solvers'
+        # isinstance scalar-vs-tensor dispatch
+        iso_map = puma.IsotropicConductivityMap()
+        iso_map.add_material((1, 1), np.float32(10))
+        _, _, k = iso_map.get_material(0)
+        self.assertIs(type(k), float)
+        aniso_map = puma.AnisotropicConductivityMap()
+        aniso_map.add_material((1, 1), np.float32(10), np.int64(11), 12, 0, 0, 0)
+        _, _, kt = aniso_map.get_material(0)
+        self.assertTrue(all(type(v) is float for v in kt))
+        # end-to-end through the FE dispatch that used to crash
+        ws = puma.Workspace.from_shape_value((4, 4, 4), 1)
+        keff, _, _ = puma.compute_thermal_conductivity(
+            ws, iso_map, 'x', 'p', solver_type='direct', method='fe', display_iter=False)
+        self.assertAlmostEqual(keff[0], 10.0, places=8)
+
     def test_isotropic_map_all_methods(self):
         ws = puma.Workspace.from_shape_value((10, 10, 10), 1)
         ws[5:, :, :] = 2
