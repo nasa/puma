@@ -225,11 +225,11 @@ def create_Ab_indices_cy(np.ndarray I_A, np.ndarray J_A, np.ndarray I_b, long lo
                     j_bc = index_at(j_cv + j2, len_y)
                     for i2 in range(-1, 2):
                         i_bc = index_at(i_cv + i2, len_x)
-                        global_js[counter] = len_x * (len_y * k_bc + j_bc) + i_bc
+                        global_js[counter] = <long long> len_x * (<long long> len_y * k_bc + j_bc) + i_bc
                         counter += 1
 
             # row of A matrix corresponding to divergence equation inside P cv
-            global_i = len_x * (len_y * k_cv + j_cv) + i_cv
+            global_i = <long long> len_x * (<long long> len_y * k_cv + j_cv) + i_cv
 
             # Append indices to assemble sparse A matrix
             # column of A corresponding to surrounding nodes (SW S SE W P E NW N NE) interacting with P cv
@@ -241,7 +241,7 @@ def create_Ab_indices_cy(np.ndarray I_A, np.ndarray J_A, np.ndarray I_b, long lo
                 counter_b += 1
 
 
-def create_u_ivs_cy(double [:,:,:,:] u, double [:] uf, int i_cv, int len_x, int len_y, int len_z, int len_xyz, str side_bc,
+def create_u_ivs_cy(double [:,:,:,:] u, double [:] uf, int i_cv, int len_x, int len_y, int len_z, long long len_xyz, str side_bc,
                     np.ndarray u_sw, np.ndarray u_se, np.ndarray u_nw, np.ndarray u_ne,
                     np.ndarray u_tsw, np.ndarray u_tse, np.ndarray u_tnw, np.ndarray u_tne):
 
