@@ -671,6 +671,35 @@ class TestElasticityFixes(unittest.TestCase):
             emap.add_orthotropic_material((1, 1), 1.0, 1.0, 1.0,
                                           0.9, 0.9, 0.9, 1.0, 1.0, 1.0)
 
+    def test_elasticity_map_psd_validation(self):
+        # PSD stiffness with negative couplings must be accepted
+        emap = puma.experimental.ElasticityMap()
+        emap.add_material((1, 1), 10., -2., -2., 0., 0., 0.,
+                          10., -2., 0., 0., 0.,
+                          10., 0., 0., 0.,
+                          8., 0., 0.,
+                          8., 0.,
+                          8.)
+        low, high, c = emap.get_material(0)
+        self.assertEqual((low, high), (1, 1))
+        self.assertEqual(c[1], -2.)
+        # auxetic isotropic inside the documented -1 < nu < 0.5 range
+        puma.experimental.ElasticityMap().add_isotropic_material((1, 1), 100.0, -0.3)
+        # oriented entry with a valid negative Poisson ratio
+        puma.experimental.ElasticityMap().add_material_to_orient(
+            (1, 1), 200.0, 100.0, -0.2, 0.3, 50.0)
+        # all-positive but non-positive-semi-definite tuple must be rejected
+        with self.assertRaises(Exception):
+            puma.experimental.ElasticityMap().add_material(
+                (1, 1), 1., 5., 5., 0., 0., 0.,
+                1., 5., 0., 0., 0.,
+                1., 0., 0., 0.,
+                1., 0., 0.,
+                1., 0.,
+                1.)
+        # degenerate all-zero tuple (void phase) stays accepted
+        puma.experimental.ElasticityMap().add_material((1, 1), *([0.0] * 21))
+
     def test_remove_floating_components_basic(self):
         # x-spanning bar of solid id=7 plus an isolated 3^3 island.
         # Workspace has orientation; retained voxels must keep their

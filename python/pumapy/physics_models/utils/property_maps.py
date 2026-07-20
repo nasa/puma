@@ -134,6 +134,37 @@ class ElasticityMap(MaterialPropertyMap):
     def __init__(self):
         super().__init__()
 
+    def error_check(self, cutoff, elasticity):
+        # Stiffness couplings are legitimately negative (rotated tensors,
+        # auxetic Poisson ratios), so validate 21-component entries as a
+        # positive semi-definite engineering 6x6 (the stored shear diagonal
+        # is 2G). 5-component oriented entries are validated by
+        # add_material_to_orient (moduli/delta) and only checked finite here.
+        if not isinstance(cutoff, tuple) or len(cutoff) != 2:
+            raise Exception("Cutoff has to be a tuple(int,int) specifying the low and high cutoffs")
+
+        for i in range(len(self._lowCutoffs)):
+            if self._lowCutoffs[i] <= cutoff[1] and cutoff[0] <= self._highCutoffs[i]:
+                raise Exception("Invalid material range. The range overlaps an existing material range")
+
+        if not np.all(np.isfinite(elasticity)):
+            raise Exception("Invalid property. NaN or Inf values not allowed.")
+
+        c = np.asarray(elasticity, dtype=float)
+        if c.size == 21:
+            c6 = np.zeros((6, 6), dtype=float)
+            upper = np.triu_indices(6)
+            c6[upper] = c
+            c6[(upper[1], upper[0])] = c6[upper]
+            c6[3, 3] *= 0.5
+            c6[4, 4] *= 0.5
+            c6[5, 5] *= 0.5
+            if float(np.linalg.eigvalsh(c6).min()) < 0.0:
+                raise Exception("Invalid elasticity. Must be positive semi-definite as an "
+                                "engineering 6x6 stiffness matrix (couplings may be negative; "
+                                "the shear diagonal is interpreted in PuMA's 2G storage).")
+        return elasticity
+
     def add_material(self, cutoff, C11, C12, C13, C14, C15, C16, C22, C23, C24, C25, C26,
                      C33, C34, C35, C36, C44, C45, C46, C55, C56, C66):
 
