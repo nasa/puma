@@ -22,7 +22,7 @@ def index_at_s_pad(index, size):
     return index
 
 
-def pad_domain_cy(signed short [:,:,:] ws_pad, double [:,:,:,:] orient_pad, unsigned short need_to_orient, int len_x, int len_y, int len_z, str side_bc):
+def pad_domain_cy(int [:,:,:] ws_pad, double [:,:,:,:] orient_pad, unsigned short need_to_orient, int len_x, int len_y, int len_z, str side_bc):
 
     cdef int i, j, k
 

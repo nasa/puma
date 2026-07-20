@@ -99,7 +99,7 @@ class AnisotropicConductivity(PropertySolver):
             self.ws[np.logical_and(self.ws.matrix >= low, self.ws.matrix <= high)] = low
 
         # Padding domain, imposing symmetric or periodic BC on faces
-        self.ws_pad = np.zeros(np.array(shape) + 2, dtype=np.int16)
+        self.ws_pad = np.zeros(np.array(shape) + 2, dtype=np.int32)
         self.ws_pad[1:-1, 1:-1, 1:-1] = self.ws.matrix
 
         if self.need_to_orient:
