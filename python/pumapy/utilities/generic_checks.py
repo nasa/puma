@@ -86,7 +86,7 @@ def validate_and_normalize_orientation(workspace, low, high, err_msg):
     norms = np.linalg.norm(orient_vecs, axis=1)
     if norms.size == 0 or np.min(norms) < 0.9 or np.max(norms) > 1.1:
         raise Exception(err_msg)
-    if not np.allclose(norms, 1.0, atol=1e-10):
+    if not np.allclose(norms, 1.0, rtol=0.0, atol=1e-6):
         print_warning("Orientation vectors not unit length; normalizing in-place.")
         workspace.orientation[mask] = orient_vecs / norms[:, np.newaxis]
 
