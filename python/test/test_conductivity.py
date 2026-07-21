@@ -713,28 +713,7 @@ class TestFiniteElementAnisotropicTC(unittest.TestCase):
         np.testing.assert_array_almost_equal(keff, [-0.001749874238329826, -0.00465826334510869, 0.06252034217159835], decimal=4)
 
 
-class TestConductivityFixes(unittest.TestCase):
-
-    def test_isotropic_fv_rejects_uncovered_material(self):
-        ws = puma.Workspace.from_shape_value((5, 5, 5), 1)
-        ws[3:, :, :] = 2  # value 2 not covered
-        cond_map = puma.IsotropicConductivityMap()
-        cond_map.add_material((1, 1), 10)
-        with self.assertRaises(Exception):
-            puma.compute_thermal_conductivity(ws, cond_map, 'x', 'p', solver_type='direct', method='fv')
-
-    def test_mpfa_rejects_positional_match_uncovered(self):
-        # keys=[0,10], unique=[0,5]: old np.all check missed this
-        ws = puma.Workspace.from_shape_value((5, 5, 5), 0)
-        ws[3:, :, :] = 5  # value 5 not covered by key 10
-        cond_map = puma.AnisotropicConductivityMap()
-        cond_map.add_isotropic_material((0, 0), 1.)
-        cond_map.add_isotropic_material((10, 10), 1.)
-        with self.assertRaises(Exception):
-            puma.compute_thermal_conductivity(ws, cond_map, 'x', 'p', solver_type='direct')
-
-
-class TestConductivityFixes(unittest.TestCase):
+class TestCrossSolverConsistency(unittest.TestCase):
 
     def test_isotropic_map_all_methods(self):
         ws = puma.Workspace.from_shape_value((10, 10, 10), 1)
@@ -785,6 +764,8 @@ class TestConductivityFixes(unittest.TestCase):
             np.testing.assert_allclose(keff_p, keff_s, atol=1e-10,
                                        err_msg=f"direction='{d}'")
 
+
+class TestIterativeTolerance(unittest.TestCase):
 
     def test_fe_cg_respects_tolerance(self):
         """FE CG with tol=1e-8 should match direct to better than 1e-8."""

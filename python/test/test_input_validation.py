@@ -150,6 +150,24 @@ class TestPropertyMapValidation(unittest.TestCase):
             ws, iso_map, 'x', 'p', solver_type='direct', method='fe', display_iter=False)
         self.assertAlmostEqual(keff[0], 10.0, places=8)
 
+    def test_isotropic_fv_rejects_uncovered_material(self):
+        ws = puma.Workspace.from_shape_value((5, 5, 5), 1)
+        ws[3:, :, :] = 2  # value 2 not covered
+        cond_map = puma.IsotropicConductivityMap()
+        cond_map.add_material((1, 1), 10)
+        with self.assertRaises(Exception):
+            puma.compute_thermal_conductivity(ws, cond_map, 'x', 'p', solver_type='direct', method='fv')
+
+    def test_mpfa_rejects_positional_match_uncovered(self):
+        # keys=[0,10], unique=[0,5]: a positional comparison would miss this
+        ws = puma.Workspace.from_shape_value((5, 5, 5), 0)
+        ws[3:, :, :] = 5  # value 5 not covered by key 10
+        cond_map = puma.AnisotropicConductivityMap()
+        cond_map.add_isotropic_material((0, 0), 1.)
+        cond_map.add_isotropic_material((10, 10), 1.)
+        with self.assertRaises(Exception):
+            puma.compute_thermal_conductivity(ws, cond_map, 'x', 'p', solver_type='direct')
+
 
 class TestCutoffValidation(unittest.TestCase):
 
