@@ -120,13 +120,34 @@ class AnisotropicConductivity(PropertySolver):
         # Reset layer
         self.Kmat[i].fill(0)
 
+        six_comp = None
+        if self.side_bc == 's':
+            six_comp = np.zeros(self.ws_pad.shape[1:], dtype=bool)
+
         for key, value in self.mat_cond.items():
             mask = self.ws_pad[i_cv] == key
             if len(value) == 6:  # passing input conductivity
                 self.Kmat[i, mask] = value
+                if six_comp is not None:
+                    six_comp |= mask
             else:  # tensor aligned with the voxel orientation
                 K = orient_conductivity_tensor(value[0], value[1], self.orient_pad[i_cv, mask])
                 self.Kmat[i, mask] = K[:, [0, 1, 2, 0, 0, 1], [0, 1, 2, 1, 2, 2]]
+
+        if six_comp is not None:
+            # symmetric ghosts hold the mirror image material: reflect explicit
+            # tensors by negating the face-normal couplings, componentwise per
+            # mirrored axis so edge and corner ghosts compose correctly
+            # (oriented cells are already reflected through orient_pad)
+            for j in (0, self.len_y + 1):
+                self.Kmat[i, j, six_comp[j], 3] *= -1
+                self.Kmat[i, j, six_comp[j], 5] *= -1
+            for k in (0, self.len_z + 1):
+                self.Kmat[i, six_comp[:, k], k, 4] *= -1
+                self.Kmat[i, six_comp[:, k], k, 5] *= -1
+            if i_cv == 0 or i_cv == self.len_x + 1:
+                self.Kmat[i, six_comp, 3] *= -1
+                self.Kmat[i, six_comp, 4] *= -1
 
     def initialize_mpfa(self):
 

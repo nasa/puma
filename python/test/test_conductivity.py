@@ -294,27 +294,27 @@ class TestFiniteVolumeAnisotropicTC(unittest.TestCase):
 
     def test_matSeriesInx_x_sym(self):
         keff, T, _ = puma.compute_thermal_conductivity(self.ws_matSeriesInx, self.cond_map_matSeries, 'x', 's', solver_type='direct')
-        np.testing.assert_array_almost_equal(keff, [1.818181818, 0.2, 0.3])
+        np.testing.assert_array_almost_equal(keff, [1.7624504373712677, 0.06588919698525166, 0.15969873300086035])
 
     def test_matSeriesInx_y_sym(self):
         keff, T, _ = puma.compute_thermal_conductivity(self.ws_matSeriesInx, self.cond_map_matSeries, 'y', 's', solver_type='direct')
-        np.testing.assert_array_almost_equal(keff, [0.2, 5.5, 0.5])
+        np.testing.assert_array_almost_equal(keff, [0.09570872010533465, 5.454524728202269, 0.3240009442548432])
 
     def test_matSeriesInx_z_sym(self):
         keff, T, _ = puma.compute_thermal_conductivity(self.ws_matSeriesInx, self.cond_map_matSeries, 'z', 's', solver_type='direct')
-        np.testing.assert_array_almost_equal(keff, [0.3, 0.5, 5.5])
+        np.testing.assert_array_almost_equal(keff, [0.09240915477601418, 0.134012961556583, 5.397669383905478])
 
     def test_matSeriesInx_x_sym_bicgstab(self):
         keff, T, _ = puma.compute_thermal_conductivity(self.ws_matSeriesInx, self.cond_map_matSeries, 'x', 's', solver_type='bicgstab')
-        np.testing.assert_array_almost_equal(keff, [1.818181818, 0.2, 0.3], decimal=4)
+        np.testing.assert_array_almost_equal(keff, [1.7624504373712677, 0.06588919698525166, 0.15969873300086035], decimal=4)
 
     def test_matSeriesInx_y_sym_bicgstab(self):
         keff, T, _ = puma.compute_thermal_conductivity(self.ws_matSeriesInx, self.cond_map_matSeries, 'y', 's', solver_type='bicgstab', tolerance=1e-6)
-        np.testing.assert_array_almost_equal(keff, [0.2, 5.5, 0.5], decimal=3)
+        np.testing.assert_array_almost_equal(keff, [0.09570872010533465, 5.454524728202269, 0.3240009442548432], decimal=3)
 
     def test_matSeriesInx_z_sym_bicgstab(self):
         keff, T, _ = puma.compute_thermal_conductivity(self.ws_matSeriesInx, self.cond_map_matSeries, 'z', 's', solver_type='bicgstab', tolerance=1e-6)
-        np.testing.assert_array_almost_equal(keff, [0.3, 0.5, 5.5], decimal=3)
+        np.testing.assert_array_almost_equal(keff, [0.09240915477601418, 0.134012961556583, 5.397669383905478], decimal=3)
 
     def test_tensor_rotation_x(self):
         ws = puma.Workspace.from_array(np.zeros((self.X, self.Y, self.Z)))
@@ -390,6 +390,27 @@ class TestFiniteVolumeAnisotropicTC(unittest.TestCase):
         for i, d in enumerate(('x', 'y', 'z')):
             keff, T, q = puma.compute_thermal_conductivity(ws, cond_map, d, 'p', solver_type='direct')
             np.testing.assert_allclose(keff, Kexp[:, i], rtol=1e-12, atol=1e-12)
+
+    def test_symmetric_bc_tensor_vs_oriented(self):
+        # symmetric ghosts hold the mirror image material: the same
+        # homogeneous tensor entered as 6 components or as an oriented
+        # (k_axial, k_radial) pair must solve the same problem under 's'
+        o = np.array([0.5, 0.5, np.sqrt(0.5)])
+        K = np.eye(3) + (10 - 1) * np.outer(o, o)
+
+        ws_o = puma.Workspace.from_array(np.zeros((self.X, self.Y, self.Z)))
+        ws_o.set(1, tuple(o))
+        cm_o = puma.AnisotropicConductivityMap()
+        cm_o.add_material_to_orient((1, 1), 10, 1)
+
+        ws_t = puma.Workspace.from_array(np.ones((self.X, self.Y, self.Z)))
+        cm_t = puma.AnisotropicConductivityMap()
+        cm_t.add_material((1, 1), K[0, 0], K[1, 1], K[2, 2], K[0, 1], K[0, 2], K[1, 2])
+
+        for d in ('x', 'y', 'z'):
+            keff_o, T, q = puma.compute_thermal_conductivity(ws_o.copy(), cm_o, d, 's', solver_type='direct')
+            keff_t, T, q = puma.compute_thermal_conductivity(ws_t.copy(), cm_t, d, 's', solver_type='direct')
+            np.testing.assert_allclose(keff_t, keff_o, rtol=1e-12, atol=1e-12)
 
     def test_artfib50_prescribed_bc(self):
         ws = puma.import_vti(os.path.join(test_dir, "testdata", "artifib.vtk"))
