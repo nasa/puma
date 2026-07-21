@@ -8,6 +8,8 @@ Computational Materials Science, 219, p.112021.
 """
 from pumapy.utilities.timer import Timer
 from pumapy.physics_models.utils.linear_solvers import PropertySolver
+from pumapy.physics_models.utils.local_tensors import (material_to_c6_engineering, rotate_c6_engineering_batch,
+                                                       ti_params_to_c6_engineering)
 from pumapy.utilities.generic_checks import (estimate_max_memory, validate_and_normalize_orientation,
                                               validate_material_coverage)
 from scipy.sparse import coo_matrix, diags
@@ -111,6 +113,9 @@ class ElasticityFE(PropertySolver):
             DOFMap[n] = (i - (i // (self.len_y + 1)) - self.len_y * ((i % (self.len_y + 1)) // self.len_y)) \
                         % self.nElemS + ((n // nNodeS) % self.len_z) * self.nElemS + 1
 
+        # DOF slots follow the B-matrix shape-function corner order
+        # [(0,0,0),(1,0,0),(1,1,0),(0,1,0)] plus their z+1 counterparts,
+        # which is nodes [N4, N3, N2, N1] then [N8, N7, N6, N5]
         for e in range(self.nElems):
             N1 = 2 + e % self.nElemS + (e % self.nElemS) // self.len_y + e // self.nElemS * nNodeS - 1
             N3 = N1 + self.len_y
@@ -120,30 +125,30 @@ class ElasticityFE(PropertySolver):
             N6 = N2 + nNodeS
             N7 = N3 + nNodeS
             N8 = N4 + nNodeS
-            self.pElemDOFNum[0, e] = DOFMap[N1] * 3 - 3
-            self.pElemDOFNum[1, e] = DOFMap[N1] * 3 - 2
-            self.pElemDOFNum[2, e] = DOFMap[N1] * 3 - 1
-            self.pElemDOFNum[3, e] = DOFMap[N2] * 3 - 3
-            self.pElemDOFNum[4, e] = DOFMap[N2] * 3 - 2
-            self.pElemDOFNum[5, e] = DOFMap[N2] * 3 - 1
-            self.pElemDOFNum[6, e] = DOFMap[N3] * 3 - 3
-            self.pElemDOFNum[7, e] = DOFMap[N3] * 3 - 2
-            self.pElemDOFNum[8, e] = DOFMap[N3] * 3 - 1
-            self.pElemDOFNum[9, e] = DOFMap[N4] * 3 - 3
-            self.pElemDOFNum[10, e] = DOFMap[N4] * 3 - 2
-            self.pElemDOFNum[11, e] = DOFMap[N4] * 3 - 1
-            self.pElemDOFNum[12, e] = DOFMap[N5] * 3 - 3
-            self.pElemDOFNum[13, e] = DOFMap[N5] * 3 - 2
-            self.pElemDOFNum[14, e] = DOFMap[N5] * 3 - 1
-            self.pElemDOFNum[15, e] = DOFMap[N6] * 3 - 3
-            self.pElemDOFNum[16, e] = DOFMap[N6] * 3 - 2
-            self.pElemDOFNum[17, e] = DOFMap[N6] * 3 - 1
-            self.pElemDOFNum[18, e] = DOFMap[N7] * 3 - 3
-            self.pElemDOFNum[19, e] = DOFMap[N7] * 3 - 2
-            self.pElemDOFNum[20, e] = DOFMap[N7] * 3 - 1
-            self.pElemDOFNum[21, e] = DOFMap[N8] * 3 - 3
-            self.pElemDOFNum[22, e] = DOFMap[N8] * 3 - 2
-            self.pElemDOFNum[23, e] = DOFMap[N8] * 3 - 1
+            self.pElemDOFNum[0, e] = DOFMap[N4] * 3 - 3
+            self.pElemDOFNum[1, e] = DOFMap[N4] * 3 - 2
+            self.pElemDOFNum[2, e] = DOFMap[N4] * 3 - 1
+            self.pElemDOFNum[3, e] = DOFMap[N3] * 3 - 3
+            self.pElemDOFNum[4, e] = DOFMap[N3] * 3 - 2
+            self.pElemDOFNum[5, e] = DOFMap[N3] * 3 - 1
+            self.pElemDOFNum[6, e] = DOFMap[N2] * 3 - 3
+            self.pElemDOFNum[7, e] = DOFMap[N2] * 3 - 2
+            self.pElemDOFNum[8, e] = DOFMap[N2] * 3 - 1
+            self.pElemDOFNum[9, e] = DOFMap[N1] * 3 - 3
+            self.pElemDOFNum[10, e] = DOFMap[N1] * 3 - 2
+            self.pElemDOFNum[11, e] = DOFMap[N1] * 3 - 1
+            self.pElemDOFNum[12, e] = DOFMap[N8] * 3 - 3
+            self.pElemDOFNum[13, e] = DOFMap[N8] * 3 - 2
+            self.pElemDOFNum[14, e] = DOFMap[N8] * 3 - 1
+            self.pElemDOFNum[15, e] = DOFMap[N7] * 3 - 3
+            self.pElemDOFNum[16, e] = DOFMap[N7] * 3 - 2
+            self.pElemDOFNum[17, e] = DOFMap[N7] * 3 - 1
+            self.pElemDOFNum[18, e] = DOFMap[N6] * 3 - 3
+            self.pElemDOFNum[19, e] = DOFMap[N6] * 3 - 2
+            self.pElemDOFNum[20, e] = DOFMap[N6] * 3 - 1
+            self.pElemDOFNum[21, e] = DOFMap[N5] * 3 - 3
+            self.pElemDOFNum[22, e] = DOFMap[N5] * 3 - 2
+            self.pElemDOFNum[23, e] = DOFMap[N5] * 3 - 1
         print("Done")
 
     def compute_rhs(self):
@@ -264,6 +269,10 @@ class ElasticityFE(PropertySolver):
                      self.t[:, :, :, 0].sum() / self.nElems,
                      self.t[:, :, :, 1].sum() / self.nElems,
                      self.t[:, :, :, 2].sum() / self.nElems]
+        # loaded shear diagonal reported in PuMA's legacy 2G convention;
+        # fields and internals stay in engineering units
+        if self.axis >= 3:
+            self.Ceff[self.axis] *= 2
         print("Done")
 
     def create_element_matrices(self, onlyB):
@@ -284,6 +293,7 @@ class ElasticityFE(PropertySolver):
         C = np.zeros((6, 6), dtype=float)
 
         if self.need_to_orient:
+            C_orient = self.orient_C_field()
             KBiso_prev = dict()
             for e in range(self.nElems):
                 cs = self.mat_elast[self.elemMatMap[e]]
@@ -297,7 +307,7 @@ class ElasticityFE(PropertySolver):
                         continue
                     C[:] = self.create_C(cs)
                 else:
-                    C[:] = self.orient_C(cs, e)
+                    C[:] = C_orient[e]
 
                 self.compute_element_stiffness(C, k, BC, B, e, onlyB)
 
@@ -312,43 +322,23 @@ class ElasticityFE(PropertySolver):
                 self.compute_element_stiffness(C, k, BC, B, i_mat, onlyB)
 
     def create_C(self, cs):
-        return np.array([[cs[0], cs[1], cs[2], cs[3], cs[4], cs[5]],
-                         [cs[1], cs[6], cs[7], cs[8], cs[9], cs[10]],
-                         [cs[2], cs[7], cs[11], cs[12], cs[13], cs[14]],
-                         [cs[3], cs[8], cs[12], cs[15], cs[16], cs[17]],
-                         [cs[4], cs[9], cs[13], cs[16], cs[18], cs[19]],
-                         [cs[5], cs[10], cs[14], cs[17], cs[19], cs[20]]])
+        return material_to_c6_engineering(cs, input_two_g_convention=True)
 
-    def orient_C(self, cs, e):
-        E1, E2, v12, v23, G12 = cs
-        v21 = v12 * E2 / E1
-        delta = 1 - 2 * v12 * v21 - v23 * v23 - 2 * v21 * v12 * v23
-        C_init = np.array([[((1 - v23 * v23) * E1) / delta, (v21 * (1 + v23) * E1) / delta, (v21 * (1 + v23) * E1) / delta, 0, 0, 0],
-                           [(v21 * (1 + v23) * E1) / delta, ((1 - v12 * v21) * E2) / delta, ((v23 + v21 * v12) * E2) / delta, 0, 0, 0],
-                           [(v21 * (1 + v23) * E1) / delta, ((v23 + v21 * v12) * E2) / delta, ((1 - v21 * v12) * E2) / delta, 0, 0, 0],
-                           [0, 0, 0, ((1 - v23 - 2 * v21 * v12) * E2) / delta, 0, 0],
-                           [0, 0, 0, 0, 2 * G12, 0],
-                           [0, 0, 0, 0, 0, 2 * G12]])
-
-        # Rotation matrix
-        theta = np.arctan2(self.elemMatMap_orient[e, 1], self.elemMatMap_orient[e, 0])
-        a21 = -np.sin(theta)
-        a22 = np.cos(theta)
-        beta = np.arcsin(self.elemMatMap_orient[e, 2])
-        a13 = np.sin(beta)
-        a33 = np.cos(beta)
-        a11 = a22 * a33
-        a12 = - a21 * a33
-        a31 = - a22 * a13
-        a32 = a21 * a13
-        a23 = 0
-        R = np.array([[a11 ** 2, a12 ** 2, a13 ** 2, a12 * a13, a11 * a13, a11 * a12],
-                      [a21 ** 2, a22 ** 2, a23, a23, a23, a21 * a22],
-                      [a31 ** 2, a32 ** 2, a33 ** 2, a32 * a33, a33 * a31, a31 * a32],
-                      [2 * a21 * a31, 2 * a32 * a22, a23, a22 * a33, a21 * a33, a21 * a32 + a22 * a31],
-                      [2 * a11 * a31, 2 * a12 * a32, 2 * a13 * a33, a32 * a13 + a33 * a12, a11 * a33 + a13 * a31, a31 * a12 + a32 * a11],
-                      [2 * a11 * a21, 2 * a12 * a22, a23, a13 * a22, a13 * a21, a11 * a22 + a12 * a21]])
-        return R.T @ C_init @ R
+    def orient_C_field(self):
+        """ Engineering stiffness per element for the oriented path, rotating
+            each 5-entry material onto its element orientations in bounded
+            chunks; 21-entry materials are handled by create_C and left zero
+            here. """
+        C_field = np.zeros((self.nElems, 6, 6), dtype=float)
+        for mat_id, cs in self.mat_elast.items():
+            if len(cs) != 5:
+                continue
+            c6_local = ti_params_to_c6_engineering(*cs)
+            idx = np.flatnonzero(self.elemMatMap == mat_id)
+            for i0 in range(0, idx.size, 65536):
+                sel = idx[i0:i0 + 65536]
+                C_field[sel] = rotate_c6_engineering_batch(c6_local, self.elemMatMap_orient[sel])
+        return C_field
 
     def compute_element_stiffness(self, C, k, BC, B, ind, onlyB):
         if not onlyB:
@@ -365,7 +355,7 @@ class ElasticityFE(PropertySolver):
                                      [0, (-1+xp)*(1-yp), (-1+xp)*(1-zp), 0, -xp*(1-yp), -xp*(1-zp), 0, -xp*yp, xp*(1-zp), 0, (-1+xp)*yp, (1-xp)*(1-zp), 0, (1-xp)*(1-yp), (-1+xp)*zp, 0, xp*(1-yp), -xp*zp, 0, xp*yp, xp*zp, 0, (1-xp)*yp, (1-xp)*zp],
                                      [(-1+xp)*(1-yp), 0, (-1+yp)*(1-zp), -xp*(1-yp), 0, (1-yp)*(1-zp), -xp*yp, 0, yp*(1-zp), (-1+xp)*yp, 0, -yp*(1-zp), (1-xp)*(1-yp), 0, (-1+yp)*zp, xp*(1-yp), 0, (1-yp)*zp, xp*yp, 0, yp*zp, (1-xp)*yp, 0, -yp*zp],
                                      [(-1+xp)*(1-zp), (-1+yp)*(1-zp), 0, -xp*(1-zp), (1-yp)*(1-zp), 0, xp*(1-zp), yp*(1-zp), 0, (1-xp)*(1-zp), -yp*(1-zp), 0, (-1+xp)*zp, (-1+yp)*zp, 0, -xp*zp, (1-yp)*zp, 0, xp*zp, yp*zp, 0, (1-xp)*zp, -yp*zp, 0]])
-                    # Shear rows use engineering strain (gamma), matching PuMA's 2G stiffness convention
+                    # Shear rows use engineering strain (gamma), matching the engineering-Voigt stiffness
                     if not onlyB:
                         k += B.T @ C @ B
                     BC += C @ B

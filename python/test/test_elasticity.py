@@ -518,6 +518,39 @@ class TestElasticityFixes(unittest.TestCase):
                 np.testing.assert_array_almost_equal(Ceff_ori, Ceff_ort, decimal=4,
                                                      err_msg=f"orient vs ortho: direction='{d}' method='{method}'")
 
+    def test_fe_oriented_ti_laminate_matches_backus(self):
+        """FE must assemble oriented anisotropic tensors in physical engineering notation."""
+        material_a = (230.0, 120.0, 0.2, 0.3, 50.0)
+        material_b = (150.0, 80.0, 0.25, 0.35, 30.0)
+        orient_a = (np.cos(np.deg2rad(35.0)), np.sin(np.deg2rad(35.0)), 0.0)
+        orient_b = (0.0, np.cos(np.deg2rad(50.0)), np.sin(np.deg2rad(50.0)))
+
+        # Exact effective stiffness of this oblique oriented-TI z-laminate,
+        # via full fourth-order rotation of each layer's TI tensor and
+        # Schoenberg-Muir layered-media averaging, in PuMA's output
+        # convention (loaded shear diagonal stores 2G)
+        exact = np.array([
+            [141.67725049621004, 48.969762312972364, 37.871044145913956, -1.029860735940651, -0.014919932583259573, 16.99941050130009],
+            [48.96976231297237, 127.20965064971878, 46.43199093660776, 6.4484244658064895, 0.09342045476682667, 8.161972917119662],
+            [37.871044145913956, 46.43199093660777, 125.61993575848166, 10.848110045093778, 0.15716015270816902, -1.8341310624966354],
+            [-1.0298607359406526, 6.448424465806488, 10.848110045093785, 94.39631679343177, 0.6837753074349546, -0.15634176712117653],
+            [-0.014919932583259653, 0.093420454766827, 0.15716015270816974, 0.6837753074349575, 74.02186731459409, 0.11077738428722253],
+            [16.999410501300094, 8.161972917119645, -1.8341310624966367, -0.1563417671211766, 0.1107773842872225, 103.77385127506393]])
+
+        elast_map = puma.experimental.ElasticityMap()
+        elast_map.add_material_to_orient((1, 1), *material_a)
+        elast_map.add_material_to_orient((2, 2), *material_b)
+
+        c_num = np.zeros((6, 6), dtype=float)
+        for i, direction in enumerate(['x', 'y', 'z', 'yz', 'xz', 'xy']):
+            ws = puma.Workspace.from_shape_value_vector((2, 2, 8), 1, orient_a)
+            ws[:, :, 4:] = 2
+            ws.orientation[:, :, 4:] = orient_b
+            c_num[:, i], _, _, _ = puma.experimental.compute_elasticity(
+                ws, elast_map, direction, 'p', solver_type='direct', display_iter=False, method='fe')
+
+        np.testing.assert_allclose(c_num, exact, rtol=1e-11, atol=1e-10)
+
     def test_get_E_nu_roundtrip_isotropic(self):
         E_in, nu_in = 200, 0.3
         G_in = E_in / (2 * (1 + nu_in))
