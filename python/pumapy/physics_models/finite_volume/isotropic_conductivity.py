@@ -118,6 +118,12 @@ class IsotropicConductivity(PropertySolver):
                 self.bc_check = 1
                 self.prescribed_bc[(self._matrix >= low) * (self._matrix <= high)] = 0
 
+        # seed pinned cells with their identity-row RHS so the iterative
+        # guess satisfies them from the start
+        if self.solver_type != "direct" and self.bc_check == 1:
+            pinned = np.isfinite(self.prescribed_bc)
+            self.initial_guess.reshape(self._matrix.shape, order='F')[pinned] = bsq[pinned]
+
         self.bvec = bsq.flatten('F')
 
         # b carries boundary temperatures directly (Dirichlet identity rows),
