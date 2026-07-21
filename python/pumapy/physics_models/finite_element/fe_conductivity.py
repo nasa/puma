@@ -11,6 +11,7 @@ from pumapy.physics_models.utils.linear_solvers import PropertySolver
 from pumapy.utilities.generic_checks import (estimate_max_memory, validate_and_normalize_orientation,
                                               validate_material_coverage)
 from pumapy.physics_models.utils.property_maps import AnisotropicConductivityMap, IsotropicConductivityMap
+from pumapy.physics_models.utils.local_tensors import orient_conductivity_tensor
 from scipy.sparse import coo_matrix, diags
 from scipy.sparse.linalg import LinearOperator
 import numpy as np
@@ -249,7 +250,7 @@ class ConductivityFE(PropertySolver):
                         continue
                     cond[:] = self.create_k(ks)
                 else:
-                    cond[:] = self.orient_k(ks, e)
+                    cond[:] = orient_conductivity_tensor(ks[0], ks[1], self.elemMatMap_orient[e])
 
                 self.compute_element_conductivity(cond, k, BC, B, e, onlyB)
 
@@ -267,28 +268,6 @@ class ConductivityFE(PropertySolver):
         return np.array([[ks[0], ks[3], ks[4]],
                          [ks[3], ks[1], ks[5]],
                          [ks[4], ks[5], ks[2]]])
-
-    def orient_k(self, ks, e):
-        phi = np.arctan2(self.elemMatMap_orient[e, 1], self.elemMatMap_orient[e, 0])
-        theta = np.arcsin(self.elemMatMap_orient[e, 2])
-
-        Rz = np.zeros((3, 3), dtype=float)
-        Ry = np.zeros((3, 3), dtype=float)
-        Rz[0, 0] = np.cos(phi)
-        Rz[1, 1] = Rz[0, 0]
-        Rz[1, 0] = np.sin(phi)
-        Rz[0, 1] = -Rz[1, 0]
-        Rz[2, 2] = 1
-        Ry[1, 1] = 1
-        Ry[0, 0] = np.cos(theta)
-        Ry[2, 2] = Ry[0, 0]
-        Ry[0, 2] = np.sin(theta)
-        Ry[2, 0] = -Ry[0, 2]
-        R = Rz @ Ry
-
-        Kinit = np.zeros((3, 3), dtype=float)
-        Kinit[[0, 1, 2], [0, 1, 2]] = [ks[0], ks[1], ks[1]]
-        return R @ Kinit @ R.T
 
     def compute_element_conductivity(self, cond, k, BC, B, ind, onlyB):
         if not onlyB:

@@ -569,6 +569,36 @@ class TestFiniteElementAnisotropicTC(unittest.TestCase):
         keff, T, q = puma.compute_thermal_conductivity(ws, cond_map, 'z', solver_type='direct', method='fe')
         np.testing.assert_array_almost_equal(keff, [0, 0, 10], decimal=6)
 
+    def test_tensor_rotation_oblique_xz(self):
+        # oblique orientation exercises the sign of K_xz: exact tensor is
+        # k_r I + (k_a - k_r) o o^T = [[5.5, 0, 4.5], [0, 1, 0], [4.5, 0, 5.5]]
+        ws = puma.Workspace.from_array(np.zeros((self.X, self.Y, self.Z)))
+        ws.set(1, (1 / np.sqrt(2), 0, 1 / np.sqrt(2)))
+        cond_map = puma.AnisotropicConductivityMap()
+        cond_map.add_material_to_orient((1, 1), 10, 1)
+
+        keff, T, q = puma.compute_thermal_conductivity(ws, cond_map, 'x', solver_type='direct', method='fe')
+        np.testing.assert_allclose(keff, [5.5, 0, 4.5], rtol=1e-12, atol=1e-12)
+
+        keff, T, q = puma.compute_thermal_conductivity(ws, cond_map, 'y', solver_type='direct', method='fe')
+        np.testing.assert_allclose(keff, [0, 1, 0], rtol=1e-12, atol=1e-12)
+
+        keff, T, q = puma.compute_thermal_conductivity(ws, cond_map, 'z', solver_type='direct', method='fe')
+        np.testing.assert_allclose(keff, [4.5, 0, 5.5], rtol=1e-12, atol=1e-12)
+
+    def test_tensor_rotation_oblique_xyz(self):
+        # fully oblique orientation: all three couplings K_xy, K_xz, K_yz nonzero
+        o = np.array([0.5, 0.5, np.sqrt(0.5)])
+        Kexp = np.eye(3) + (10 - 1) * np.outer(o, o)
+        ws = puma.Workspace.from_array(np.zeros((self.X, self.Y, self.Z)))
+        ws.set(1, tuple(o))
+        cond_map = puma.AnisotropicConductivityMap()
+        cond_map.add_material_to_orient((1, 1), 10, 1)
+
+        for i, d in enumerate(('x', 'y', 'z')):
+            keff, T, q = puma.compute_thermal_conductivity(ws, cond_map, d, solver_type='direct', method='fe')
+            np.testing.assert_allclose(keff, Kexp[:, i], rtol=1e-12, atol=1e-12)
+
     def test_artfib50_orient_prescribed_bc(self):
         ws = puma.import_vti(os.path.join(test_dir, "testdata", "artifib.vtk"))
         ws.orientation = puma.import_vti(os.path.join(test_dir, "testdata", "artifib_orient.vtk"), import_ws=False)["PuMA_Vec3"]
@@ -578,11 +608,11 @@ class TestFiniteElementAnisotropicTC(unittest.TestCase):
         cond_map.add_material_to_orient((129, 255), 10, 1)
 
         keff, T, q = puma.compute_thermal_conductivity(ws, cond_map, 'x', solver_type='minres', tolerance=1e-8, matrix_free=False, method='fe')
-        np.testing.assert_array_almost_equal(keff, [0.05667737753128168, -0.00410427134160592, 0.0014515640499155522], decimal=4)
+        np.testing.assert_array_almost_equal(keff, [0.05821611694611815, -0.0035848161118214837, -0.0017498527557676161], decimal=4)
         keff, T, q = puma.compute_thermal_conductivity(ws, cond_map, 'y', solver_type='minres', tolerance=1e-8, matrix_free=False, method='fe')
-        np.testing.assert_array_almost_equal(keff, [-0.0041015554645854385, 0.09328024824838292, -0.012385955417477744], decimal=4)
+        np.testing.assert_array_almost_equal(keff, [-0.0035830974708056197, 0.074166103437787, -0.004658043420637933], decimal=4)
         keff, T, q = puma.compute_thermal_conductivity(ws, cond_map, 'z', solver_type='minres', tolerance=1e-8, matrix_free=False, method='fe')
-        np.testing.assert_array_almost_equal(keff, [0.001449295393872183, -0.01239687412307897, 0.06698221169936462], decimal=4)
+        np.testing.assert_array_almost_equal(keff, [-0.001749874238329826, -0.00465826334510869, 0.06252034217159835], decimal=4)
 
 
 class TestConductivityFixes(unittest.TestCase):
