@@ -145,6 +145,28 @@ class TestFiniteVolumeIsotropicTC(unittest.TestCase):
         keff, T, _ = puma.compute_thermal_conductivity(self.ws_matSeriesInx, self.cond_map_matSeries, 'z', 's', solver_type='bicgstab', matrix_free=True)
         np.testing.assert_array_almost_equal(keff, [0., 0., 5.5], decimal=4)
 
+    def test_transverse_keff_noncubic(self):
+        # transverse keff must equal the mean returned flux times the
+        # loading-axis length; the loading component is excluded (its
+        # returned flux skips the Dirichlet-loaded boundary layers)
+        dims = (8, 12, 16)
+        i, j, k = np.indices(dims)
+        mat = (((i + j + k) // 4) % 2).astype(np.uint16) + 1
+        ws = puma.Workspace.from_array(mat)
+        ws.voxel_length = 1.0
+        cond_map = puma.IsotropicConductivityMap()
+        cond_map.add_material((1, 1), 1.0)
+        cond_map.add_material((2, 2), 10.0)
+
+        for a, d in enumerate('xyz'):
+            keff, T, q = puma.compute_thermal_conductivity(ws, cond_map, d, 'p', solver_type='direct')
+            for t in range(3):
+                if t == a:
+                    continue
+                mean_q = np.mean(q[..., t])
+                self.assertGreater(abs(mean_q), 1e-8)
+                np.testing.assert_allclose(keff[t], mean_q * (dims[a] - 1), rtol=1e-10)
+
     # def test_artfib50_prescribed_bc(self):
     #     ws = puma.import_vti("testdata/artifib.vtk")
     #     cond_map = puma.IsotropicConductivityMap()

@@ -309,9 +309,11 @@ class IsotropicConductivity(PropertySolver):
                                                       self.side_bc, self.domain_bc_check)
         print("Done")
 
+        # the imposed unit temperature drop spans the loading axis (solve-frame
+        # x), so every keff component scales with that one length
         self.keff[0] = flux_x * (self.len_x - 1)
-        self.keff[1] = flux_y * (self.len_y - 1)
-        self.keff[2] = flux_z * (self.len_z - 1)
+        self.keff[1] = flux_y * (self.len_x - 1)
+        self.keff[2] = flux_z * (self.len_x - 1)
 
         # Un-transpose T, cond, q and keff back to original orientation
         if self.direction == 'y':
