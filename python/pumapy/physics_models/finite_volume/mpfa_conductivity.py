@@ -11,6 +11,7 @@ from pumapy.physics_models.finite_volume.mpxa_matrices import (fill_Ampfa, fill_
 from pumapy.physics_models.finite_volume.elasticity_utils import pad_domain_cy
 from pumapy.physics_models.utils.linear_solvers import PropertySolver
 from pumapy.physics_models.utils.boundary_conditions import AnisotropicConductivityBC
+from pumapy.physics_models.utils.local_tensors import orient_conductivity_tensor
 from pumapy.utilities.timer import Timer
 from pumapy.utilities.logger import print_warning
 from pumapy.utilities.generic_checks import (estimate_max_memory, validate_and_normalize_orientation,
@@ -123,32 +124,9 @@ class AnisotropicConductivity(PropertySolver):
             mask = self.ws_pad[i_cv] == key
             if len(value) == 6:  # passing input conductivity
                 self.Kmat[i, mask] = value
-            else:  # tensor rotation of input conductivity with orientation
-                phi = np.arctan2(self.orient_pad[i_cv, mask, 1], self.orient_pad[i_cv, mask, 0])
-                theta = np.arcsin(self.orient_pad[i_cv, mask, 2])
-
-                size = np.sum(mask)
-                Rz_kinit = np.zeros((size, 3, 3), dtype=float)
-                Ry_krot = np.zeros((size, 3, 3), dtype=float)
-
-                Rz_kinit[:, 0, 0] = np.cos(phi)
-                Rz_kinit[:, 1, 1] = Rz_kinit[:, 0, 0]
-                Rz_kinit[:, 1, 0] = np.sin(phi)
-                Rz_kinit[:, 0, 1] = -Rz_kinit[:, 1, 0]
-                Rz_kinit[:, 2, 2] = 1
-                Ry_krot[:, 1, 1] = 1
-                Ry_krot[:, 0, 0] = np.cos(theta)
-                Ry_krot[:, 2, 2] = Ry_krot[:, 0, 0]
-                Ry_krot[:, 0, 2] = np.sin(theta)
-                Ry_krot[:, 2, 0] = -Ry_krot[:, 0, 2]
-
-                R = Rz_kinit @ Ry_krot
-
-                Rz_kinit.fill(0)
-                Rz_kinit[:, [0, 1, 2], [0, 1, 2]] = [value[0], value[1], value[1]]
-
-                Ry_krot = R @ Rz_kinit @ R.transpose(0, 2, 1)
-                self.Kmat[i, mask] = Ry_krot[:, [0, 1, 2, 0, 0, 1], [0, 1, 2, 1, 2, 2]]
+            else:  # tensor aligned with the voxel orientation
+                K = orient_conductivity_tensor(value[0], value[1], self.orient_pad[i_cv, mask])
+                self.Kmat[i, mask] = K[:, [0, 1, 2, 0, 0, 1], [0, 1, 2, 1, 2, 2]]
 
     def initialize_mpfa(self):
 

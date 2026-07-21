@@ -361,6 +361,36 @@ class TestFiniteVolumeAnisotropicTC(unittest.TestCase):
         keff, T, q = puma.compute_thermal_conductivity(ws, cond_map, 'z', 's', solver_type='direct')
         np.testing.assert_array_almost_equal(keff, [0, 0, 10], decimal=6)
 
+    def test_tensor_rotation_oblique_xz(self):
+        # oblique orientation exercises the sign of K_xz: exact tensor is
+        # k_r I + (k_a - k_r) o o^T = [[5.5, 0, 4.5], [0, 1, 0], [4.5, 0, 5.5]]
+        ws = puma.Workspace.from_array(np.zeros((self.X, self.Y, self.Z)))
+        ws.set(1, (1 / np.sqrt(2), 0, 1 / np.sqrt(2)))
+        cond_map = puma.AnisotropicConductivityMap()
+        cond_map.add_material_to_orient((1, 1), 10, 1)
+
+        keff, T, q = puma.compute_thermal_conductivity(ws, cond_map, 'x', 'p', solver_type='direct')
+        np.testing.assert_allclose(keff, [5.5, 0, 4.5], rtol=1e-12, atol=1e-12)
+
+        keff, T, q = puma.compute_thermal_conductivity(ws, cond_map, 'y', 'p', solver_type='direct')
+        np.testing.assert_allclose(keff, [0, 1, 0], rtol=1e-12, atol=1e-12)
+
+        keff, T, q = puma.compute_thermal_conductivity(ws, cond_map, 'z', 'p', solver_type='direct')
+        np.testing.assert_allclose(keff, [4.5, 0, 5.5], rtol=1e-12, atol=1e-12)
+
+    def test_tensor_rotation_oblique_xyz(self):
+        # fully oblique orientation: all three couplings K_xy, K_xz, K_yz nonzero
+        o = np.array([0.5, 0.5, np.sqrt(0.5)])
+        Kexp = np.eye(3) + (10 - 1) * np.outer(o, o)
+        ws = puma.Workspace.from_array(np.zeros((self.X, self.Y, self.Z)))
+        ws.set(1, tuple(o))
+        cond_map = puma.AnisotropicConductivityMap()
+        cond_map.add_material_to_orient((1, 1), 10, 1)
+
+        for i, d in enumerate(('x', 'y', 'z')):
+            keff, T, q = puma.compute_thermal_conductivity(ws, cond_map, d, 'p', solver_type='direct')
+            np.testing.assert_allclose(keff, Kexp[:, i], rtol=1e-12, atol=1e-12)
+
     def test_artfib50_prescribed_bc(self):
         ws = puma.import_vti(os.path.join(test_dir, "testdata", "artifib.vtk"))
         cond_map = puma.AnisotropicConductivityMap()
@@ -395,19 +425,19 @@ class TestFiniteVolumeAnisotropicTC(unittest.TestCase):
         bc.xfaces[1] = 1
         keff, T, q = puma.compute_thermal_conductivity(ws, cond_map, '', 's', tolerance=1e-5, prescribed_bc=bc)
         # puma.plot_conductivity_fields(ws, T, q)
-        np.testing.assert_array_almost_equal(keff, [0.06712707273637297, -0.0007017851098093986, 0.0017924686637479958], decimal=3)
+        np.testing.assert_array_almost_equal(keff, [0.07767445171786223, 0.002448479117568439, 0.0018053341521411682], decimal=3)
         bc = puma.AnisotropicConductivityBC(ws)
         bc.yfaces[0] = 0
         bc.yfaces[1] = 1
         keff, T, q = puma.compute_thermal_conductivity(ws, cond_map, '', 's', tolerance=1e-5, prescribed_bc=bc)
         # puma.plot_conductivity_fields(ws, T, q)
-        np.testing.assert_array_almost_equal(keff, [0.003760128942078807, 0.07922692884170093, 0.003888392944562686], decimal=3)
+        np.testing.assert_array_almost_equal(keff, [0.0014768125157730088, 0.11544951596118441, 0.005445057150388472], decimal=3)
         bc = puma.AnisotropicConductivityBC(ws)
         bc.zfaces[0] = 0
         bc.zfaces[1] = 1
         keff, T, q = puma.compute_thermal_conductivity(ws, cond_map, '', 's', tolerance=1e-5, prescribed_bc=bc)
         # puma.plot_conductivity_fields(ws, T, q)
-        np.testing.assert_array_almost_equal(keff, [0.0015291100308031456, -0.0016663003168615753, 0.044952464988095735], decimal=3)
+        np.testing.assert_array_almost_equal(keff, [0.0005223896313985933, -0.0035969230081973644, 0.06535489986832677], decimal=3)
 
 
 class TestFiniteElementAnisotropicTC(unittest.TestCase):
