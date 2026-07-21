@@ -59,6 +59,10 @@ class Elasticity(PropertySolver):
         self.compute_stresses()
         if self.direction != '':
             self.compute_effective_coefficient()
+        # returned fields rescale only after Ceff consumes the normalized stresses
+        if self.cscale != 1.0:
+            self.s *= self.cscale
+            self.t *= self.cscale
         self.solve_time = t.elapsed()
 
     def initialize(self):
@@ -108,6 +112,31 @@ class Elasticity(PropertySolver):
                     self.mat_elast[key] = C[np.triu_indices(6)]
 
             self.ws.matrix = self.ws.matrix.transpose(reorder)
+
+        # solve iterative systems on unit-scaled stiffnesses: Krylov inner
+        # products underflow at extreme moduli; results are scaled back.
+        # Power-of-two scale and a safe band keep ordinary problems
+        # untouched. Oriented entries scale through their moduli only
+        # (E_axial, E_radial, G12); Poisson ratios are dimensionless
+        self.cscale = 1.0
+        if self.solver_type != 'direct':
+            cmax = 0.0
+            for v in self.mat_elast.values():
+                v = np.asarray(v, dtype=float)
+                if len(v) == 5:
+                    cmax = max(cmax, float(np.max(np.abs(v[[0, 1, 4]]))))
+                else:
+                    cmax = max(cmax, float(np.max(np.abs(v))))
+            if cmax > 0 and not (2.0 ** -10 <= cmax <= 2.0 ** 10):
+                _, cexp = np.frexp(cmax)
+                self.cscale = float(np.ldexp(1.0, int(cexp) - 1))
+                for key, v in self.mat_elast.items():
+                    v = np.asarray(v, dtype=float).copy()
+                    if len(v) == 5:
+                        v[[0, 1, 4]] /= self.cscale
+                    else:
+                        v /= self.cscale
+                    self.mat_elast[key] = v
 
         self.len_x, self.len_y, self.len_z = shape
         self.len_xy = self.len_x * self.len_y
@@ -453,15 +482,16 @@ class Elasticity(PropertySolver):
 
     def compute_effective_coefficient(self):
 
-        # Accumulating and volume averaging stresses
+        # Accumulating and volume averaging stresses; the scale factor
+        # multiplies the finished coefficient last
         stresses = [np.sum(self.s[:, :, :, i]) / self.len_xyz for i in range(3)]
         stresses.extend([np.sum(self.t[:, :, :, i]) / self.len_xyz for i in range(3)])
 
         if self.direction in ["x", "y", "z"]:
-            self.Ceff = [stresses[i] * self.len_x * self.ws.voxel_length for i in range(6)]
+            self.Ceff = [stresses[i] * self.len_x * self.ws.voxel_length * self.cscale for i in range(6)]
         else:
             self.Ceff = [stresses[i] / (0.5 / (self.len_x * self.ws.voxel_length) +
-                                        0.5 / (self.len_y * self.ws.voxel_length)) for i in range(6)]
+                                        0.5 / (self.len_y * self.ws.voxel_length)) * self.cscale for i in range(6)]
 
         # Rotating output back
         if self.direction == 'y':

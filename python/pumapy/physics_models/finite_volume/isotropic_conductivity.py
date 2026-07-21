@@ -81,6 +81,18 @@ class IsotropicConductivity(PropertySolver):
             self.cond[mask_low] = k
         print("Done")
 
+        # solve iterative systems on unit-scaled conductivities: identity BC
+        # rows are O(1), so extreme-magnitude physics rows defeat the relative
+        # residual criterion; results are scaled back. Power-of-two scale and
+        # a safe band keep ordinary problems untouched
+        self.kscale = 1.0
+        if self.solver_type != "direct":
+            kmax = float(np.max(np.abs(self.cond)))
+            if kmax > 0 and not (2.0 ** -10 <= kmax <= 2.0 ** 10):
+                _, kexp = np.frexp(kmax)
+                self.kscale = float(np.ldexp(1.0, int(kexp) - 1))
+                self.cond = self.cond / self.kscale
+
         print("Initializing temperature field ... ", end='')
         if self.solver_type != "direct":
             self.initial_guess = np.ones([self.len_x, self.len_y, self.len_z])
@@ -309,11 +321,15 @@ class IsotropicConductivity(PropertySolver):
                                                       self.side_bc, self.domain_bc_check)
         print("Done")
 
+        if self.kscale != 1.0:
+            self.q *= self.kscale
+
         # the imposed unit temperature drop spans the loading axis (solve-frame
-        # x), so every keff component scales with that one length
-        self.keff[0] = flux_x * (self.len_x - 1)
-        self.keff[1] = flux_y * (self.len_x - 1)
-        self.keff[2] = flux_z * (self.len_x - 1)
+        # x), so every keff component scales with that one length; the scale
+        # factor multiplies the finished coefficient last
+        self.keff[0] = flux_x * (self.len_x - 1) * self.kscale
+        self.keff[1] = flux_y * (self.len_x - 1) * self.kscale
+        self.keff[2] = flux_z * (self.len_x - 1) * self.kscale
 
         # Un-transpose T, cond, q and keff back to original orientation
         if self.direction == 'y':

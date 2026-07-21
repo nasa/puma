@@ -90,6 +90,18 @@ class AnisotropicConductivity(PropertySolver):
 
             self.ws.matrix = self.ws.matrix.transpose(reorder)
 
+        # solve iterative systems on unit-scaled conductivities: Krylov inner
+        # products underflow at extreme k; results are scaled back.
+        # Power-of-two scale and a safe band keep ordinary problems untouched
+        self.kscale = 1.0
+        if self.solver_type != 'direct':
+            kmax = max(float(np.max(np.abs(np.asarray(v, dtype=float)))) for v in self.mat_cond.values())
+            if kmax > 0 and not (2.0 ** -10 <= kmax <= 2.0 ** 10):
+                _, kexp = np.frexp(kmax)
+                self.kscale = float(np.ldexp(1.0, int(kexp) - 1))
+                for key in self.mat_cond:
+                    self.mat_cond[key] = np.asarray(self.mat_cond[key], dtype=float) / self.kscale
+
         self.len_x, self.len_y, self.len_z = shape
         self.len_xy = self.len_x * self.len_y
         self.len_xyz = self.len_x * self.len_y * self.len_z
@@ -380,9 +392,12 @@ class AnisotropicConductivity(PropertySolver):
 
     def compute_effective_coefficient(self):
 
-        # Accumulating and volume averaging fluxes
+        # Accumulating and volume averaging fluxes; the scale factor
+        # multiplies the finished coefficient last
         fluxes = [np.sum(self.q[:, :, :, i]) / self.len_xyz for i in range(3)]
-        self.keff = [fluxes[i] * self.len_x * self.ws.voxel_length for i in range(3)]
+        self.keff = [fluxes[i] * self.len_x * self.ws.voxel_length * self.kscale for i in range(3)]
+        if self.kscale != 1.0:
+            self.q *= self.kscale
 
         # Rotating output back
         if self.direction == 'y':

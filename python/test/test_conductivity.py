@@ -145,6 +145,17 @@ class TestFiniteVolumeIsotropicTC(unittest.TestCase):
         keff, T, _ = puma.compute_thermal_conductivity(self.ws_matSeriesInx, self.cond_map_matSeries, 'z', 's', solver_type='bicgstab', matrix_free=True)
         np.testing.assert_array_almost_equal(keff, [0., 0., 5.5], decimal=4)
 
+    def test_iterative_tiny_conductivity(self):
+        # tiny conductivities must not defeat the iterative stopping
+        # criterion: the laminate series value holds at k ~ 1e-14
+        ws = puma.Workspace.from_array(np.ones((10, 8, 8)))
+        ws[5:, :, :] = 2
+        cond_map = puma.IsotropicConductivityMap()
+        cond_map.add_material((1, 1), 1.0e-14)
+        cond_map.add_material((2, 2), 3.0e-14)
+        keff, T, _ = puma.compute_thermal_conductivity(ws, cond_map, 'x', 'p', solver_type='bicgstab', tolerance=1e-9)
+        np.testing.assert_allclose(keff[0], 1.5e-14, rtol=1e-6)
+
     def test_transverse_keff_noncubic(self):
         # transverse keff must equal the mean returned flux times the
         # loading-axis length; the loading component is excluded (its
