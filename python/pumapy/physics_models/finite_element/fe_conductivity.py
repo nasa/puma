@@ -217,6 +217,9 @@ class ConductivityFE(PropertySolver):
                     self.q[j, i, k, 2] = q_f[i + j * self.len_y + k * self.len_x * self.len_y, 2]
 
         self.keff = [self.q[:, :, :, 0].sum() / self.nElems, self.q[:, :, :, 1].sum() / self.nElems, self.q[:, :, :, 2].sum() / self.nElems]
+
+        # flux in physical units (keff is voxel-length invariant and stays as computed)
+        self.q /= self.voxlength
         print("Done")
 
     def create_element_matrices(self, onlyB):

@@ -683,6 +683,20 @@ class TestFiniteElementAnisotropicTC(unittest.TestCase):
             keff, T, q = puma.compute_thermal_conductivity(ws, cond_map, d, solver_type='direct', method='fe')
             np.testing.assert_allclose(keff, Kexp[:, i], rtol=1e-12, atol=1e-12)
 
+    def test_flux_physical_units(self):
+        # returned flux scales as 1/voxel_length; keff is voxel-length invariant
+        ws = puma.Workspace.from_array(np.ones((self.X, self.Y, self.Z)))
+        ws.voxel_length = 1.0
+        cond_map = puma.AnisotropicConductivityMap()
+        cond_map.add_isotropic_material((1, 1), 2.5)
+        keff1, T, q1 = puma.compute_thermal_conductivity(ws, cond_map, 'x', solver_type='direct', method='fe')
+        ws.voxel_length = 2.0
+        keff2, T, q2 = puma.compute_thermal_conductivity(ws, cond_map, 'x', solver_type='direct', method='fe')
+        np.testing.assert_allclose(keff1, [2.5, 0, 0], rtol=1e-12, atol=1e-12)
+        np.testing.assert_allclose(keff2, keff1, rtol=1e-12, atol=1e-12)
+        np.testing.assert_allclose(np.mean(q1[..., 0]), 2.5, rtol=1e-12)
+        np.testing.assert_allclose(np.mean(q2[..., 0]), 1.25, rtol=1e-12)
+
     def test_artfib50_orient_prescribed_bc(self):
         ws = puma.import_vti(os.path.join(test_dir, "testdata", "artifib.vtk"))
         ws.orientation = puma.import_vti(os.path.join(test_dir, "testdata", "artifib_orient.vtk"), import_ws=False)["PuMA_Vec3"]

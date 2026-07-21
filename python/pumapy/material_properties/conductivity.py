@@ -53,6 +53,15 @@ def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', pr
         :return: thermal conductivity, temperature field, flux
         :rtype: ((float, float, float), numpy.ndarray, numpy.ndarray)
 
+        For method='fe', the returned temperature field is the raw periodic
+        fluctuation rather than the total temperature field. The y-loading
+        fluctuation uses the opposite sign convention from the equivalent x-
+        and z-loading representations. The periodic FE system also has a
+        constant null mode, so direct solves may return this fluctuation with
+        an arbitrary additive offset. These representation choices do not
+        affect the effective conductivity or flux, which are computed
+        consistently from field gradients.
+
         :Example:
         >>> import pumapy as puma
         >>> ws_fiberform = puma.import_3Dtiff(puma.path_to_example_file("200_fiberform.tif"), 1.3e-6)
@@ -159,6 +168,15 @@ def compute_electrical_conductivity(workspace, cond_map, direction, side_bc='p',
         :type matrix_free: bool
         :return: electrical conductivity, potential field, flux
         :rtype: ((float, float, float), numpy.ndarray, numpy.ndarray)
+
+        For method='fe', the returned potential field is the raw periodic
+        fluctuation rather than the total potential field. The y-loading
+        fluctuation uses the opposite sign convention from the equivalent x-
+        and z-loading representations. The periodic FE system also has a
+        constant null mode, so direct solves may return this fluctuation with
+        an arbitrary additive offset. These representation choices do not
+        affect the effective conductivity or flux, which are computed
+        consistently from field gradients.
     """
     return compute_thermal_conductivity(workspace, cond_map, direction, side_bc, prescribed_bc, tolerance, maxiter,
                                         solver_type, display_iter, method, matrix_free)
