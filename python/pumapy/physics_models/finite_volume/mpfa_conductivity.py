@@ -322,6 +322,11 @@ class AnisotropicConductivity(PropertySolver):
                                shape=(self.len_xyz, 1)).tocsr()
         del I_b, V_b
 
+        if not np.isfinite(self.Amat.data).all() or not np.isfinite(self.bvec.data).all():
+            raise Exception("MPFA assembly produced non-finite coefficients: the conductivity "
+                            "contrast is too extreme for the transmissibility computation "
+                            "(raise the smallest phase conductivities).")
+
         scale = max(float(np.abs(np.asarray(v)).max()) for v in self.mat_cond.values())
         if self.direction == '':
             pres = np.concatenate([np.asarray(f, dtype=float).ravel() for f in
