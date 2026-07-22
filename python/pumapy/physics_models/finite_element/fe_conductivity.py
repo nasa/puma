@@ -42,6 +42,7 @@ class ConductivityFE(PropertySolver):
         self.keff = None
         self.T = None
         self.q = None
+        self.Adiag = None
 
     def compute(self):
         t = Timer()
@@ -49,8 +50,8 @@ class ConductivityFE(PropertySolver):
         self.initialize()
         self.compute_rhs()
         self.assemble_Amatrix()
-        if self.solver_type != 'direct' and hasattr(self.Amat, 'diagonal'):
-            d = self.Amat.diagonal()
+        if self.solver_type != 'direct':
+            d = self.Amat.diagonal() if hasattr(self.Amat, 'diagonal') else self.Adiag
             dmax = np.max(np.abs(d))
             if dmax > 0:
                 d[np.abs(d) < 1e-12 * dmax] = dmax
@@ -126,14 +127,12 @@ class ConductivityFE(PropertySolver):
 
     def compute_rhs(self):
         print("Creating b vector ... ", flush=True, end='')
-        self.bvec = np.zeros(self.nElems, dtype=float)
-
         if not self.need_to_orient:
-            for e in range(self.nElems):
-                np.add.at(self.bvec, self.pElemDOFNum[:, e], self.m_B[self.axis, :, self.elemMatMap[e]])
+            b_elems = self.m_B[self.axis][:, self.elemMatMap]
         else:
-            for e in range(self.nElems):
-                np.add.at(self.bvec, self.pElemDOFNum[:, e], self.m_B[self.axis, :, e])
+            b_elems = self.m_B[self.axis]
+        self.bvec = np.bincount(self.pElemDOFNum.ravel(), weights=b_elems.ravel(),
+                                minlength=self.nElems)
         del self.m_B
         self.rhs_zero_threshold = 1e-12 * max(
             float(np.abs(np.asarray(v)).max()) for v in self.mat_cond.values()) * np.sqrt(self.bvec.size)
@@ -141,14 +140,33 @@ class ConductivityFE(PropertySolver):
 
     def assemble_Amatrix(self):
         print("Creating A matrix ... ", flush=True, end='')
-        y = np.zeros(self.nElems, dtype=float)
 
         if self.matrix_free and self.solver_type != 'direct' and not self.need_to_orient:
-            def matvec(x):  # overload matvec for Amat=LinearOperator - only for isotropic phases
-                y.fill(0)
-                np.add.at(y, self.pElemDOFNum, np.einsum("ijk, jk -> ik", self.m_K[:, :, self.elemMatMap], x[self.pElemDOFNum]))
-                return y
-            self.Amat = LinearOperator(shape=(self.nElems, self.nElems), matvec=matvec)
+            # elements sorted by material: the operator applies one contiguous
+            # GEMM per material and scatters with bincount, returning a fresh
+            # vector each call; only for phases without per-voxel orientation
+            nMat = self.m_K.shape[2]
+            order = np.argsort(self.elemMatMap, kind='stable')
+            starts = np.concatenate(([0], np.cumsum(np.bincount(self.elemMatMap, minlength=nMat))))
+            p_sorted = np.ascontiguousarray(self.pElemDOFNum[:, order])
+            p_flat = p_sorted.ravel()
+            operator_dtype = self.m_K.dtype
+
+            def matvec(x):
+                xe = x[p_sorted]
+                ye = np.empty(xe.shape, dtype=operator_dtype)
+                for m in range(nMat):
+                    sl = slice(starts[m], starts[m + 1])
+                    ye[:, sl] = self.m_K[:, :, m] @ xe[:, sl]
+                return np.bincount(p_flat, weights=ye.ravel(), minlength=self.nElems)
+            self.Amat = LinearOperator(shape=(self.nElems, self.nElems), matvec=matvec, dtype=operator_dtype)
+
+            # operator diagonal for the Jacobi preconditioner (a LinearOperator
+            # has no .diagonal())
+            rng = np.arange(8)
+            self.Adiag = np.bincount(self.pElemDOFNum.ravel(),
+                                     weights=self.m_K[rng, rng][:, self.elemMatMap].ravel(),
+                                     minlength=self.nElems)
 
         else:  # actually assemble sparse matrix
             range8 = np.arange(8)

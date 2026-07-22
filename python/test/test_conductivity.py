@@ -2,6 +2,7 @@ import unittest
 import numpy as np
 import pumapy as puma
 import os
+from pumapy.physics_models.finite_element.fe_conductivity import ConductivityFE
 test_dir = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -535,6 +536,34 @@ class TestFiniteElementAnisotropicTC(unittest.TestCase):
         # 5.5 0.2    0.3
         # 0.2 5.5    0.5
         # 0.3 0.5 1.8181
+
+    def test_matrix_free_operator_matches_assembled(self):
+        cond_map = puma.AnisotropicConductivityMap()
+        cond_map.add_material((1, 1), 10, 10, 10, 0, 0, 0)
+        cond_map.add_material((2, 2), 5, 3, 2, 1, 0.5, 0.2)
+
+        def build(matrix_free):
+            ws = puma.Workspace.from_shape_value((5, 4, 6), 1)
+            ws[2:, :, :] = 2
+            s = ConductivityFE(ws, cond_map, 'x', 1e-8, 1000, 'cg', False, matrix_free)
+            s.error_check()
+            s.initialize()
+            s.compute_rhs()
+            s.assemble_Amatrix()
+            return s
+
+        mf = build(True)
+        asm = build(False)
+        v = np.random.default_rng(3).standard_normal(mf.Amat.shape[0])
+
+        np.testing.assert_allclose(mf.Adiag, asm.Amat.diagonal(), rtol=1e-12, atol=1e-10)
+        np.testing.assert_allclose(mf.Amat @ v, asm.Amat @ v, rtol=1e-12, atol=1e-10)
+        y1 = mf.Amat @ v
+        y2 = mf.Amat @ v
+        self.assertIsNot(y1, y2)
+        np.testing.assert_array_equal(y1, y2)
+        self.assertEqual(mf.Amat.dtype, np.float64)
+        self.assertEqual((mf.Amat @ v.astype(np.float32)).dtype, np.float64)
 
     def test_homoiso_x(self):
         keff, T, q = puma.compute_thermal_conductivity(self.ws_homoiso, self.cond_map_homoiso, 'x', solver_type='direct', method='fe')

@@ -1,6 +1,7 @@
 import unittest
 import numpy as np
 import pumapy as puma
+from pumapy.physics_models.finite_element.fe_elasticity import ElasticityFE
 
 
 class TestFiniteVolumeElasticity(unittest.TestCase):
@@ -405,6 +406,35 @@ class TestFiniteElementElasticity(unittest.TestCase):
     def test_matSeriesInx_z_per_gmres(self):
         Ceff, u, _, _ = puma.experimental.compute_elasticity(self.ws_matSeriesInx, self.elast_matSeries, 'z', 'p', solver_type='gmres', method='fe', matrix_free=False)
         np.testing.assert_array_almost_equal(Ceff, [0.3, 0.5, 5.5, 0, 0, 0], decimal=4)
+
+    def test_matrix_free_operator_matches_assembled(self):
+        elast_map = puma.experimental.ElasticityMap()
+        elast_map.add_isotropic_material((1, 1), 200, 0.3)
+        elast_map.add_material((2, 2), 100, 10, 20, 3, 4, 5, 200, 60, 7, 8, 9,
+                               300, 1.1, 1.2, 1.3, 80, 1.4, 1.5, 100, 1.6, 120)
+
+        def build(matrix_free):
+            ws = puma.Workspace.from_shape_value((5, 4, 6), 1)
+            ws[2:, :, :] = 2
+            s = ElasticityFE(ws, elast_map, 'x', 1e-8, 1000, 'cg', False, matrix_free)
+            s.error_check()
+            s.initialize()
+            s.compute_rhs()
+            s.assemble_Amatrix()
+            return s
+
+        mf = build(True)
+        asm = build(False)
+        v = np.random.default_rng(3).standard_normal(mf.Amat.shape[0])
+
+        np.testing.assert_allclose(mf.Adiag, asm.Amat.diagonal(), rtol=1e-12, atol=1e-10)
+        np.testing.assert_allclose(mf.Amat @ v, asm.Amat @ v, rtol=1e-12, atol=1e-10)
+        y1 = mf.Amat @ v
+        y2 = mf.Amat @ v
+        self.assertIsNot(y1, y2)
+        np.testing.assert_array_equal(y1, y2)
+        self.assertEqual(mf.Amat.dtype, np.float64)
+        self.assertEqual((mf.Amat @ v.astype(np.float32)).dtype, np.float64)
 
     def test_tensor_rotation_x(self):
         ws = puma.Workspace.from_array(np.ones((self.X, self.Y, self.Z)))
