@@ -2,6 +2,8 @@ import unittest
 import numpy as np
 import pumapy as puma
 from pumapy.physics_models.finite_element.fe_elasticity import ElasticityFE
+from pumapy.physics_models.finite_volume.mpsa_elasticity import Elasticity as ElasticityFV
+from pumapy.physics_models.finite_volume.elasticity_utils import create_u_ivs_cy
 
 
 class TestFiniteVolumeElasticity(unittest.TestCase):
@@ -270,6 +272,128 @@ class TestFiniteVolumeElasticity(unittest.TestCase):
 
         Ceff, u, _, _ = puma.experimental.compute_elasticity(ws, elast_map, 'z', 'p', solver_type='direct')
         np.testing.assert_array_almost_equal(Ceff, [9.418509418509425, 9.418509418509425, 14.33251433251433, 0, 0, 0], decimal=7)
+
+    def test_coupled_and_oblique_patch_round_trip(self):
+        """Homogeneous patches must reproduce their input stiffness exactly.
+
+        A coupled 21-component material must round-trip PuMA's storage
+        convention (engineering couplings, 2G shear diagonal) in all six
+        loading directions, and an obliquely oriented TI material must match
+        the exactly rotated tensor, pinned here independently of the
+        solver's rotation helpers.
+        """
+        dirs = ['x', 'y', 'z', 'yz', 'xz', 'xy']
+
+        lam = 200.0 * 0.3 / ((1 + 0.3) * (1 - 2 * 0.3))
+        mu = 200.0 / (2 * (1 + 0.3))
+        C_sto = np.zeros((6, 6))
+        C_sto[:3, :3] = lam
+        C_sto[np.arange(3), np.arange(3)] = lam + 2 * mu
+        C_sto[np.arange(3, 6), np.arange(3, 6)] = 2 * mu
+        C_sto[0, 3] = C_sto[3, 0] = 5.0
+        C_sto[3, 4] = C_sto[4, 3] = 3.0
+        elast_map = puma.experimental.ElasticityMap()
+        elast_map.add_material((1, 1), *[float(v) for v in C_sto[np.triu_indices(6)]])
+        got = np.zeros((6, 6))
+        for i, d in enumerate(dirs):
+            ws = puma.Workspace.from_shape_value((6, 6, 6), 1)
+            vox = ws.voxel_length
+            Ceff, u, s, t = puma.experimental.compute_elasticity(
+                ws, elast_map, d, 'p', solver_type='direct', display_iter=False, method='fv')
+            self.assertTrue(np.all(np.isfinite(np.asarray(Ceff, dtype=float))))
+            got[:, i] = Ceff
+            if d == 'yz':
+                # returned stress fields in physical engineering units:
+                # sigma_xx = C14 gamma, tau_yz = G gamma, tau_xz = C45 gamma
+                gamma = 2.0 / (6 * vox)
+                np.testing.assert_allclose(s[..., 0].mean(), 5.0 * gamma, rtol=1e-9)
+                np.testing.assert_allclose(t[..., 0].mean(), mu * gamma, rtol=1e-9)
+                np.testing.assert_allclose(t[..., 1].mean(), 3.0 * gamma, rtol=1e-9)
+        np.testing.assert_allclose(got, C_sto, rtol=1e-12, atol=1e-10)
+
+        # TI(E_a=100, E_t=10, nu_a=0.2, nu_t=0.3, G_a=5) rotated onto
+        # (1,1,1)/sqrt(3), in the storage convention
+        expected = np.array([
+            [21.88923472160465, 12.658465490835436, 12.658465490835436, 9.442221234128745, 10.21145200335951, 10.21145200335951],
+            [12.658465490835436, 21.88923472160468, 12.65846549083543, 10.211452003359522, 9.44222123412875, 10.211452003359522],
+            [12.658465490835434, 12.65846549083543, 21.889234721604677, 10.211452003359522, 10.211452003359522, 9.44222123412875],
+            [9.442221234128745, 10.21145200335952, 10.21145200335952, 28.441282545328793, 9.989872041895165, 9.989872041895165],
+            [10.21145200335951, 9.44222123412875, 10.21145200335952, 9.989872041895165, 28.441282545328775, 9.989872041895158],
+            [10.211452003359511, 10.21145200335952, 9.44222123412875, 9.989872041895163, 9.989872041895158, 28.44128254532878]])
+        ori_map = puma.experimental.ElasticityMap()
+        ori_map.add_material_to_orient((1, 1), 100.0, 10.0, 0.2, 0.3, 5.0)
+        direction = (1 / np.sqrt(3.0),) * 3
+        got = np.zeros((6, 6))
+        for i, d in enumerate(dirs):
+            ws = puma.Workspace.from_shape_value_vector((6, 6, 6), 1, direction)
+            Ceff, _, _, _ = puma.experimental.compute_elasticity(
+                ws, ori_map, d, 'p', solver_type='direct', display_iter=False, method='fv')
+            self.assertTrue(np.all(np.isfinite(np.asarray(Ceff, dtype=float))))
+            got[:, i] = Ceff
+        np.testing.assert_allclose(got, expected, rtol=1e-11, atol=1e-10)
+
+    def test_mpsa_heterogeneous_cross_shear_interface(self):
+        """Interface tractions must vanish for an exact two-phase shear field.
+
+        Two positive-definite phases whose only difference is the sign of the
+        C45 coupling meet at a flat interface. The displacement-continuous
+        exact field has zero cross-shear traction on the interface faces in
+        both phases, which holds only if every interaction-volume operator
+        contracts the cross-shear couplings with the engineering shear.
+        Checked for a y-normal interface (y-face z-component rows) and an
+        x-normal interface (x-face z-component rows).
+        """
+        def block_material(c45):
+            c6 = np.zeros((6, 6))
+            c6[:3, :3] = np.diag([30.0, 31.0, 32.0])
+            c6[3:, 3:] = np.array([[9.0, c45, 0.0], [c45, 8.0, 0.0], [0.0, 0.0, 10.0]])
+            c6[[3, 4, 5], [3, 4, 5]] *= 2.0
+            return c6
+
+        n = 6
+        for normal, rows in (('y', [14, 17, 20, 23]), ('x', [2, 5, 8, 11])):
+            ws = puma.Workspace.from_shape_value((n, n, n), 1)
+            if normal == 'y':
+                ws[:, n // 2:, :] = 2
+            else:
+                ws[n // 2:, :, :] = 2
+            elast_map = puma.experimental.ElasticityMap()
+            elast_map.add_material((1, 1), *[float(v) for v in block_material(3.0)[np.triu_indices(6)]])
+            elast_map.add_material((2, 2), *[float(v) for v in block_material(-3.0)[np.triu_indices(6)]])
+            solver = ElasticityFV(ws, elast_map, 'x', 'p', 1e-10, 1000, 'direct', False, None)
+            solver.error_check()
+            solver.initialize()
+            solver.initialize_mpsa()
+            i_cv = n // 2
+            for step in range(i_cv + 1):
+                solver.compute_Cmat(1, step + 2)
+                solver.compute_transmissibility(1, step)
+                if step == i_cv:
+                    break
+                solver.Eu[0] = solver.Eu[1]
+                solver.Ed[0] = solver.Ed[1]
+                solver.Cmat[0] = solver.Cmat[1]
+
+            x, y, z = np.meshgrid(np.arange(n) + 0.5, np.arange(n) + 0.5,
+                                  np.arange(n) + 0.5, indexing='ij')
+            u = np.zeros((n, n, n, 3))
+            if normal == 'y':
+                # gamma_xz = 1, gamma_yz = -+ C45/C44 per phase -> tau_yz = 0
+                u[..., 0] = z
+                u[..., 2] = np.where(y < n // 2, -(y - n // 2) / 3.0, (y - n // 2) / 3.0)
+            else:
+                # gamma_yz = 1, gamma_xz = -+ C45/C55 per phase -> tau_xz = 0
+                u[..., 1] = z
+                u[..., 2] = np.where(x < n // 2, -(x - n // 2) * 3.0 / 8.0, (x - n // 2) * 3.0 / 8.0)
+            solver.u = u
+            bufs = np.zeros((8, solver.len_y, solver.len_z, 24))
+            uf = np.zeros(81)
+            create_u_ivs_cy(solver.u, uf, i_cv, solver.len_x, solver.len_y, solver.len_z,
+                            solver.len_xyz, solver.side_bc, *bufs)
+            traction = (solver.Eu[0, n // 2, n // 2] @ bufs[0, n // 2, n // 2]
+                        + solver.Ed[0, n // 2, n // 2, :, 0])
+            np.testing.assert_allclose(traction[rows], 0.0, atol=1e-10,
+                                       err_msg="normal='{}'".format(normal))
 
 
 class TestFiniteElementElasticity(unittest.TestCase):

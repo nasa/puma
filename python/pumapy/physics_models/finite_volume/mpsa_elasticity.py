@@ -2,6 +2,7 @@ from pumapy.physics_models.finite_volume.elasticity_utils import pad_domain_cy, 
 from pumapy.physics_models.finite_volume.mpxa_matrices import (fill_Ampsa, fill_Bmpsa, fill_Cmpsa, fill_Dmpsa, create_d1_mpsa, create_d2_mpsa,
                                                                div_Eu_mpsa, div_Ed_mpsa, create_mpsa_indices)
 from pumapy.physics_models.utils.linear_solvers import PropertySolver
+from pumapy.physics_models.utils.local_tensors import ti_params_to_c6_engineering, rotate_c6_engineering_batch
 from pumapy.physics_models.utils.boundary_conditions import ElasticityBC
 from pumapy.utilities.timer import Timer
 from pumapy.utilities.generic_checks import (estimate_max_memory, validate_and_normalize_orientation,
@@ -39,6 +40,17 @@ class Elasticity(PropertySolver):
         self.c_j_inds = np.tile(np.repeat(np.array([0, 1], dtype=np.int8), 2), 2)
         self.c_k_inds = np.repeat(np.array([0, 1], dtype=np.int8), 4)
         self.Aind, self.Bind, self.Cind, self.Dind = create_mpsa_indices()
+        # the fill tables read the cross-shear couplings (C45/C46/C56) at
+        # half weight on the x-face tangential and y-face z-component
+        # traction rows; compute_transmissibility adds the missing half on
+        # those rows in all six table-built operators (A, B, C, D, d1, d2)
+        cross_rows = np.array([1, 2, 4, 5, 7, 8, 10, 11, 14, 17, 20, 23])
+        self.cross_shear_entries = np.array([k for k in range(168) if k % 21 in (16, 17, 19)])
+        self.cross_shear_A = np.isin(self.Aind[0], cross_rows).astype(float)
+        self.cross_shear_B = np.isin(self.Bind[0], cross_rows).astype(float)
+        self.cross_shear_C = np.isin(self.Cind[0], cross_rows).astype(float)
+        self.cross_shear_D = np.isin(self.Dind[0], cross_rows).astype(float)[:, np.newaxis, np.newaxis]
+        self.cross_shear_d = np.isin(np.arange(36), cross_rows).astype(float)[np.newaxis, np.newaxis, :, np.newaxis]
         self.inds_sw = [9, 22, 35, 34, 23, 33, 11, 21, 10]
         self.inds_se = [9, 19, 32, 31, 20, 30, 11, 18, 10]
         self.inds_nw = [6, 22, 29, 28, 23, 27, 8, 21, 7]
@@ -175,40 +187,18 @@ class Elasticity(PropertySolver):
                 self.Cmat[i, mask] = value
 
             else:  # local elasticity orientation
-                E1, E2, v12, v23, G12 = value
-                v21 = v12 * E2 / E1
-                delta = 1 - 2 * v12 * v21 - v23 * v23 - 2 * v21 * v12 * v23
-                C_tmp = np.array([[((1 - v23 * v23) * E1) / delta, (v21 * (1 + v23) * E1) / delta, (v21 * (1 + v23) * E1) / delta, 0, 0, 0],
-                                  [(v21 * (1 + v23) * E1) / delta, ((1 - v12 * v21) * E2) / delta, ((v23 + v21 * v12) * E2) / delta, 0, 0, 0],
-                                  [(v21 * (1 + v23) * E1) / delta, ((v23 + v21 * v12) * E2) / delta, ((1 - v21 * v12) * E2) / delta, 0, 0, 0],
-                                  [0, 0, 0, ((1 - v23 - 2 * v21 * v12) * E2) / delta, 0, 0],
-                                  [0, 0, 0, 0, 2 * G12, 0],
-                                  [0, 0, 0, 0, 0, 2 * G12]])
-                size = np.sum(mask)
-                C_init = np.repeat(C_tmp[:, :, np.newaxis], size, axis=2)
-
-                # Rotation matrix
-                theta = np.arctan2(self.orient_pad[i_cv, mask, 1], self.orient_pad[i_cv, mask, 0])
-                a21 = -np.sin(theta)
-                a22 = np.cos(theta)
-                beta = np.arcsin(self.orient_pad[i_cv, mask, 2])
-                a13 = np.sin(beta)
-                a33 = np.cos(beta)
-                a11 = a22 * a33
-                a12 = - a21 * a33
-                a31 = - a22 * a13
-                a32 = a21 * a13
-                a23 = np.zeros(size)
-                R = np.array([[a11 ** 2, a12 ** 2, a13 ** 2, a12 * a13, a11 * a13, a11 * a12],
-                              [a21 ** 2, a22 ** 2, a23, a23, a23, a21 * a22],
-                              [a31 ** 2, a32 ** 2, a33 ** 2, a32 * a33, a33 * a31, a31 * a32],
-                              [2 * a21 * a31, 2 * a32 * a22, a23, a22 * a33, a21 * a33, a21 * a32 + a22 * a31],
-                              [2 * a11 * a31, 2 * a12 * a32, 2 * a13 * a33, a32 * a13 + a33 * a12, a11 * a33 + a13 * a31, a31 * a12 + a32 * a11],
-                              [2 * a11 * a21, 2 * a12 * a22, a23, a13 * a22, a13 * a21, a11 * a22 + a12 * a21]])
-
-                C_final = R.transpose((2, 1, 0)) @ C_init.transpose((2, 0, 1)) @ R.transpose((2, 0, 1))
+                # rotate the physical engineering tensor onto each voxel
+                # orientation, then restore the 2G storage the tables consume
+                c6_local = ti_params_to_c6_engineering(*value)
+                orients = self.orient_pad[i_cv, mask]
+                rotated = np.empty((orients.shape[0], 6, 6), dtype=float)
+                chunk = 65536
+                for start in range(0, orients.shape[0], chunk):
+                    stop = min(start + chunk, orients.shape[0])
+                    rotated[start:stop] = rotate_c6_engineering_batch(c6_local, orients[start:stop])
+                rotated[:, [3, 4, 5], [3, 4, 5]] *= 2.0
                 ind = np.triu_indices(6)
-                self.Cmat[i, mask] = C_final[:, ind[0], ind[1]]
+                self.Cmat[i, mask] = rotated[:, ind[0], ind[1]]
 
     def initialize_mpsa(self):
 
@@ -276,8 +266,8 @@ class Elasticity(PropertySolver):
 
             # Symmetric BCs on non-loaded side faces: u_n=0 (explicit constraint
             # below) and sigma_t=0 (implicit from ghost cell mirroring).
-            # Normal loading: 4 side faces (j and k pairs) → u_y=0 and u_z=0.
-            # Shear loading: j faces carry Dirichlet, only 2 k faces → u_z=0.
+            # Normal loading: 4 side faces (j and k pairs) -> u_y=0 and u_z=0.
+            # Shear loading: j faces carry Dirichlet, only 2 k faces -> u_z=0.
             if self.side_bc == 's':
                 if self.direction in ['x', 'y', 'z']:
                     self.not_dir_y[[8, 9, 12, 13], 0] = 0              # u_y_int=0 at j=0
@@ -289,8 +279,14 @@ class Elasticity(PropertySolver):
         self.Ed[i].fill(0)
         self.mpsa36x36.fill(0)
 
+        # couplings-only stiffness copy for the cross-shear row correction
+        c_cpl = np.zeros_like(self.c)
+        c_cpl[self.cross_shear_entries] = self.c[self.cross_shear_entries]
+
         # mpsa36x36 = C
-        self.mpsa36x36[:, :, self.Cind[0], self.Cind[1]] = fill_Cmpsa(self.c, self.not_dir_x, self.not_dir_y, self.not_dir_z)
+        self.mpsa36x36[:, :, self.Cind[0], self.Cind[1]] = \
+            fill_Cmpsa(self.c, self.not_dir_x, self.not_dir_y, self.not_dir_z) + \
+            fill_Cmpsa(c_cpl, self.not_dir_x, self.not_dir_y, self.not_dir_z) * self.cross_shear_C
 
         # mpsa36x36 = Cinv
         try:
@@ -299,28 +295,34 @@ class Elasticity(PropertySolver):
             raise Exception("Singular MPSA matrix: remember that air cannot be exactly 0 (set it to a low value e.g. 1e-5).")
 
         # Eu = D
-        self.Eu[i, :, :, self.Dind[0], self.Dind[1]] = fill_Dmpsa(self.c)
+        self.Eu[i, :, :, self.Dind[0], self.Dind[1]] = \
+            fill_Dmpsa(self.c) + fill_Dmpsa(c_cpl) * self.cross_shear_D
 
         # Eu = Cinv * D
         self.Eu[i] = self.mpsa36x36 @ self.Eu[i]
 
         # Ed = Cinv * d1
-        self.Ed[i] = self.mpsa36x36 @ create_d1_mpsa(self.c, self.Dd)
+        self.Ed[i] = self.mpsa36x36 @ (create_d1_mpsa(self.c, self.Dd) +
+                                       create_d1_mpsa(c_cpl, self.Dd) * self.cross_shear_d)
 
         # mpsa36x36 = A
         self.mpsa36x36.fill(0)
-        self.mpsa36x36[:, :, self.Aind[0], self.Aind[1]] = fill_Ampsa(self.c, self.not_dir_x, self.not_dir_y, self.not_dir_z)
+        self.mpsa36x36[:, :, self.Aind[0], self.Aind[1]] = \
+            fill_Ampsa(self.c, self.not_dir_x, self.not_dir_y, self.not_dir_z) + \
+            fill_Ampsa(c_cpl, self.not_dir_x, self.not_dir_y, self.not_dir_z) * self.cross_shear_A
 
         # Eu = A * Eu = A * (Cinv * D)
         self.Eu[i] = self.mpsa36x36 @ self.Eu[i]
 
         # Ed = A * Ed = A * (Cinv * d1)
         self.Ed[i] = self.mpsa36x36 @ self.Ed[i]
-        self.Ed[i] += create_d2_mpsa(self.c, self.Dd)
+        self.Ed[i] += create_d2_mpsa(self.c, self.Dd) + \
+            create_d2_mpsa(c_cpl, self.Dd) * self.cross_shear_d
 
         # mpsa36x36 = B
         self.mpsa36x36[:, :, :, :24].fill(0)
-        self.mpsa36x36[:, :, self.Bind[0], self.Bind[1]] = fill_Bmpsa(self.c)
+        self.mpsa36x36[:, :, self.Bind[0], self.Bind[1]] = \
+            fill_Bmpsa(self.c) + fill_Bmpsa(c_cpl) * self.cross_shear_B
 
         # Eu = Eu + B = A * (Cinv * D) + B
         self.Eu[i] += self.mpsa36x36[:, :, :, :24]
@@ -490,8 +492,14 @@ class Elasticity(PropertySolver):
         if self.direction in ["x", "y", "z"]:
             self.Ceff = [stresses[i] * self.len_x * self.ws.voxel_length * self.cscale for i in range(6)]
         else:
-            self.Ceff = [stresses[i] / (0.5 / (self.len_x * self.ws.voxel_length) +
-                                        0.5 / (self.len_y * self.ws.voxel_length)) * self.cscale for i in range(6)]
+            # shear loading applies unit displacements on two face pairs:
+            # engineering shear gamma = 1/lx + 1/ly in the solve frame
+            gamma = (1.0 / (self.len_x * self.ws.voxel_length) +
+                     1.0 / (self.len_y * self.ws.voxel_length))
+            self.Ceff = [stresses[i] / gamma * self.cscale for i in range(6)]
+            # loaded shear diagonal reported in PuMA's legacy 2G convention;
+            # couplings stay in engineering units
+            self.Ceff[5] *= 2
 
         # Rotating output back
         if self.direction == 'y':
