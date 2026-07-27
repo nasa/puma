@@ -170,10 +170,15 @@ class Elasticity(PropertySolver):
         pad_domain_cy(self.ws_pad, self.orient_pad, self.need_to_orient, self.len_x, self.len_y, self.len_z, self.side_bc)
 
         if self.solver_type != 'direct' and self.solver_type != 'spsolve':
-            self.initial_guess = np.zeros((self.len_x, self.len_y, self.len_z, 3), dtype=float)
-            for i in range(self.len_x):
-                self.initial_guess[i, :, :, 0] = i / max((self.len_x - 1), 1)
-            self.initial_guess = self.initial_guess.flatten('F')
+            if self.direction != '' and self.side_bc == 'p':
+                # the affine-periodic drive solves for the fluctuation, whose
+                # natural start is zero
+                self.initial_guess = None
+            else:
+                self.initial_guess = np.zeros((self.len_x, self.len_y, self.len_z, 3), dtype=float)
+                for i in range(self.len_x):
+                    self.initial_guess[i, :, :, 0] = i / max((self.len_x - 1), 1)
+                self.initial_guess = self.initial_guess.flatten('F')
 
     def compute_Cmat(self, i, i_cv):
 
@@ -272,7 +277,7 @@ class Elasticity(PropertySolver):
             assign_prescribed_bc_cy(self.not_dir_x, self.not_dir_y, self.not_dir_z, self.Dd,
                                     self.dirichlet_bc.xfaces, self.dirichlet_bc.yfaces, self.dirichlet_bc.zfaces,
                                     self.len_x, self.len_y, self.len_z, i_iv)
-        else:
+        elif self.side_bc == 's':
             if self.direction in ["x", "y", "z"]:
                 if i_iv == 0:
                     self.not_dir_x[[0, 2, 4, 6]] = 0
@@ -293,12 +298,14 @@ class Elasticity(PropertySolver):
             # below) and sigma_t=0 (implicit from ghost cell mirroring).
             # Normal loading: 4 side faces (j and k pairs) -> u_y=0 and u_z=0.
             # Shear loading: j faces carry Dirichlet, only 2 k faces -> u_z=0.
-            if self.side_bc == 's':
-                if self.direction in ['x', 'y', 'z']:
-                    self.not_dir_y[[8, 9, 12, 13], 0] = 0              # u_y_int=0 at j=0
-                    self.not_dir_y[[10, 11, 14, 15], self.len_y] = 0   # u_y_int=0 at j=ny
-                self.not_dir_z[[16, 17, 18, 19], :, 0] = 0             # u_z_int=0 at k=0
-                self.not_dir_z[[20, 21, 22, 23], :, self.len_z] = 0    # u_z_int=0 at k=nz
+            if self.direction in ['x', 'y', 'z']:
+                self.not_dir_y[[8, 9, 12, 13], 0] = 0              # u_y_int=0 at j=0
+                self.not_dir_y[[10, 11, 14, 15], self.len_y] = 0   # u_y_int=0 at j=ny
+            self.not_dir_z[[16, 17, 18, 19], :, 0] = 0             # u_z_int=0 at k=0
+            self.not_dir_z[[20, 21, 22, 23], :, self.len_z] = 0    # u_z_int=0 at k=nz
+        # direction mode under periodic side BCs: every interaction volume
+        # stays in interior/wrap form and the load enters as the affine
+        # seam jump assembled into the right-hand side (assemble_matrices)
 
         self.Eu[i].fill(0)
         self.Ed[i].fill(0)
@@ -355,14 +362,33 @@ class Elasticity(PropertySolver):
     def assemble_matrices(self):
         print("Creating system:")
         print("Initializing large data structures ... ", flush=True, end='')
-        I_A, J_A = np.zeros((2, 81 * 3 * self.len_xyz), dtype=np.uint32)
-        V_A = np.zeros(81 * 3 * self.len_xyz, dtype=float)
+        # affine-periodic direction drive: the load is a seam jump routed
+        # through the assembled operator, so b = -A g - (jump terms), the
+        # rigid translations are gauge-pinned, and the solve unknown is the
+        # periodic fluctuation
+        affine_p = self.direction != '' and self.side_bc == 'p'
+        I_A, J_A = np.zeros((2, 81 * 3 * self.len_xyz + 3), dtype=np.uint32)
+        V_A = np.zeros(81 * 3 * self.len_xyz + 3, dtype=float)
         A_layer_n = 3 * 81 * self.len_y * self.len_z
         counter_A = 0
         I_b = np.zeros(3 * self.len_xyz, dtype=np.uint32)
         V_b = np.zeros(3 * self.len_xyz, dtype=float)
         b_layer_n = 3 * self.len_y * self.len_z
         counter_b = 0
+        if affine_p:
+            corr = np.zeros(3 * self.len_xyz, dtype=float)
+            self.pin_rows = np.array([0, self.len_xyz, 2 * self.len_xyz], dtype=np.int64)
+            pin_scale = 0.0
+            # neighbor-slot masks within one 27-cell (k2, j2, i2) component
+            # block of the 81-wide stencil: i-offset west/east and j-offset
+            # south/north, applied to the x-component block (columns 0..26)
+            # and, for the symmetric shear drive, the y-component block
+            # (columns 27..53)
+            slots_iw = np.arange(0, 27, 3)
+            slots_ie = np.arange(2, 27, 3)
+            slots_js = np.array([0, 1, 2, 9, 10, 11, 18, 19, 20])
+            slots_jn = np.array([6, 7, 8, 15, 16, 17, 24, 25, 26])
+            jj, kk = np.meshgrid(np.arange(self.len_y), np.arange(self.len_z), indexing='ij')
         self.initialize_mpsa()
         print("Done")
 
@@ -381,11 +407,47 @@ class Elasticity(PropertySolver):
                         self.Ed[0, 1:, 1:, :, 0], self.Ed[1, 1:, 1:, :, 0]).transpose((1, 2, 0)).ravel()
 
             # local_A
-            V_A[counter_A:counter_A + A_layer_n] = \
-                div_Eu_mpsa(self.Eu[0, :-1, :-1], self.Eu[1, :-1, :-1],
+            layer_V = div_Eu_mpsa(self.Eu[0, :-1, :-1], self.Eu[1, :-1, :-1],
                        self.Eu[0, 1:, :-1], self.Eu[1, 1:, :-1],
                        self.Eu[0, :-1, 1:], self.Eu[1, :-1, 1:],
-                       self.Eu[0, 1:, 1:], self.Eu[1, 1:, 1:]).transpose((2, 3, 0, 1)).ravel()
+                       self.Eu[0, 1:, 1:], self.Eu[1, 1:, 1:]).transpose((2, 3, 0, 1))
+
+            if affine_p:
+                pin_scale = max(pin_scale, float(np.abs(layer_V).max()))
+                if i_cv == 0:
+                    # gauge rows: the first cell's three balance equations
+                    layer_V[0, 0] = 0.0
+                contrib = None
+                if self.direction in ["x", "y", "z"]:
+                    # unit displacement jump on the loaded component across
+                    # the x seam (the legacy unit loading value)
+                    if i_cv == 0:
+                        contrib = layer_V[:, :, :, slots_iw].sum(3) * (-1.0)
+                    elif i_cv == self.len_x - 1:
+                        contrib = layer_V[:, :, :, slots_ie].sum(3)
+                else:
+                    # engineering shear gamma imposed symmetrically: jumps of
+                    # gamma/2 * len_y on the x component across the y seam and
+                    # gamma/2 * len_x on the y component across the x seam
+                    # (the split keeps the two members of the shear pair
+                    # equivalent, preserving index symmetries on symmetric
+                    # media)
+                    gamma_int = 1.0 / self.len_x + 1.0 / self.len_y
+                    jump_y = 0.5 * gamma_int * self.len_y
+                    contrib = np.zeros((self.len_y, self.len_z, 3))
+                    contrib[0] = layer_V[0][:, :, slots_js].sum(2) * (-jump_y)
+                    contrib[-1] = layer_V[-1][:, :, slots_jn].sum(2) * jump_y
+                    jump_x = 0.5 * gamma_int * self.len_x
+                    if i_cv == 0:
+                        contrib += layer_V[:, :, :, 27 + slots_iw].sum(3) * (-jump_x)
+                    elif i_cv == self.len_x - 1:
+                        contrib += layer_V[:, :, :, 27 + slots_ie].sum(3) * jump_x
+                if contrib is not None:
+                    cells = i_cv + self.len_x * (jj + self.len_y * kk)
+                    for c in range(3):
+                        corr[c * self.len_xyz + cells] += contrib[:, :, c]
+
+            V_A[counter_A:counter_A + A_layer_n] = layer_V.ravel()
 
             create_Ab_indices_cy(I_A, J_A, I_b, counter_A, counter_b, i_cv,
                                  self.len_x, self.len_y, self.len_z, self.len_xyz, self.side_bc)
@@ -402,6 +464,13 @@ class Elasticity(PropertySolver):
         del self.Cmat, self.Eu, self.Ed, self.mpsa36x36, self.c, self.Dd, self.not_dir_x, self.not_dir_y, self.not_dir_z
 
         print("\nAssembling sparse matrices ... ", end='')
+        if affine_p:
+            # gauge pins in the three reserved trailing slots
+            if pin_scale == 0.0:
+                pin_scale = 1.0
+            I_A[-3:] = self.pin_rows
+            J_A[-3:] = self.pin_rows
+            V_A[-3:] = pin_scale
         # Compact in place so the 81 * 3 * len_xyz buffers are freed before
         # COO/CSR makes its own copies.
         nonzero_V = V_A != 0
@@ -413,10 +482,31 @@ class Elasticity(PropertySolver):
                                shape=(3 * self.len_xyz, 3 * self.len_xyz)).tocsr()
         del I_A, J_A, V_A
 
-        nonzero_V = V_b != 0
-        self.bvec = coo_matrix((V_b[nonzero_V], (I_b[nonzero_V], np.zeros_like(I_b[nonzero_V]))),
-                               shape=(3 * self.len_xyz, 1)).tocsr()
-        del I_b, V_b
+        if affine_p:
+            n = self.len_xyz
+            g = np.zeros(3 * n, dtype=float)
+            if self.direction in ["x", "y", "z"]:
+                # cell-center ramp, matching the legacy plate parameterization
+                g[:n] = np.tile((np.arange(self.len_x) + 0.5) / self.len_x,
+                                self.len_y * self.len_z)
+            else:
+                gamma_int = 1.0 / self.len_x + 1.0 / self.len_y
+                g[:n] = np.tile(np.repeat((np.arange(self.len_y) + 0.5) * 0.5 * gamma_int,
+                                          self.len_x), self.len_z)
+                g[n:2 * n] = np.tile((np.arange(self.len_x) + 0.5) * 0.5 * gamma_int,
+                                     self.len_y * self.len_z)
+            b = -(self.Amat @ g) - corr
+            b[self.pin_rows] = 0.0
+            self.affine_g = g
+            rows = np.nonzero(b)[0].astype(np.uint32)
+            self.bvec = coo_matrix((b[rows], (rows, np.zeros_like(rows))),
+                                   shape=(3 * n, 1)).tocsr()
+            del I_b, V_b, corr
+        else:
+            nonzero_V = V_b != 0
+            self.bvec = coo_matrix((V_b[nonzero_V], (I_b[nonzero_V], np.zeros_like(I_b[nonzero_V]))),
+                                   shape=(3 * self.len_xyz, 1)).tocsr()
+            del I_b, V_b
 
         scale = max(float(np.abs(np.asarray(v)).max()) for v in self.mat_elast.values())
         if self.direction == '':
@@ -455,6 +545,19 @@ class Elasticity(PropertySolver):
         u_sw, u_se, u_nw, u_ne, u_tsw, u_tse, u_tnw, u_tne = np.zeros((8, self.len_y, self.len_z, 24))
         uf = np.zeros(81)
 
+        # affine-periodic drive: the solved field is the periodic
+        # fluctuation, so the wrap gathers are exact; the affine load is
+        # added to the gathered buffers analytically (per corner cell
+        # offset, with the east/north corners one cell further along their
+        # axis), which evaluates the tables on the continued total field
+        affine_p = self.direction != '' and self.side_bc == 'p'
+        if affine_p:
+            i2_w = np.array([-1., 0., -1., 0., -1., 0., -1., 0.])
+            j2_s = np.array([-1., -1., 0., 0., -1., -1., 0., 0.])
+            west_bufs, east_bufs = (u_sw, u_nw, u_tsw, u_tnw), (u_se, u_ne, u_tse, u_tne)
+            south_bufs, north_bufs = (u_sw, u_se, u_tsw, u_tse), (u_nw, u_ne, u_tnw, u_tne)
+            jcol = np.arange(self.len_y, dtype=float)[:, np.newaxis, np.newaxis]
+
         # Compute stresses
         for i_cv in range(self.len_x):
             sys.stdout.write("\rComputing stresses ... {:.1f}% ".format(max(1, i_cv) / max(1, self.len_x - 1) * 100))
@@ -464,6 +567,24 @@ class Elasticity(PropertySolver):
 
             create_u_ivs_cy(self.u, uf, i_cv, self.len_x, self.len_y, self.len_z, self.len_xyz, self.side_bc,
                             u_sw, u_se, u_nw, u_ne, u_tsw, u_tse, u_tnw, u_tne)
+
+            if affine_p:
+                if self.direction in ["x", "y", "z"]:
+                    e_int = 1.0 / self.len_x
+                    for buf in west_bufs:
+                        buf[:, :, :8] += e_int * (i_cv + i2_w + 0.5)
+                    for buf in east_bufs:
+                        buf[:, :, :8] += e_int * (i_cv + i2_w + 1.5)
+                else:
+                    half_g = 0.5 * (1.0 / self.len_x + 1.0 / self.len_y)
+                    for buf in south_bufs:
+                        buf[:, :, :8] += half_g * (jcol + j2_s + 0.5)
+                    for buf in north_bufs:
+                        buf[:, :, :8] += half_g * (jcol + j2_s + 1.5)
+                    for buf in west_bufs:
+                        buf[:, :, 8:16] += half_g * (i_cv + i2_w + 0.5)
+                    for buf in east_bufs:
+                        buf[:, :, 8:16] += half_g * (i_cv + i2_w + 1.5)
 
             # Computing: stresses = Eu @ u + End
             s_sw  = np.einsum('ijko,jko->ijk', self.Eu[0, :-1, :-1, self.inds_sw],  u_sw)  + self.Ed[0, :-1, :-1, self.inds_sw, 0]
@@ -506,6 +627,12 @@ class Elasticity(PropertySolver):
 
         self.s /= 8 * self.ws.voxel_length
         self.t /= 16 * self.ws.voxel_length
+
+        if affine_p:
+            # returned displacement is the total field: fluctuation plus
+            # the affine load
+            self.u = self.u + self.affine_g.reshape([self.len_x, self.len_y, self.len_z, 3], order='F')
+            del self.affine_g
 
     def compute_effective_coefficient(self):
 

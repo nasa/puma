@@ -18,7 +18,11 @@ def compute_elasticity(workspace, elast_map, direction, side_bc='p', tolerance=1
         :type elast_map: pumapy.ElasticityMap
         :param direction: direction for solve ('x','y', 'z', 'yz', 'xz', 'xy')
         :type direction: string
-        :param side_bc: side boundary conditions can be symmetric ('s') or periodic ('p'). Only periodic available when method='fe'
+        :param side_bc: side boundary conditions can be symmetric ('s') or periodic ('p'). Only periodic available when
+            method='fe'. For method='fv' the two values select different loading ensembles: 'p' computes the
+            affine-periodic effective response (the fully periodic cell driven by the average strain of the requested
+            direction, comparable to method='fe'), while 's' computes the mirror sandwich response (displacement-loaded
+            faces with symmetric side faces). Heterogeneous results legitimately differ between the two ensembles.
         :type side_bc: string
         :param tolerance: tolerance for iterative solver
         :type: tolerance: float
