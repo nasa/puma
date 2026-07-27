@@ -332,6 +332,63 @@ class TestFiniteVolumeElasticity(unittest.TestCase):
             got[:, i] = Ceff
         np.testing.assert_allclose(got, expected, rtol=1e-11, atol=1e-10)
 
+    def test_mpsa_symmetric_ghost_tensor_mirroring(self):
+        """The oriented and explicit input routes must agree under 's'.
+
+        Under symmetric BCs the ghost cells are mirror images: oriented
+        materials inherit the reflection through the orientation pad, and
+        explicit 21-component materials must carry the reflected tensor
+        M C M^T. The same homogeneous oblique TI material entered both
+        ways must therefore produce identical results under both side BCs.
+        """
+        from pumapy.physics_models.utils.local_tensors import (
+            ti_params_to_c6_engineering, rotate_c6_engineering_batch)
+        ti = (200.0, 80.0, 0.25, 0.35, 40.0)
+        o = np.array([0.5, 0.5, np.sqrt(0.5)])
+        o = o / np.linalg.norm(o)
+        c6 = rotate_c6_engineering_batch(ti_params_to_c6_engineering(*ti), o[np.newaxis, :])[0]
+        c6[[3, 4, 5], [3, 4, 5]] *= 2.0
+        storage = [float(v) for v in c6[np.triu_indices(6)]]
+        for bc in ('p', 's'):
+            for d in ('x', 'y', 'z', 'yz', 'xz', 'xy'):
+                with self.subTest(bc=bc, d=d):
+                    ws = puma.Workspace.from_shape_value_vector((6, 6, 6), 1, tuple(o))
+                    em = puma.experimental.ElasticityMap()
+                    em.add_material_to_orient((1, 1), *ti)
+                    co, _, _, _ = puma.experimental.compute_elasticity(
+                        ws, em, d, bc, solver_type='direct', display_iter=False, method='fv')
+                    ws = puma.Workspace.from_shape_value((6, 6, 6), 1)
+                    em = puma.experimental.ElasticityMap()
+                    em.add_material((1, 1), *storage)
+                    ct, _, _, _ = puma.experimental.compute_elasticity(
+                        ws, em, d, bc, solver_type='direct', display_iter=False, method='fv')
+                    np.testing.assert_allclose(
+                        np.asarray(ct, dtype=float), np.asarray(co, dtype=float),
+                        rtol=1e-8, err_msg="route mismatch bc='{}' d='{}'".format(bc, d))
+
+        # mixed media: the reflection applies only to explicit values, so a
+        # two-phase fixture with the anisotropic phase entered through either
+        # route (isotropic second phase identical in both) must also agree
+        for bc, d in (('s', 'x'), ('s', 'xz')):
+            with self.subTest(mixed=True, bc=bc, d=d):
+                ws = puma.Workspace.from_shape_value_vector((6, 6, 6), 1, tuple(o))
+                ws[:, 3:, :] = 2
+                em = puma.experimental.ElasticityMap()
+                em.add_material_to_orient((1, 1), *ti)
+                em.add_isotropic_material((2, 2), 5.0, 0.3)
+                co, _, _, _ = puma.experimental.compute_elasticity(
+                    ws, em, d, bc, solver_type='direct', display_iter=False, method='fv')
+                ws = puma.Workspace.from_shape_value((6, 6, 6), 1)
+                ws[:, 3:, :] = 2
+                em = puma.experimental.ElasticityMap()
+                em.add_material((1, 1), *storage)
+                em.add_isotropic_material((2, 2), 5.0, 0.3)
+                ct, _, _, _ = puma.experimental.compute_elasticity(
+                    ws, em, d, bc, solver_type='direct', display_iter=False, method='fv')
+                np.testing.assert_allclose(
+                    np.asarray(ct, dtype=float), np.asarray(co, dtype=float),
+                    rtol=1e-8, err_msg="mixed-media route mismatch bc='{}' d='{}'".format(bc, d))
+
     def test_mpsa_heterogeneous_cross_shear_interface(self):
         """Interface tractions must vanish for an exact two-phase shear field.
 

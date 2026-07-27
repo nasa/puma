@@ -180,11 +180,22 @@ class Elasticity(PropertySolver):
         # Reset layer of Cmat
         self.Cmat[i].fill(0)
 
+        # under 's' the ghost cells are mirror images and must carry the
+        # reflected tensor M C M^T: the odd-parity Voigt couplings flip
+        # sign per reflected axis, composed at edges and corners; the
+        # oriented branch inherits this through the reflected orientation
+        # pad, explicit 21-component values are reflected in place below
+        mirror = self.side_bc == 's' and any(len(v) == 21 for v in self.mat_elast.values())
+        if mirror:
+            explicit = np.zeros((self.len_y + 2, self.len_z + 2), dtype=bool)
+
         # Assigning elasticities throughout domain
         for key, value in self.mat_elast.items():
             mask = self.ws_pad[i_cv] == key
             if len(value) == 21:
                 self.Cmat[i, mask] = value
+                if mirror:
+                    explicit |= mask
 
             else:  # local elasticity orientation
                 # rotate the physical engineering tensor onto each voxel
@@ -199,6 +210,20 @@ class Elasticity(PropertySolver):
                 rotated[:, [3, 4, 5], [3, 4, 5]] *= 2.0
                 ind = np.triu_indices(6)
                 self.Cmat[i, mask] = rotated[:, ind[0], ind[1]]
+
+        if mirror:
+            iu = np.triu_indices(6)
+            sx = np.array([1.0, 1.0, 1.0, 1.0, -1.0, -1.0])
+            sy = np.array([1.0, 1.0, 1.0, -1.0, 1.0, -1.0])
+            sz = np.array([1.0, 1.0, 1.0, -1.0, -1.0, 1.0])
+            if i_cv == 0 or i_cv == self.len_x + 1:
+                self.Cmat[i][explicit] *= np.outer(sx, sx)[iu]
+            s21y = np.outer(sy, sy)[iu]
+            self.Cmat[i][0][explicit[0]] *= s21y
+            self.Cmat[i][-1][explicit[-1]] *= s21y
+            s21z = np.outer(sz, sz)[iu]
+            self.Cmat[i][:, 0][explicit[:, 0]] *= s21z
+            self.Cmat[i][:, -1][explicit[:, -1]] *= s21z
 
     def initialize_mpsa(self):
 
