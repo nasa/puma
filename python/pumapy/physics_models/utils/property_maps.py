@@ -99,7 +99,10 @@ class AnisotropicConductivityMap(MaterialPropertyMap):
             k3 = np.array([[k[0], k[3], k[4]],
                            [k[3], k[1], k[5]],
                            [k[4], k[5], k[2]]])
-            if float(np.linalg.eigvalsh(k3).min()) < 0.0:
+            # eigensolver roundoff tolerance; must stay relative to the tensor
+            # scale so boundary-degenerate inputs pass at any unit system
+            tol = 10.0 * np.finfo(float).eps * 3 * float(np.abs(k3).max())
+            if float(np.linalg.eigvalsh(k3).min()) < -tol:
                 raise Exception("Invalid conductivity. Must be positive semi-definite as a "
                                 "3x3 tensor (off-diagonal components may be negative).")
         else:
@@ -165,7 +168,9 @@ class ElasticityMap(MaterialPropertyMap):
             c6[3, 3] *= 0.5
             c6[4, 4] *= 0.5
             c6[5, 5] *= 0.5
-            if float(np.linalg.eigvalsh(c6).min()) < 0.0:
+            # same relative roundoff tolerance rule as the conductivity check
+            tol = 10.0 * np.finfo(float).eps * 6 * float(np.abs(c6).max())
+            if float(np.linalg.eigvalsh(c6).min()) < -tol:
                 raise Exception("Invalid elasticity. Must be positive semi-definite as an "
                                 "engineering 6x6 stiffness matrix (couplings may be negative; "
                                 "the shear diagonal is interpreted in PuMA's 2G storage).")
@@ -288,7 +293,7 @@ class ElasticityMap(MaterialPropertyMap):
     def show(self):
         print("Material elasticity as [low-high cutoffs] = elasticity:")
         for i in range(len(self._lowCutoffs)):
-            print('[{} - {}] = '.format(self._lowCutoffs[i], self._highCutoffs[i], self._properties[i]))
+            print('[{} - {}] ='.format(self._lowCutoffs[i], self._highCutoffs[i]))
             if len(self._properties[i]) == 5:
                 print('{}'.format(self._properties[i]))
             else:

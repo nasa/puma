@@ -133,6 +133,37 @@ class TestPropertyMapValidation(unittest.TestCase):
         # degenerate all-zero tuple (void phase) stays accepted
         puma.experimental.ElasticityMap().add_material((1, 1), *([0.0] * 21))
 
+    def test_psd_boundary_tolerance_scale_invariant(self):
+        # boundary-degenerate tensors sit at lambda_min = 0 up to eigensolver
+        # roundoff, so acceptance must not depend on the unit system
+        for s in (1e-6, 1.0, 1e6):
+            with self.subTest(tensor="rank1_K", scale=s):
+                puma.AnisotropicConductivityMap().add_material((1, 1), s, s, s, s, s, s)
+        for lam in (1e-9, 1.0, 1e9):
+            c21 = (lam, lam, lam, 0., 0., 0.,
+                   lam, lam, 0., 0., 0.,
+                   lam, 0., 0., 0.,
+                   0., 0., 0.,
+                   0., 0.,
+                   0.)
+            with self.subTest(tensor="zero_shear_C", scale=lam):
+                puma.experimental.ElasticityMap().add_material((1, 1), *c21)
+        # materially indefinite tensors stay rejected at every scale
+        for s in (1e-12, 1.0, 1e12):
+            with self.subTest(tensor="indefinite_K", scale=s):
+                with self.assertRaises(Exception):
+                    puma.AnisotropicConductivityMap().add_material(
+                        (1, 1), s, s, s, 5 * s, 5 * s, 5 * s)
+            with self.subTest(tensor="indefinite_C", scale=s):
+                with self.assertRaises(Exception):
+                    puma.experimental.ElasticityMap().add_material(
+                        (1, 1), s, 5 * s, 5 * s, 0., 0., 0.,
+                        s, 5 * s, 0., 0., 0.,
+                        s, 0., 0., 0.,
+                        s, 0., 0.,
+                        s, 0.,
+                        s)
+
     def test_map_accepts_numpy_scalar_dtypes(self):
         # entries must be stored as built-in floats for the solvers'
         # isinstance scalar-vs-tensor dispatch
