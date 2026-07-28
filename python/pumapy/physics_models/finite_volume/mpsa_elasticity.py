@@ -169,6 +169,22 @@ class Elasticity(PropertySolver):
 
         pad_domain_cy(self.ws_pad, self.orient_pad, self.need_to_orient, self.len_x, self.len_y, self.len_z, self.side_bc)
 
+        # ghost cells whose displacement uses the prescribed data continuation
+        # carry the adjacent cell's material and orientation unchanged in the
+        # global frame: the continued field is an extrapolation, not a mirror
+        # image. Cells without a valid continuation keep the side_bc pad.
+        if self.direction == '':
+            self._presc_gd, self._presc_gv = self._prescribed_ghost_data()
+            self._presc_shell = self._presc_gv.any(axis=0)
+            icl = np.clip(np.arange(self.len_x + 2) - 1, 0, self.len_x - 1) + 1
+            jcl = np.clip(np.arange(self.len_y + 2) - 1, 0, self.len_y - 1) + 1
+            kcl = np.clip(np.arange(self.len_z + 2) - 1, 0, self.len_z - 1) + 1
+            clamped = self.ws_pad[np.ix_(icl, jcl, kcl)]
+            self.ws_pad[self._presc_shell] = clamped[self._presc_shell]
+            if self.need_to_orient:
+                clamped_o = self.orient_pad[np.ix_(icl, jcl, kcl)]
+                self.orient_pad[self._presc_shell] = clamped_o[self._presc_shell]
+
         if self.solver_type != 'direct' and self.solver_type != 'spsolve':
             if self.direction != '' and self.side_bc == 'p':
                 # the affine-periodic drive solves for the fluctuation, whose
@@ -221,14 +237,20 @@ class Elasticity(PropertySolver):
             sx = np.array([1.0, 1.0, 1.0, 1.0, -1.0, -1.0])
             sy = np.array([1.0, 1.0, 1.0, -1.0, 1.0, -1.0])
             sz = np.array([1.0, 1.0, 1.0, -1.0, -1.0, 1.0])
+            # ghosts on the prescribed data continuation keep the unreflected
+            # tensor; the parity factors apply only to genuinely mirrored
+            # (unset-face) ghosts
+            mirrored = explicit
+            if self.direction == '' and getattr(self, '_presc_shell', None) is not None:
+                mirrored = explicit & ~self._presc_shell[i_cv]
             if i_cv == 0 or i_cv == self.len_x + 1:
-                self.Cmat[i][explicit] *= np.outer(sx, sx)[iu]
+                self.Cmat[i][mirrored] *= np.outer(sx, sx)[iu]
             s21y = np.outer(sy, sy)[iu]
-            self.Cmat[i][0][explicit[0]] *= s21y
-            self.Cmat[i][-1][explicit[-1]] *= s21y
+            self.Cmat[i][0][mirrored[0]] *= s21y
+            self.Cmat[i][-1][mirrored[-1]] *= s21y
             s21z = np.outer(sz, sz)[iu]
-            self.Cmat[i][:, 0][explicit[:, 0]] *= s21z
-            self.Cmat[i][:, -1][explicit[:, -1]] *= s21z
+            self.Cmat[i][:, 0][mirrored[:, 0]] *= s21z
+            self.Cmat[i][:, -1][mirrored[:, -1]] *= s21z
 
     def initialize_mpsa(self):
 
@@ -277,6 +299,7 @@ class Elasticity(PropertySolver):
             assign_prescribed_bc_cy(self.not_dir_x, self.not_dir_y, self.not_dir_z, self.Dd,
                                     self.dirichlet_bc.xfaces, self.dirichlet_bc.yfaces, self.dirichlet_bc.zfaces,
                                     self.len_x, self.len_y, self.len_z, i_iv)
+            self._interpolate_prescribed_data(i_iv)
         elif self.side_bc == 's':
             if self.direction in ["x", "y", "z"]:
                 if i_iv == 0:
@@ -359,6 +382,133 @@ class Elasticity(PropertySolver):
         # Eu = Eu + B = A * (Cinv * D) + B
         self.Eu[i] += self.mpsa36x36[:, :, :, :24]
 
+    def _interpolate_prescribed_data(self, i_iv):
+        """Move the prescribed sub-face data of the current IV plane from the
+        shared vertex value to each sub-face's continuity point at its
+        cell-face center, by interpolation of the vertex arrays (linear
+        extrapolation at the outermost vertices). The four sub-faces of one
+        family within an IV are distinct unknowns collocated at their own
+        face-center points, so each needs the value at its own point. Slots
+        whose own vertex is unset, or whose interpolation would need unset
+        vertices, keep the value assigned by assign_prescribed_bc_cy.
+        """
+        def q_minus(a, axis):
+            lo = 2.0 * np.take(a, [0], axis) - np.take(a, [1], axis)
+            shifted = np.concatenate([lo, np.take(a, range(a.shape[axis] - 1), axis)], axis)
+            return 0.5 * (a + shifted)
+
+        def q_plus(a, axis):
+            n = a.shape[axis]
+            hi = 2.0 * np.take(a, [n - 1], axis) - np.take(a, [n - 2], axis)
+            shifted = np.concatenate([np.take(a, range(1, n), axis), hi], axis)
+            return 0.5 * (a + shifted)
+
+        def scalar_pair(d, idx):
+            lo = 2.0 * d[0] - d[1] if idx - 1 < 0 else d[idx - 1]
+            hi = 2.0 * d[-1] - d[-2] if idx + 1 >= d.shape[0] else d[idx + 1]
+            return 0.5 * (d[idx] + lo), 0.5 * (d[idx] + hi)
+
+        def assign(slot, own_set, val):
+            ok = own_set & np.isfinite(val)
+            self.Dd[slot][ok] = val[ok]
+
+        if i_iv == 0 or i_iv == self.len_x:
+            xf = np.asarray(self.dirichlet_bc.xfaces[0 if i_iv == 0 else 1], dtype=float)
+            for c in range(3):
+                d = xf[:, :, c]
+                own = np.isfinite(d)
+                jm, jp = q_minus(d, 0), q_plus(d, 0)
+                for f, val in ((0, q_minus(jm, 1)), (1, q_minus(jp, 1)),
+                               (2, q_plus(jm, 1)), (3, q_plus(jp, 1))):
+                    assign(3 * f + c, own, val)
+        for side, jrow in ((0, 0), (1, self.len_y)):
+            yf = np.asarray(self.dirichlet_bc.yfaces[side], dtype=float)
+            for c in range(3):
+                d = yf[:, :, c]
+                own = np.isfinite(d[i_iv])
+                im, ip = scalar_pair(d, i_iv)
+                for q, val in ((0, q_minus(im, 0)), (1, q_minus(ip, 0)),
+                               (2, q_plus(im, 0)), (3, q_plus(ip, 0))):
+                    ok = own & np.isfinite(val)
+                    self.Dd[12 + 3 * q + c, jrow][ok] = val[ok]
+        for side, kcol in ((0, 0), (1, self.len_z)):
+            zf = np.asarray(self.dirichlet_bc.zfaces[side], dtype=float)
+            for c in range(3):
+                d = zf[:, :, c]
+                own = np.isfinite(d[i_iv])
+                im, ip = scalar_pair(d, i_iv)
+                for q, val in ((0, q_minus(im, 0)), (1, q_minus(ip, 0)),
+                               (2, q_plus(im, 0)), (3, q_plus(ip, 0))):
+                    ok = own & np.isfinite(val)
+                    self.Dd[24 + 3 * q + c, :, kcol][ok] = val[ok]
+
+    def _prescribed_ghost_data(self):
+        """Prescribed-boundary displacement continued to the one-cell ghost
+        shell by point reflection, per component.
+
+        Returns (values, valid), both shaped (3, len_x+2, len_y+2, len_z+2)
+        with cell index p stored at p+1. For a ghost cell the value is the
+        prescribed displacement at the reflection feature between the ghost
+        and its in-domain mirror image: the face point (mean of the four
+        enclosing face vertices), the edge point (mean of two), or the corner
+        vertex. valid is False wherever the needed data is not prescribed
+        (those references keep the side_bc ghost semantics) and everywhere
+        in the domain interior.
+        """
+        nx, ny, nz = self.len_x, self.len_y, self.len_z
+        gd = np.zeros((3, nx + 2, ny + 2, nz + 2), dtype=float)
+        gv = np.zeros((3, nx + 2, ny + 2, nz + 2), dtype=bool)
+        xf = np.asarray(self.dirichlet_bc.xfaces, dtype=float)
+        yf = np.asarray(self.dirichlet_bc.yfaces, dtype=float)
+        zf = np.asarray(self.dirichlet_bc.zfaces, dtype=float)
+
+        def put(sel, val):
+            val = np.moveaxis(val, -1, 0)
+            gd[(slice(None),) + sel] = np.where(np.isfinite(val), val, 0.0)
+            gv[(slice(None),) + sel] = np.isfinite(val)
+
+        def face_mean(a):
+            return 0.25 * (a[:-1, :-1] + a[1:, :-1] + a[:-1, 1:] + a[1:, 1:])
+
+        def line_mean(a):
+            return 0.5 * (a[:-1] + a[1:])
+
+        def first_finite(*cands):
+            out = cands[0]
+            for nxt in cands[1:]:
+                out = np.where(np.isfinite(out), out, nxt)
+            return out
+
+        inner = slice(1, -1)
+        put((0, inner, inner), face_mean(xf[0]))
+        put((-1, inner, inner), face_mean(xf[1]))
+        put((inner, 0, inner), face_mean(yf[0]))
+        put((inner, -1, inner), face_mean(yf[1]))
+        put((inner, inner, 0), face_mean(zf[0]))
+        put((inner, inner, -1), face_mean(zf[1]))
+
+        for si, gi in ((0, 0), (1, -1)):
+            iv = 0 if si == 0 else nx
+            for sj, gj in ((0, 0), (1, -1)):
+                jv = 0 if sj == 0 else ny
+                put((gi, gj, inner), first_finite(line_mean(xf[si, jv]),
+                                                  line_mean(yf[sj, iv])))
+            for sk, gk in ((0, 0), (1, -1)):
+                kv = 0 if sk == 0 else nz
+                put((gi, inner, gk), first_finite(line_mean(xf[si, :, kv]),
+                                                  line_mean(zf[sk, iv])))
+        for sj, gj in ((0, 0), (1, -1)):
+            jv = 0 if sj == 0 else ny
+            for sk, gk in ((0, 0), (1, -1)):
+                kv = 0 if sk == 0 else nz
+                put((inner, gj, gk), first_finite(line_mean(yf[sj, :, kv]),
+                                                  line_mean(zf[sk, :, jv])))
+                for si, gi in ((0, 0), (1, -1)):
+                    iv = 0 if si == 0 else nx
+                    put((gi, gj, gk), first_finite(xf[si, jv, kv], yf[sj, iv, kv],
+                                                   zf[sk, iv, jv]))
+        return gd, gv
+
     def assemble_matrices(self):
         print("Creating system:")
         print("Initializing large data structures ... ", flush=True, end='')
@@ -389,6 +539,18 @@ class Elasticity(PropertySolver):
             slots_js = np.array([0, 1, 2, 9, 10, 11, 18, 19, 20])
             slots_jn = np.array([6, 7, 8, 15, 16, 17, 24, 25, 26])
             jj, kk = np.meshgrid(np.arange(self.len_y), np.arange(self.len_z), indexing='ij')
+        # prescribed mode: stencil references to ghost cells across a
+        # prescribed boundary use the data-consistent reflection
+        # u_ghost = 2 d - u_mirror instead of the side_bc continuation
+        # (unset components keep the legacy wrap/clamp semantics)
+        prescribed = self.direction == ''
+        if prescribed:
+            ghost_d, ghost_ok = self._presc_gd, self._presc_gv
+            off27 = np.arange(27)
+            off_i = off27 % 3 - 1
+            off_j = (off27 // 3) % 3 - 1
+            off_k = off27 // 9 - 1
+            jg, kg = np.meshgrid(np.arange(self.len_y), np.arange(self.len_z), indexing='ij')
         self.initialize_mpsa()
         print("Done")
 
@@ -447,10 +609,41 @@ class Elasticity(PropertySolver):
                     for c in range(3):
                         corr[c * self.len_xyz + cells] += contrib[:, :, c]
 
+            col_rewrites = []
+            if prescribed:
+                vb_layer = V_b[counter_b:counter_b + b_layer_n].reshape(
+                    self.len_y, self.len_z, 3)
+                for slot in range(81):
+                    s27 = slot % 27
+                    i_ref = i_cv + off_i[s27]
+                    if 0 <= i_ref < self.len_x and off_j[s27] == 0 and off_k[s27] == 0:
+                        continue
+                    comp = slot // 27
+                    j_ref = jg + off_j[s27]
+                    k_ref = kg + off_k[s27]
+                    aff = ghost_ok[comp, i_ref + 1, j_ref + 1, k_ref + 1]
+                    if not aff.any():
+                        continue
+                    rj, rk = np.nonzero(aff)
+                    d = ghost_d[comp, i_ref + 1, j_ref[rj, rk] + 1, k_ref[rj, rk] + 1]
+                    coeffs = layer_V[rj, rk, :, slot]
+                    vb_layer[rj, rk] -= 2.0 * coeffs * d[:, np.newaxis]
+                    layer_V[rj, rk, :, slot] = -coeffs
+                    cols = comp * self.len_xyz + \
+                        np.clip(i_ref, 0, self.len_x - 1) + self.len_x * \
+                        (np.clip(j_ref[rj, rk], 0, self.len_y - 1) +
+                         self.len_y * np.clip(k_ref[rj, rk], 0, self.len_z - 1))
+                    base = (rj * self.len_z + rk) * 3
+                    for r in range(3):
+                        col_rewrites.append((counter_A + (base + r) * 81 + slot, cols))
+
             V_A[counter_A:counter_A + A_layer_n] = layer_V.ravel()
 
             create_Ab_indices_cy(I_A, J_A, I_b, counter_A, counter_b, i_cv,
                                  self.len_x, self.len_y, self.len_z, self.len_xyz, self.side_bc)
+
+            for pos, cols in col_rewrites:
+                J_A[pos] = cols
 
             counter_A += A_layer_n
             counter_b += b_layer_n
@@ -557,6 +750,17 @@ class Elasticity(PropertySolver):
             west_bufs, east_bufs = (u_sw, u_nw, u_tsw, u_tnw), (u_se, u_ne, u_tse, u_tne)
             south_bufs, north_bufs = (u_sw, u_se, u_tsw, u_tse), (u_nw, u_ne, u_tnw, u_tne)
             jcol = np.arange(self.len_y, dtype=float)[:, np.newaxis, np.newaxis]
+        # prescribed mode: gathered ghost entries across a prescribed boundary
+        # are replaced by the same reflection the assembly used
+        prescribed = self.direction == ''
+        if prescribed:
+            ghost_d, ghost_ok = self._presc_gd, self._presc_gv
+            m_i2 = np.array([-1, 0, -1, 0, -1, 0, -1, 0])
+            m_j2 = np.array([-1, -1, 0, 0, -1, -1, 0, 0])
+            m_k2 = np.array([-1, -1, -1, -1, 0, 0, 0, 0])
+            buf_specs = ((u_sw, 0, 0, 0), (u_se, 1, 0, 0), (u_nw, 0, 1, 0), (u_ne, 1, 1, 0),
+                         (u_tsw, 0, 0, 1), (u_tse, 1, 0, 1), (u_tnw, 0, 1, 1), (u_tne, 1, 1, 1))
+            jg, kg = np.meshgrid(np.arange(self.len_y), np.arange(self.len_z), indexing='ij')
 
         # Compute stresses
         for i_cv in range(self.len_x):
@@ -585,6 +789,27 @@ class Elasticity(PropertySolver):
                         buf[:, :, 8:16] += half_g * (i_cv + i2_w + 0.5)
                     for buf in east_bufs:
                         buf[:, :, 8:16] += half_g * (i_cv + i2_w + 1.5)
+
+            if prescribed:
+                for buf, di, dj, dk in buf_specs:
+                    for m in range(8):
+                        i_ref = i_cv + di + m_i2[m]
+                        joff = dj + m_j2[m]
+                        koff = dk + m_k2[m]
+                        if 0 <= i_ref < self.len_x and joff == 0 and koff == 0:
+                            continue
+                        j_ref = jg + joff
+                        k_ref = kg + koff
+                        for c in range(3):
+                            aff = ghost_ok[c, i_ref + 1, j_ref + 1, k_ref + 1]
+                            if not aff.any():
+                                continue
+                            rj, rk = np.nonzero(aff)
+                            d = ghost_d[c, i_ref + 1, j_ref[rj, rk] + 1, k_ref[rj, rk] + 1]
+                            buf[rj, rk, c * 8 + m] = 2.0 * d - self.u[
+                                np.clip(i_ref, 0, self.len_x - 1),
+                                np.clip(j_ref[rj, rk], 0, self.len_y - 1),
+                                np.clip(k_ref[rj, rk], 0, self.len_z - 1), c]
 
             # Computing: stresses = Eu @ u + End
             s_sw  = np.einsum('ijko,jko->ijk', self.Eu[0, :-1, :-1, self.inds_sw],  u_sw)  + self.Ed[0, :-1, :-1, self.inds_sw, 0]

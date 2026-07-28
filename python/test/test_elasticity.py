@@ -191,10 +191,10 @@ class TestFiniteVolumeElasticity(unittest.TestCase):
         np.testing.assert_array_almost_equal(u[:int(X / 2), :, :, 1],  u[int(X / 2):, :, :, 1][::-1], decimal=4)
         np.testing.assert_array_almost_equal(u[:int(X / 2), :, :, 2],  u[int(X / 2):, :, :, 2][::-1], decimal=4)
 
-        np.testing.assert_array_almost_equal(np.array([[0.12448988, 0.038010874, 0.],
-                                                       [0.37333422, 0.037292707, 0.],
-                                                       [0.62205632, 0.033954993, 0.],
-                                                       [0.87215532, 0.021490792, 0.]], dtype=float), u[int(X / 2):, 2, 2], decimal=7)
+        np.testing.assert_array_almost_equal(np.array([[0.12449089, 0.037790747, 0.],
+                                                       [0.37333751, 0.037078046, 0.],
+                                                       [0.62206142, 0.033759017, 0.],
+                                                       [0.87215540, 0.021350867, 0.]], dtype=float), u[int(X / 2):, 2, 2], decimal=7)
 
         # Along y
         bc = puma.experimental.ElasticityBC(ws)
@@ -227,6 +227,168 @@ class TestFiniteVolumeElasticity(unittest.TestCase):
         np.testing.assert_array_almost_equal(u[:, :, :int(Z / 2), 0],  u[:, :, int(Z / 2):, 0][:, :, ::-1], decimal=4)
         np.testing.assert_array_almost_equal(u[:, :, :int(Z / 2), 1],  u[:, :, int(Z / 2):, 1][:, :, ::-1], decimal=4)
         np.testing.assert_array_almost_equal(u[:, :, :int(Z / 2), 2], -u[:, :, int(Z / 2):, 2][:, :, ::-1], decimal=4)
+
+    def test_prescribed_affine_consistency(self):
+        # a fully prescribed affine displacement (shear included) must be
+        # reproduced exactly with its uniform stress state, independently of
+        # side_bc; with every face prescribed side_bc has nothing left to
+        # govern, so heterogeneous solves must also coincide between 'p'
+        # and 's'
+        nx, ny, nz = 4, 5, 6
+        E0, nu = 200.0, 0.3
+        mu = E0 / (2 * (1 + nu))
+        lam = nu * E0 / ((1 + nu) * (1 - 2 * nu))
+        M = np.array([[0.2, 0.3, 0.0],
+                      [0.0, -0.1, 0.15],
+                      [0.05, 0.0, 0.1]])
+        c0 = np.array([0.4, -0.2, 0.1])
+        eps = 0.5 * (M + M.T)
+        sig = lam * np.trace(eps) * np.eye(3) + 2 * mu * eps
+        s_ex = np.array([sig[0, 0], sig[1, 1], sig[2, 2]])
+        t_ex = np.array([sig[1, 2], sig[0, 2], sig[0, 1]])
+
+        def affine(x, y, z):
+            return M @ np.array([x, y, z]) + c0
+
+        def fill(bc):
+            for side, x in ((0, 0.0), (1, float(nx))):
+                for j in range(ny + 1):
+                    for k in range(nz + 1):
+                        bc.xfaces[side, j, k, :] = affine(x, float(j), float(k))
+            for side, y in ((0, 0.0), (1, float(ny))):
+                for i in range(nx + 1):
+                    for k in range(nz + 1):
+                        bc.yfaces[side, i, k, :] = affine(float(i), y, float(k))
+            for side, z in ((0, 0.0), (1, float(nz))):
+                for i in range(nx + 1):
+                    for j in range(ny + 1):
+                        bc.zfaces[side, i, j, :] = affine(float(i), float(j), z)
+
+        u_ex = np.zeros((nx, ny, nz, 3))
+        for i in range(nx):
+            for j in range(ny):
+                for k in range(nz):
+                    u_ex[i, j, k] = affine(i + 0.5, j + 0.5, k + 0.5)
+
+        ws = puma.Workspace.from_array(np.ones((nx, ny, nz)))
+        ws.voxel_length = 1.0
+        emap = puma.experimental.ElasticityMap()
+        emap.add_isotropic_material((1, 1), E0, nu)
+        bc = puma.experimental.ElasticityBC(ws)
+        fill(bc)
+        for side_bc in ('p', 's'):
+            with self.subTest(side_bc=side_bc):
+                u, s, t = puma.experimental.compute_stress_analysis(
+                    ws, emap, bc, side_bc=side_bc, solver_type='direct')
+                np.testing.assert_allclose(u, u_ex, rtol=0, atol=1e-10)
+                np.testing.assert_allclose(s, np.broadcast_to(s_ex, s.shape), rtol=0, atol=1e-9)
+                np.testing.assert_allclose(t, np.broadcast_to(t_ex, t.shape), rtol=0, atol=1e-9)
+
+        # heterogeneous ensemble invariance under full prescription
+        rng = np.random.default_rng(11)
+        ws2 = puma.Workspace.from_array(
+            (rng.random((nx, ny, nz)) < 0.5).astype(np.uint16) + 1)
+        ws2.voxel_length = 1.0
+        emap2 = puma.experimental.ElasticityMap()
+        emap2.add_isotropic_material((1, 1), E0, nu)
+        emap2.add_isotropic_material((2, 2), 20.0, 0.2)
+        bc2 = puma.experimental.ElasticityBC(ws2)
+        fill(bc2)
+        res = {}
+        for side_bc in ('p', 's'):
+            res[side_bc] = puma.experimental.compute_stress_analysis(
+                ws2, emap2, bc2, side_bc=side_bc, solver_type='direct')
+            self.assertTrue(all(np.all(np.isfinite(f)) for f in res[side_bc]))
+        for a, b in zip(res['p'], res['s']):
+            np.testing.assert_allclose(a, b, rtol=0, atol=1e-11)
+
+        # coupled 21-component material: isotropy is reflection-invariant, so
+        # only a coupled tensor detects a wrongly reflected continuation
+        c21 = (270., 115., 115., 6., 0., 8.,
+               270., 115., 0., -4., 0.,
+               270., 0., 0., 0.,
+               155., 5., 0.,
+               155., 3.,
+               155.)
+        C_eng = np.zeros((6, 6))
+        C_eng[np.triu_indices(6)] = c21
+        C_eng = C_eng + np.triu(C_eng, 1).T
+        C_eng[[3, 4, 5], [3, 4, 5]] /= 2.0
+        eps_eng = np.array([M[0, 0], M[1, 1], M[2, 2],
+                            M[1, 2] + M[2, 1], M[0, 2] + M[2, 0], M[0, 1] + M[1, 0]])
+        sig = C_eng @ eps_eng
+        ws3 = puma.Workspace.from_array(np.ones((nx, ny, nz)))
+        ws3.voxel_length = 1.0
+        emap3 = puma.experimental.ElasticityMap()
+        emap3.add_material((1, 1), *c21)
+        bc3 = puma.experimental.ElasticityBC(ws3)
+        fill(bc3)
+        for side_bc in ('p', 's'):
+            with self.subTest(material='coupled21', side_bc=side_bc):
+                u, s, t = puma.experimental.compute_stress_analysis(
+                    ws3, emap3, bc3, side_bc=side_bc, solver_type='direct')
+                np.testing.assert_allclose(u, u_ex, rtol=0, atol=1e-10)
+                np.testing.assert_allclose(s, np.broadcast_to(sig[:3], s.shape), rtol=0, atol=1e-8)
+                np.testing.assert_allclose(t, np.broadcast_to(sig[3:], t.shape), rtol=0, atol=1e-8)
+
+        # oblique oriented TI: exact affine field under both modes and
+        # equivalent to the same rotated tensor through the explicit route
+        from pumapy.physics_models.utils.local_tensors import (
+            ti_params_to_c6_engineering, rotate_c6_engineering_batch)
+        o = np.array([1.0, 2.0, 3.0]) / np.sqrt(14.0)
+        ws4 = puma.Workspace.from_shape_value_vector((nx, ny, nz), 1, tuple(o))
+        ws4.voxel_length = 1.0
+        emap4 = puma.experimental.ElasticityMap()
+        emap4.add_material_to_orient((1, 1), 230.0, 85.0, 0.21, 0.31, 44.0)
+        bc4 = puma.experimental.ElasticityBC(ws4)
+        fill(bc4)
+        res_o = {}
+        for side_bc in ('p', 's'):
+            with self.subTest(material='orientedTI', side_bc=side_bc):
+                u, s, t = puma.experimental.compute_stress_analysis(
+                    ws4, emap4, bc4, side_bc=side_bc, solver_type='direct')
+                np.testing.assert_allclose(u, u_ex, rtol=0, atol=1e-10)
+                res_o[side_bc] = (u, s, t)
+        c6 = rotate_c6_engineering_batch(
+            ti_params_to_c6_engineering(230.0, 85.0, 0.21, 0.31, 44.0),
+            o[np.newaxis])[0]
+        c6[[3, 4, 5], [3, 4, 5]] *= 2.0
+        ws5 = puma.Workspace.from_shape_value((nx, ny, nz), 1)
+        ws5.voxel_length = 1.0
+        emap5 = puma.experimental.ElasticityMap()
+        emap5.add_material((1, 1), *c6[np.triu_indices(6)])
+        ue, se, te = puma.experimental.compute_stress_analysis(
+            ws5, emap5, bc4, side_bc='p', solver_type='direct')
+        for side_bc in ('p', 's'):
+            for a, b in zip(res_o[side_bc], (ue, se, te)):
+                np.testing.assert_allclose(a, b, rtol=0, atol=1e-9)
+
+        # heterogeneous coupled media under full prescription: side_bc must
+        # still not matter
+        ws6 = puma.Workspace.from_array(
+            (rng.random((nx, ny, nz)) < 0.5).astype(np.uint16) + 1)
+        ws6.voxel_length = 1.0
+        emap6 = puma.experimental.ElasticityMap()
+        emap6.add_material((1, 1), *c21)
+        emap6.add_material((2, 2), *tuple(0.27 * v for v in c21))
+        res6 = {}
+        for side_bc in ('p', 's'):
+            res6[side_bc] = puma.experimental.compute_stress_analysis(
+                ws6, emap6, bc3, side_bc=side_bc, solver_type='direct')
+        for a, b in zip(res6['p'], res6['s']):
+            np.testing.assert_allclose(a, b, rtol=0, atol=1e-11)
+
+        # one prescribed vertex must switch the continuation of exactly one
+        # ghost cell (the corner it determines), never a whole face plane
+        ws7 = puma.Workspace.from_array(np.ones((nx, ny, nz)))
+        ws7.voxel_length = 1.0
+        bc7 = puma.experimental.ElasticityBC(ws7)
+        bc7.xfaces[0, 0, 0, 1] = 0.5
+        solver = ElasticityFV(ws7, emap, '', 'p', 1e-8, 100, 'direct', False,
+                              dirichlet_bc=bc7)
+        solver.error_check()
+        solver.initialize()
+        self.assertEqual(int(solver._presc_shell.sum()), 1)
 
     def test_tensor_rotation_x(self):
         ws = puma.Workspace.from_array(np.ones((self.X, self.Y, self.Z)))

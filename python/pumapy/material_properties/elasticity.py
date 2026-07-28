@@ -112,9 +112,15 @@ def compute_stress_analysis(workspace, elast_map, prescribed_bc, side_bc='p', to
         :type workspace: pumapy.Workspace
         :param elast_map: local elasticity of the constituents
         :type elast_map: pumapy.ElasticityMap
-        :param prescribed_bc: object holding the elasticity dirichlet boundary conditions
+        :param prescribed_bc: object holding the elasticity dirichlet boundary conditions. Values are given on the
+            face vertex grid per displacement component; the solver interpolates them to the sub-face continuity
+            points and continues the field across prescribed boundaries by data reflection. Ghost cells carrying a
+            valid prescribed continuation take the adjacent cell's material and orientation unchanged in the global
+            frame. Unset (NaN) components keep the side_bc semantics below, so with every face fully prescribed the
+            result is independent of side_bc.
         :type prescribed_bc: pumapy.ElasticityBC
-        :param side_bc: side boundary conditions can be symmetric ('s') or periodic ('p')
+        :param side_bc: side boundary conditions can be symmetric ('s') or periodic ('p'). Governs only faces
+            (and components) left unset in prescribed_bc.
         :type side_bc: string
         :param tolerance: tolerance for iterative solver
         :type: tolerance: float
