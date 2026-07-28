@@ -30,11 +30,14 @@ class AnisotropicConductivityBC:
             :param workspace: domain
             :type workspace: Workspace
 
-            :var xfaces: of size (2, Y, Z), it describes the temperature to impose on the X faces (-ve and +ve), initialized as np.nan
+            :var xfaces: of size (2, Y+1, Z+1), the temperature to impose on the X faces (-ve and +ve) sampled on the
+                boundary-face vertex grid, initialized as np.nan (unset vertices keep the side_bc semantics)
             :vartype xfaces: np.ndarray
-            :var yfaces: of size (2, X, Z), it describes the temperature to impose on the Y faces (-ve and +ve), initialized as np.nan
+            :var yfaces: of size (2, X+1, Z+1), the temperature to impose on the Y faces (-ve and +ve) sampled on the
+                boundary-face vertex grid, initialized as np.nan
             :vartype yfaces: np.ndarray
-            :var zfaces: of size (2, X, Y), it describes the temperature to impose on the Z faces (-ve and +ve), initialized as np.nan
+            :var zfaces: of size (2, X+1, Y+1), the temperature to impose on the Z faces (-ve and +ve) sampled on the
+                boundary-face vertex grid, initialized as np.nan
             :vartype zfaces: np.ndarray
         """
         self.xfaces = np.full((2, workspace.matrix.shape[1] + 1, workspace.matrix.shape[2] + 1), np.nan, dtype=float)
@@ -49,11 +52,15 @@ class ElasticityBC:
             :param workspace: domain
             :type workspace: Workspace
 
-            :var xfaces: of size (2, Y, Z, 3), it describes the displacements to impose on the X faces (-ve and +ve), initialized as np.nan
+            :var xfaces: of size (2, Y+1, Z+1, 3), the displacements to impose on the X faces (-ve and +ve) sampled on
+                the boundary-face vertex grid per component, initialized as np.nan (unset components keep the side_bc
+                semantics)
             :vartype xfaces: np.ndarray
-            :var yfaces: of size (2, X, Z, 3), it describes the displacements to impose on the Y faces (-ve and +ve), initialized as np.nan
+            :var yfaces: of size (2, X+1, Z+1, 3), the displacements to impose on the Y faces (-ve and +ve) sampled on
+                the boundary-face vertex grid per component, initialized as np.nan
             :vartype yfaces: np.ndarray
-            :var zfaces: of size (2, X, Y, 3), it describes the displacements to impose on the Z faces (-ve and +ve), initialized as np.nan
+            :var zfaces: of size (2, X+1, Y+1, 3), the displacements to impose on the Z faces (-ve and +ve) sampled on
+                the boundary-face vertex grid per component, initialized as np.nan
             :vartype zfaces: np.ndarray
         """
         self.xfaces = np.full((2, workspace.matrix.shape[1] + 1, workspace.matrix.shape[2] + 1, 3), np.nan, dtype=float)

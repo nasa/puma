@@ -446,6 +446,95 @@ class TestFiniteVolumeAnisotropicTC(unittest.TestCase):
             keff_t, T, q = puma.compute_thermal_conductivity(ws_t.copy(), cm_t, d, 's', solver_type='direct')
             np.testing.assert_allclose(keff_t, keff_o, rtol=1e-12, atol=1e-12)
 
+    def test_mpfa_prescribed_affine_consistency(self):
+        # a fully prescribed affine temperature must be reproduced exactly
+        # with its uniform flux (q = K grad(T), the FV family convention),
+        # independently of side_bc; with every face prescribed side_bc has
+        # nothing left to govern, so heterogeneous solves must also coincide
+        nx, ny, nz = 4, 5, 6
+        K = np.array([[10.0, 2.0, 1.0], [2.0, 8.0, 1.5], [1.0, 1.5, 6.0]])
+        grad = np.array([0.2, 0.3, -0.15])
+
+        def T_of(x, y, z):
+            return grad[0] * x + grad[1] * y + grad[2] * z
+
+        def fill(bc, fn):
+            for side, x in ((0, 0.0), (1, float(nx))):
+                for j in range(ny + 1):
+                    for k in range(nz + 1):
+                        bc.xfaces[side, j, k] = fn(x, j, k)
+            for side, y in ((0, 0.0), (1, float(ny))):
+                for i in range(nx + 1):
+                    for k in range(nz + 1):
+                        bc.yfaces[side, i, k] = fn(i, y, k)
+            for side, z in ((0, 0.0), (1, float(nz))):
+                for i in range(nx + 1):
+                    for j in range(ny + 1):
+                        bc.zfaces[side, i, j] = fn(i, j, z)
+
+        T_ex = np.zeros((nx, ny, nz))
+        for i in range(nx):
+            for j in range(ny):
+                for k in range(nz):
+                    T_ex[i, j, k] = T_of(i + 0.5, j + 0.5, k + 0.5)
+        q_ex = K @ grad
+
+        ws = puma.Workspace.from_shape_value((nx, ny, nz), 1)
+        ws.voxel_length = 1.0
+        cmap = puma.AnisotropicConductivityMap()
+        cmap.add_material((1, 1), K[0, 0], K[1, 1], K[2, 2], K[0, 1], K[0, 2], K[1, 2])
+        bc = puma.AnisotropicConductivityBC(ws)
+        fill(bc, T_of)
+        for side_bc in ('p', 's'):
+            with self.subTest(side_bc=side_bc):
+                keff, T, q = puma.compute_thermal_conductivity(
+                    ws, cmap, '', side_bc, prescribed_bc=bc, solver_type='direct')
+                np.testing.assert_allclose(T, T_ex, rtol=0, atol=1e-10)
+                np.testing.assert_allclose(q, np.broadcast_to(q_ex, q.shape), rtol=0, atol=1e-8)
+
+        # oblique oriented material: exact affine field and equal to the same
+        # tensor entered explicitly (K = kr I + (ka - kr) o o^T built in-test)
+        o = np.array([1.0, 2.0, 3.0]) / np.sqrt(14.0)
+        Ko = 1.7 * np.eye(3) + (11.0 - 1.7) * np.outer(o, o)
+        q_exo = Ko @ grad
+        ws_o = puma.Workspace.from_shape_value_vector((nx, ny, nz), 1, tuple(o))
+        ws_o.voxel_length = 1.0
+        cmap_o = puma.AnisotropicConductivityMap()
+        cmap_o.add_material_to_orient((1, 1), 11.0, 1.7)
+        ws_e = puma.Workspace.from_shape_value((nx, ny, nz), 1)
+        ws_e.voxel_length = 1.0
+        cmap_e = puma.AnisotropicConductivityMap()
+        cmap_e.add_material((1, 1), Ko[0, 0], Ko[1, 1], Ko[2, 2],
+                            Ko[0, 1], Ko[0, 2], Ko[1, 2])
+        for side_bc in ('p', 's'):
+            with self.subTest(material='oriented', side_bc=side_bc):
+                keff, T, q = puma.compute_thermal_conductivity(
+                    ws_o, cmap_o, '', side_bc, prescribed_bc=bc, solver_type='direct')
+                np.testing.assert_allclose(T, T_ex, rtol=0, atol=1e-10)
+                np.testing.assert_allclose(q, np.broadcast_to(q_exo, q.shape), rtol=0, atol=1e-8)
+                keff_e, T_e, q_e = puma.compute_thermal_conductivity(
+                    ws_e, cmap_e, '', side_bc, prescribed_bc=bc, solver_type='direct')
+                np.testing.assert_allclose(T, T_e, rtol=0, atol=1e-11)
+                np.testing.assert_allclose(q, q_e, rtol=0, atol=1e-10)
+
+        # heterogeneous coupled media under full prescription with nonlinear
+        # data: side_bc must not matter
+        rng = np.random.default_rng(11)
+        ws_h = puma.Workspace.from_array(
+            (rng.random((nx, ny, nz)) < 0.5).astype(np.uint16) + 1)
+        ws_h.voxel_length = 1.0
+        cmap_h = puma.AnisotropicConductivityMap()
+        cmap_h.add_material((1, 1), K[0, 0], K[1, 1], K[2, 2], K[0, 1], K[0, 2], K[1, 2])
+        cmap_h.add_material((2, 2), 2.7, 2.2, 1.6, 0.54, 0.27, 0.4)
+        bc_nl = puma.AnisotropicConductivityBC(ws_h)
+        fill(bc_nl, lambda x, y, z: T_of(x, y, z) + 0.05 * x * y - 0.03 * y * z)
+        res = {}
+        for side_bc in ('p', 's'):
+            res[side_bc] = puma.compute_thermal_conductivity(
+                ws_h, cmap_h, '', side_bc, prescribed_bc=bc_nl, solver_type='direct')
+        for a, b in zip(res['p'][1:], res['s'][1:]):
+            np.testing.assert_allclose(a, b, rtol=0, atol=1e-11)
+
     def test_artfib50_prescribed_bc(self):
         ws = puma.import_vti(os.path.join(test_dir, "testdata", "artifib.vtk"))
         cond_map = puma.AnisotropicConductivityMap()

@@ -182,6 +182,57 @@ class AnisotropicConductivity(PropertySolver):
         self.compute_transmissibility(0, 0)
         self.Kmat[0] = self.Kmat[1]
 
+    def _interpolate_prescribed_data(self, i_iv):
+        """Move the prescribed sub-face data of the current IV plane from the
+        shared vertex value to each sub-face's continuity point at its
+        cell-face center, by interpolation of the vertex arrays (linear
+        extrapolation at the outermost vertices). The four sub-faces of one
+        family within an IV are distinct unknowns collocated at their own
+        face-center points, so each needs the value at its own point. Slots
+        whose own vertex is unset, or whose interpolation would need unset
+        vertices, keep the value assigned by assign_prescribed_bc_cy.
+        """
+        def q_minus(a, axis):
+            lo = 2.0 * np.take(a, [0], axis) - np.take(a, [1], axis)
+            shifted = np.concatenate([lo, np.take(a, range(a.shape[axis] - 1), axis)], axis)
+            return 0.5 * (a + shifted)
+
+        def q_plus(a, axis):
+            n = a.shape[axis]
+            hi = 2.0 * np.take(a, [n - 1], axis) - np.take(a, [n - 2], axis)
+            shifted = np.concatenate([np.take(a, range(1, n), axis), hi], axis)
+            return 0.5 * (a + shifted)
+
+        def scalar_pair(d, idx):
+            lo = 2.0 * d[0] - d[1] if idx - 1 < 0 else d[idx - 1]
+            hi = 2.0 * d[-1] - d[-2] if idx + 1 >= d.shape[0] else d[idx + 1]
+            return 0.5 * (d[idx] + lo), 0.5 * (d[idx] + hi)
+
+        if i_iv == 0 or i_iv == self.len_x:
+            d = np.asarray(self.dirichlet_bc.xfaces[0 if i_iv == 0 else 1], dtype=float)
+            own = np.isfinite(d)
+            jm, jp = q_minus(d, 0), q_plus(d, 0)
+            for f, val in ((0, q_minus(jm, 1)), (1, q_minus(jp, 1)),
+                           (2, q_plus(jm, 1)), (3, q_plus(jp, 1))):
+                ok = own & np.isfinite(val)
+                self.Td[f][ok] = val[ok]
+        for side, jrow in ((0, 0), (1, self.len_y)):
+            d = np.asarray(self.dirichlet_bc.yfaces[side], dtype=float)
+            own = np.isfinite(d[i_iv])
+            im, ip = scalar_pair(d, i_iv)
+            for f, val in ((4, q_minus(im, 0)), (5, q_minus(ip, 0)),
+                           (6, q_plus(im, 0)), (7, q_plus(ip, 0))):
+                ok = own & np.isfinite(val)
+                self.Td[f, jrow][ok] = val[ok]
+        for side, kcol in ((0, 0), (1, self.len_z)):
+            d = np.asarray(self.dirichlet_bc.zfaces[side], dtype=float)
+            own = np.isfinite(d[i_iv])
+            im, ip = scalar_pair(d, i_iv)
+            for f, val in ((8, q_minus(im, 0)), (9, q_minus(ip, 0)),
+                           (10, q_plus(im, 0)), (11, q_plus(ip, 0))):
+                ok = own & np.isfinite(val)
+                self.Td[f, :, kcol][ok] = val[ok]
+
     def compute_transmissibility(self, i, i_cv_in):
         i_iv = i_cv_in + i
 
@@ -207,6 +258,7 @@ class AnisotropicConductivity(PropertySolver):
             assign_prescribed_bc_cy(self.not_dir_x, self.not_dir_y, self.not_dir_z, self.Td,
                                     self.dirichlet_bc.xfaces, self.dirichlet_bc.yfaces, self.dirichlet_bc.zfaces,
                                     self.len_x, self.len_y, self.len_z, i_iv)
+            self._interpolate_prescribed_data(i_iv)
         else:
             if i_iv == 0:
                 self.not_dir_x[[0, 2, 4, 6]] = 0

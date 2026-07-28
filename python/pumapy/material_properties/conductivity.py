@@ -30,7 +30,10 @@ def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', pr
         :type side_bc: string
         :param prescribed_bc: object holding dirichlet BC, only available for isotropic of MPFA implementations.
             Need to set direction='' in order to provide it. When prescribed_bc is provided, keff is not printed but it is
-            computed as if direction=='x' for testing purposes.
+            computed as if direction=='x' for testing purposes. AnisotropicConductivityBC values are supplied on the
+            boundary-face vertex grids (xfaces has shape (2, Y+1, Z+1), analogously for y/z); MPFA interpolates the
+            samples to its sub-face continuity points. NaN entries keep the side_bc semantics, so with every face
+            fully prescribed the result is independent of side_bc.
         :type prescribed_bc: pumapy.IsotropicConductivityBC or pumapy.AnisotropicConductivityBC or None
         :param tolerance: tolerance for iterative solver
         :type tolerance: float
@@ -146,7 +149,10 @@ def compute_electrical_conductivity(workspace, cond_map, direction, side_bc='p',
         :type side_bc: string
         :param prescribed_bc: object holding dirichlet BC, only available for isotropic of MPFA implementations.
             Need to set direction='' in order to provide it. When prescribed_bc is provided, keff is not printed but it is
-            computed as if direction=='x' for testing purposes.
+            computed as if direction=='x' for testing purposes. AnisotropicConductivityBC values are supplied on the
+            boundary-face vertex grids (xfaces has shape (2, Y+1, Z+1), analogously for y/z); MPFA interpolates the
+            samples to its sub-face continuity points. NaN entries keep the side_bc semantics, so with every face
+            fully prescribed the result is independent of side_bc.
         :type prescribed_bc: pumapy.IsotropicConductivityBC or pumapy.AnisotropicConductivityBC or None
         :param tolerance: tolerance for iterative solver
         :type tolerance: float
