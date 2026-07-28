@@ -35,10 +35,11 @@ class Elasticity(PropertySolver):
 
         self.orient_pad = None
 
-        # index arrays
-        self.c_i_inds = np.tile(np.tile(np.array([0, 1], dtype=np.int8), 2), 2)
-        self.c_j_inds = np.tile(np.repeat(np.array([0, 1], dtype=np.int8), 2), 2)
-        self.c_k_inds = np.repeat(np.array([0, 1], dtype=np.int8), 4)
+        # index arrays (indexing dtype: adding int8 offsets to vertex 127
+        # wraps to -128 and silently gathers a wrong transverse plane)
+        self.c_i_inds = np.tile(np.tile(np.array([0, 1], dtype=np.intp), 2), 2)
+        self.c_j_inds = np.tile(np.repeat(np.array([0, 1], dtype=np.intp), 2), 2)
+        self.c_k_inds = np.repeat(np.array([0, 1], dtype=np.intp), 4)
         self.Aind, self.Bind, self.Cind, self.Dind = create_mpsa_indices()
         # the fill tables read the cross-shear couplings (C45/C46/C56) at
         # half weight on the x-face tangential and y-face z-component

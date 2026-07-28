@@ -583,6 +583,33 @@ class TestFiniteVolumeAnisotropicTC(unittest.TestCase):
         # puma.plot_conductivity_fields(ws, T, q)
         np.testing.assert_array_almost_equal(keff, [0.0005223896313985933, -0.0035969230081973644, 0.06535489986832677], decimal=3)
 
+    def test_mpfa_transverse_offset_indexing(self):
+        # periodic results must be invariant under cyclic material
+        # translation; ny = 128 makes vertex 127 interior, the smallest
+        # size where the transverse offset addition must not wrap
+        from pumapy.physics_models.finite_volume.mpfa_conductivity import AnisotropicConductivity
+        ix, iy, iz = np.indices((3, 128, 5))
+        values = (1 + ((3 * ix + 7 * iz + (iy // 2) + (iy // 3)) % 2)).astype(np.uint16)
+        cond_map = puma.AnisotropicConductivityMap()
+        cond_map.add_isotropic_material((1, 1), 100.0)
+        cond_map.add_isotropic_material((2, 2), 0.7)
+
+        probe = AnisotropicConductivity(puma.Workspace.from_array(values), cond_map,
+                                        'x', 'p', None, 1e-10, 10000, 'direct', False)
+        self.assertEqual(int((127 + probe.kf_j_inds).min()), 127)
+        self.assertEqual(int((127 + probe.kf_j_inds).max()), 128)
+        self.assertEqual(int((127 + probe.kf_k_inds).max()), 128)
+
+        keff = []
+        for vals in (values, np.roll(values, 11, axis=1)):
+            solver = AnisotropicConductivity(puma.Workspace.from_array(vals), cond_map,
+                                             'x', 'p', None, 1e-10, 10000, 'direct', False)
+            solver.error_check()
+            solver.compute()
+            keff.append(np.asarray(solver.keff, dtype=float))
+        relative = np.linalg.norm(keff[0] - keff[1]) / np.linalg.norm(keff[0])
+        self.assertLess(relative, 1e-12)
+
 
 class TestFiniteElementAnisotropicTC(unittest.TestCase):
 

@@ -1285,6 +1285,32 @@ class TestElasticityFixes(unittest.TestCase):
         self.assertGreater(Ceff[0], 0.0)
         self.assertTrue(np.all(np.isfinite(Ceff)))
 
+    def test_mpsa_transverse_offset_indexing(self):
+        # periodic results must be invariant under cyclic material
+        # translation; ny = 128 makes vertex 127 interior, the smallest
+        # size where the transverse offset addition must not wrap
+        ix, iy, iz = np.indices((3, 128, 5))
+        values = (1 + ((3 * ix + 7 * iz + (iy // 2) + (iy // 3)) % 2)).astype(np.uint16)
+        emap = puma.experimental.ElasticityMap()
+        emap.add_isotropic_material((1, 1), 100.0, 0.23)
+        emap.add_isotropic_material((2, 2), 0.7, 0.19)
+
+        probe = ElasticityFV(puma.Workspace.from_array(values), emap, 'x', 'p',
+                             1e-10, 10000, 'direct', False, None)
+        self.assertEqual(int((127 + probe.c_j_inds).min()), 127)
+        self.assertEqual(int((127 + probe.c_j_inds).max()), 128)
+        self.assertEqual(int((127 + probe.c_k_inds).max()), 128)
+
+        ceff = []
+        for vals in (values, np.roll(values, 11, axis=1)):
+            solver = ElasticityFV(puma.Workspace.from_array(vals), emap, 'x', 'p',
+                                  1e-10, 10000, 'direct', False, None)
+            solver.error_check()
+            solver.compute()
+            ceff.append(np.asarray(solver.Ceff, dtype=float))
+        relative = np.linalg.norm(ceff[0] - ceff[1]) / np.linalg.norm(ceff[0])
+        self.assertLess(relative, 1e-12)
+
 
 if __name__ == '__main__':
     unittest.main()

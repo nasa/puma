@@ -41,10 +41,11 @@ class AnisotropicConductivity(PropertySolver):
 
         self.orient_pad = None
 
-        # index arrays
-        self.kf_i_inds = np.tile(np.tile(np.array([0, 1], dtype=np.int8), 2), 2)
-        self.kf_j_inds = np.tile(np.repeat(np.array([0, 1], dtype=np.int8), 2), 2)
-        self.kf_k_inds = np.repeat(np.array([0, 1], dtype=np.int8), 4)
+        # index arrays (indexing dtype: adding int8 offsets to vertex 127
+        # wraps to -128 and silently gathers a wrong transverse plane)
+        self.kf_i_inds = np.tile(np.tile(np.array([0, 1], dtype=np.intp), 2), 2)
+        self.kf_j_inds = np.tile(np.repeat(np.array([0, 1], dtype=np.intp), 2), 2)
+        self.kf_k_inds = np.repeat(np.array([0, 1], dtype=np.intp), 4)
         self.Aind, self.Bind, self.Cind, self.Dind = create_mpfa_indices()
         self.inds_sw = [3, 7, 11]
         self.inds_se = [3, 6, 10]
