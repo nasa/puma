@@ -191,6 +191,20 @@ class Elasticity(PropertySolver):
                 # the affine-periodic drive solves for the fluctuation, whose
                 # natural start is zero
                 self.initial_guess = None
+            elif self.direction != '':
+                # the 's' solution ramps between face-collocated Dirichlet
+                # values, so cell centers sit at (i + 0.5) / n; shear modes
+                # drive component 1 across the x-faces and component 0 across
+                # the y-faces
+                self.initial_guess = np.zeros((self.len_x, self.len_y, self.len_z, 3), dtype=float)
+                x_ramp = (np.arange(self.len_x) + 0.5) / self.len_x
+                if self.direction in ['x', 'y', 'z']:
+                    self.initial_guess[:, :, :, 0] = x_ramp[:, np.newaxis, np.newaxis]
+                else:
+                    y_ramp = (np.arange(self.len_y) + 0.5) / self.len_y
+                    self.initial_guess[:, :, :, 1] = x_ramp[:, np.newaxis, np.newaxis]
+                    self.initial_guess[:, :, :, 0] = y_ramp[np.newaxis, :, np.newaxis]
+                self.initial_guess = self.initial_guess.flatten('F')
             else:
                 self.initial_guess = np.zeros((self.len_x, self.len_y, self.len_z, 3), dtype=float)
                 for i in range(self.len_x):
