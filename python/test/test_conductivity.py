@@ -850,12 +850,73 @@ class TestFiniteElementAnisotropicTC(unittest.TestCase):
         cond_map.add_isotropic_material((0, 128), 0.0257)
         cond_map.add_material_to_orient((129, 255), 10, 1)
 
-        keff, T, q = puma.compute_thermal_conductivity(ws, cond_map, 'x', solver_type='minres', tolerance=1e-8, matrix_free=False, method='fe')
-        np.testing.assert_array_almost_equal(keff, [0.05821611694611815, -0.0035848161118214837, -0.0017498527557676161], decimal=4)
-        keff, T, q = puma.compute_thermal_conductivity(ws, cond_map, 'y', solver_type='minres', tolerance=1e-8, matrix_free=False, method='fe')
-        np.testing.assert_array_almost_equal(keff, [-0.0035830974708056197, 0.074166103437787, -0.004658043420637933], decimal=4)
-        keff, T, q = puma.compute_thermal_conductivity(ws, cond_map, 'z', solver_type='minres', tolerance=1e-8, matrix_free=False, method='fe')
-        np.testing.assert_array_almost_equal(keff, [-0.001749874238329826, -0.00465826334510869, 0.06252034217159835], decimal=4)
+        keff, T, q = puma.compute_thermal_conductivity(ws, cond_map, 'x', solver_type='cg', tolerance=1e-10, matrix_free=False, method='fe')
+        np.testing.assert_array_almost_equal(keff, [0.1110923365243537, 0.01710277105636397, 0.0028780770123064503], decimal=4)
+        keff, T, q = puma.compute_thermal_conductivity(ws, cond_map, 'y', solver_type='cg', tolerance=1e-10, matrix_free=False, method='fe')
+        np.testing.assert_array_almost_equal(keff, [0.01710277105548393, 0.16031311083596572, 0.019232109384926095], decimal=4)
+        keff, T, q = puma.compute_thermal_conductivity(ws, cond_map, 'z', solver_type='cg', tolerance=1e-10, matrix_free=False, method='fe')
+        np.testing.assert_array_almost_equal(keff, [0.0028780770102055813, 0.019232109385742276, 0.10198744573141369], decimal=4)
+
+    def test_fe_anisotropic_coordinate_covariance(self):
+        # relabeling or reflecting coordinates in the geometry, the
+        # orientations/tensors, and the loading is a pure coordinate
+        # transform, so the effective tensor must conjugate accordingly;
+        # fails if one axis is mirrored inside the element wiring
+        P = np.array([[0., 1., 0.], [1., 0., 0.], [0., 0., 1.]])
+        R = np.diag([1.0, -1.0, 1.0])
+        shape = (4, 5, 6)
+        matrix = np.ones(shape, dtype=np.uint16)
+        matrix[0, 1::2, ::3] = 2
+        matrix[2:, 3:, 1] = 2
+
+        def tensor(ws, cmap):
+            out = np.zeros((3, 3))
+            for col, d in enumerate(('x', 'y', 'z')):
+                out[:, col] = puma.compute_thermal_conductivity(
+                    ws, cmap, d, 'p', solver_type='direct', method='fe',
+                    display_iter=False)[0]
+            return out
+
+        def oriented(mat, orient):
+            ws = puma.Workspace.from_array(mat.astype(np.uint16))
+            ws.voxel_length = 1.0
+            ws.orientation = orient.copy()
+            cmap = puma.AnisotropicConductivityMap()
+            cmap.add_material_to_orient((1, 1), 10.0, 1.0)
+            cmap.add_isotropic_material((2, 2), 0.17)
+            return tensor(ws, cmap)
+
+        def explicit(mat, tensors):
+            ws = puma.Workspace.from_array(mat.astype(np.uint16))
+            ws.voxel_length = 1.0
+            cmap = puma.AnisotropicConductivityMap()
+            for label, t in ((1, tensors[0]), (2, tensors[1])):
+                cmap.add_material((label, label), t[0, 0], t[1, 1], t[2, 2],
+                                  t[0, 1], t[0, 2], t[1, 2])
+            return tensor(ws, cmap)
+
+        rng = np.random.default_rng(20260727)
+        orientation = rng.normal(size=shape + (3,))
+        orientation /= np.linalg.norm(orientation, axis=-1, keepdims=True)
+
+        K = oriented(matrix, orientation)
+        K_xy = oriented(matrix.transpose(1, 0, 2),
+                        orientation.transpose(1, 0, 2, 3)[..., [1, 0, 2]])
+        self.assertLess(
+            np.linalg.norm(K_xy - P @ K @ P.T) / np.linalg.norm(K), 1e-12)
+
+        orient_ref = orientation[:, ::-1].copy()
+        orient_ref[..., 1] *= -1.0
+        K_ref = oriented(matrix[:, ::-1].copy(), orient_ref)
+        self.assertLess(
+            np.linalg.norm(K_ref - R @ K @ R) / np.linalg.norm(K), 1e-12)
+
+        K1 = np.array([[5.0, 0.8, 0.4], [0.8, 3.0, 0.3], [0.4, 0.3, 2.0]])
+        K2 = np.array([[1.2, -0.15, 0.1], [-0.15, 0.7, -0.05], [0.1, -0.05, 0.4]])
+        Ke = explicit(matrix, (K1, K2))
+        Ke_xy = explicit(matrix.transpose(1, 0, 2), (P @ K1 @ P.T, P @ K2 @ P.T))
+        self.assertLess(
+            np.linalg.norm(Ke_xy - P @ Ke @ P.T) / np.linalg.norm(Ke), 1e-12)
 
 
 class TestCrossSolverConsistency(unittest.TestCase):

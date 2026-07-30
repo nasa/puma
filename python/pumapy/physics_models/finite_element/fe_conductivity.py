@@ -106,6 +106,9 @@ class ConductivityFE(PropertySolver):
             DOFMap[n] = (i - (i // (self.len_y + 1)) - self.len_y * ((i % (self.len_y + 1)) // self.len_y)) \
                         % self.nElemS + ((n // nNodeS) % self.len_z) * self.nElemS
 
+        # DOF slots follow the B-matrix shape-function corner order
+        # [(0,0,0),(1,0,0),(1,1,0),(0,1,0)] plus their z+1 counterparts,
+        # which is nodes [N4, N3, N2, N1] then [N8, N7, N6, N5]
         for e in range(self.nElems):
             N1 = 2 + e % self.nElemS + (e % self.nElemS) // self.len_y + e // self.nElemS * nNodeS - 1
             N3 = N1 + self.len_y
@@ -115,14 +118,14 @@ class ConductivityFE(PropertySolver):
             N6 = N2 + nNodeS
             N7 = N3 + nNodeS
             N8 = N4 + nNodeS
-            self.pElemDOFNum[0, e] = DOFMap[N1]
-            self.pElemDOFNum[1, e] = DOFMap[N2]
-            self.pElemDOFNum[2, e] = DOFMap[N3]
-            self.pElemDOFNum[3, e] = DOFMap[N4]
-            self.pElemDOFNum[4, e] = DOFMap[N5]
-            self.pElemDOFNum[5, e] = DOFMap[N6]
-            self.pElemDOFNum[6, e] = DOFMap[N7]
-            self.pElemDOFNum[7, e] = DOFMap[N8]
+            self.pElemDOFNum[0, e] = DOFMap[N4]
+            self.pElemDOFNum[1, e] = DOFMap[N3]
+            self.pElemDOFNum[2, e] = DOFMap[N2]
+            self.pElemDOFNum[3, e] = DOFMap[N1]
+            self.pElemDOFNum[4, e] = DOFMap[N8]
+            self.pElemDOFNum[5, e] = DOFMap[N7]
+            self.pElemDOFNum[6, e] = DOFMap[N6]
+            self.pElemDOFNum[7, e] = DOFMap[N5]
         print("Done")
 
     def compute_rhs(self):

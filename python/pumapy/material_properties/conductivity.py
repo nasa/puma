@@ -57,13 +57,11 @@ def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', pr
         :rtype: ((float, float, float), numpy.ndarray, numpy.ndarray)
 
         For method='fe', the returned temperature field is the raw periodic
-        fluctuation rather than the total temperature field. The y-loading
-        fluctuation uses the opposite sign convention from the equivalent x-
-        and z-loading representations. The periodic FE system also has a
-        constant null mode, so direct solves may return this fluctuation with
-        an arbitrary additive offset. These representation choices do not
-        affect the effective conductivity or flux, which are computed
-        consistently from field gradients.
+        fluctuation rather than the total temperature field. The periodic FE
+        system also has a constant null mode, so direct solves may return
+        this fluctuation with an arbitrary additive offset. These
+        representation choices do not affect the effective conductivity or
+        flux, which are computed consistently from field gradients.
 
         :Example:
         >>> import pumapy as puma
@@ -176,13 +174,11 @@ def compute_electrical_conductivity(workspace, cond_map, direction, side_bc='p',
         :rtype: ((float, float, float), numpy.ndarray, numpy.ndarray)
 
         For method='fe', the returned potential field is the raw periodic
-        fluctuation rather than the total potential field. The y-loading
-        fluctuation uses the opposite sign convention from the equivalent x-
-        and z-loading representations. The periodic FE system also has a
-        constant null mode, so direct solves may return this fluctuation with
-        an arbitrary additive offset. These representation choices do not
-        affect the effective conductivity or flux, which are computed
-        consistently from field gradients.
+        fluctuation rather than the total potential field. The periodic FE
+        system also has a constant null mode, so direct solves may return
+        this fluctuation with an arbitrary additive offset. These
+        representation choices do not affect the effective conductivity or
+        flux, which are computed consistently from field gradients.
     """
     return compute_thermal_conductivity(workspace, cond_map, direction, side_bc, prescribed_bc, tolerance, maxiter,
                                         solver_type, display_iter, method, matrix_free)
