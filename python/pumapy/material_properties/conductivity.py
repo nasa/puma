@@ -26,7 +26,12 @@ def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', pr
         :type cond_map: IsotropicConductivityMap or AnisotropicConductivityMap
         :param direction: direction for solve ('x','y','z', or '' for prescribed_bc). If provided, prescribed_bc is ignored
         :type direction: string
-        :param side_bc: side boundary conditions can be symmetric ('s') or periodic ('p'). Only periodic available when method='fe'
+        :param side_bc: side boundary conditions can be symmetric ('s') or periodic ('p'). Only periodic available when
+            method='fe'. For the finite volume solvers' direction mode the two values select different loading ensembles: 'p' computes
+            the affine-periodic effective conductivity (the fully periodic cell driven by the average gradient of the
+            requested direction, comparable to method='fe'), while 's' computes the plate sandwich response
+            (temperature-loaded faces with symmetric side faces). Heterogeneous results legitimately differ between
+            the two ensembles.
         :type side_bc: string
         :param prescribed_bc: object holding dirichlet BC, only available for isotropic of MPFA implementations.
             Need to set direction='' in order to provide it. When prescribed_bc is provided, keff is not printed but it is
@@ -43,7 +48,9 @@ def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', pr
             Options: 'cg', 'bicgstab', 'gmres', 'minres' (only for method='fe'), 'direct'.
             Avoid 'minres' for high-contrast materials (>100:1): its backward-error convergence criterion
             can give inaccurate results for ill-conditioned systems. Avoid 'bicgstab' for method='fe':
-            it can fail or converge very slowly, especially with matrix_free=True
+            it can fail or converge very slowly, especially with matrix_free=True. For the finite volume
+            solvers at high material contrast prefer 'bicgstab': restarted 'gmres' can converge very
+            slowly on the periodic systems
         :type solver_type: string
         :param display_iter: display iterations and residual
         :type display_iter: bool
@@ -57,11 +64,15 @@ def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', pr
         :rtype: ((float, float, float), numpy.ndarray, numpy.ndarray)
 
         For method='fe', the returned temperature field is the raw periodic
-        fluctuation rather than the total temperature field. The periodic FE
-        system also has a constant null mode, so direct solves may return
-        this fluctuation with an arbitrary additive offset. These
-        representation choices do not affect the effective conductivity or
-        flux, which are computed consistently from field gradients.
+        fluctuation rather than the total temperature field; the finite
+        volume solvers instead return the total field under direction-'p'
+        (the affine ramp plus the fluctuation), where values in
+        zero-conductivity cells are a gauge artifact of the lifting and
+        carry no physics. The periodic FE system also has a constant null
+        mode, so direct solves may return this fluctuation with an
+        arbitrary additive offset. These representation choices do not
+        affect the effective conductivity or flux, which are computed
+        consistently from field gradients.
 
         :Example:
         >>> import pumapy as puma
@@ -143,7 +154,12 @@ def compute_electrical_conductivity(workspace, cond_map, direction, side_bc='p',
         :type cond_map: IsotropicConductivityMap or AnisotropicConductivityMap
         :param direction: direction for solve ('x','y','z', or '' for prescribed_bc). If provided, prescribed_bc is ignored
         :type direction: string
-        :param side_bc: side boundary conditions can be symmetric ('s') or periodic ('p'). Only periodic available when method='fe'
+        :param side_bc: side boundary conditions can be symmetric ('s') or periodic ('p'). Only periodic available when
+            method='fe'. For the finite volume solvers' direction mode the two values select different loading ensembles: 'p' computes
+            the affine-periodic effective conductivity (the fully periodic cell driven by the average gradient of the
+            requested direction, comparable to method='fe'), while 's' computes the plate sandwich response
+            (temperature-loaded faces with symmetric side faces). Heterogeneous results legitimately differ between
+            the two ensembles.
         :type side_bc: string
         :param prescribed_bc: object holding dirichlet BC, only available for isotropic of MPFA implementations.
             Need to set direction='' in order to provide it. When prescribed_bc is provided, keff is not printed but it is
@@ -160,7 +176,9 @@ def compute_electrical_conductivity(workspace, cond_map, direction, side_bc='p',
             Options: 'cg', 'bicgstab', 'gmres', 'minres' (only for method='fe'), 'direct'.
             Avoid 'minres' for high-contrast materials (>100:1): its backward-error convergence criterion
             can give inaccurate results for ill-conditioned systems. Avoid 'bicgstab' for method='fe':
-            it can fail or converge very slowly, especially with matrix_free=True
+            it can fail or converge very slowly, especially with matrix_free=True. For the finite volume
+            solvers at high material contrast prefer 'bicgstab': restarted 'gmres' can converge very
+            slowly on the periodic systems
         :type solver_type: string
         :param display_iter: display iterations and residual
         :type display_iter: bool
@@ -174,11 +192,15 @@ def compute_electrical_conductivity(workspace, cond_map, direction, side_bc='p',
         :rtype: ((float, float, float), numpy.ndarray, numpy.ndarray)
 
         For method='fe', the returned potential field is the raw periodic
-        fluctuation rather than the total potential field. The periodic FE
-        system also has a constant null mode, so direct solves may return
-        this fluctuation with an arbitrary additive offset. These
-        representation choices do not affect the effective conductivity or
-        flux, which are computed consistently from field gradients.
+        fluctuation rather than the total potential field; the finite
+        volume solvers instead return the total field under direction-'p'
+        (the affine ramp plus the fluctuation), where values in
+        zero-conductivity cells are a gauge artifact of the lifting and
+        carry no physics. The periodic FE system also has a constant null
+        mode, so direct solves may return this fluctuation with an
+        arbitrary additive offset. These representation choices do not
+        affect the effective conductivity or flux, which are computed
+        consistently from field gradients.
     """
     return compute_thermal_conductivity(workspace, cond_map, direction, side_bc, prescribed_bc, tolerance, maxiter,
                                         solver_type, display_iter, method, matrix_free)

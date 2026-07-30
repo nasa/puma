@@ -95,16 +95,22 @@ class IsotropicConductivity(PropertySolver):
 
         print("Initializing temperature field ... ", end='')
         if self.solver_type != "direct":
-            self.initial_guess = np.ones([self.len_x, self.len_y, self.len_z])
-            if self.direction != "":
-                for i in range(self.len_x):
-                    self.initial_guess[i, :, :] = i / (self.len_x - 1.)
+            if self.direction != "" and self.side_bc == 'p':
+                # the affine-periodic drive solves for the fluctuation, whose
+                # natural start is zero
+                self.initial_guess = np.zeros([self.len_x, self.len_y, self.len_z])
+            else:
+                self.initial_guess = np.ones([self.len_x, self.len_y, self.len_z])
+                if self.direction != "":
+                    for i in range(self.len_x):
+                        self.initial_guess[i, :, :] = i / (self.len_x - 1.)
             self.initial_guess = self.initial_guess.flatten('F')
         print("Done")
 
     def assemble_bvector(self):
         print("Setting up b matrix ... ", end='')
         bsq = np.zeros([self.len_x, self.len_y, self.len_z])
+        affine_p = self.direction != '' and self.side_bc == 'p'
 
         if self.direction == '':
             for i in range(self.len_x):
@@ -116,6 +122,14 @@ class IsotropicConductivity(PropertySolver):
             self.prescribed_bc = self.prescribed_bc.dirichlet  # because of cython, cannot pass object
             self.bc_check = 1
             self.domain_bc_check = 0
+
+        elif affine_p:
+            # affine-periodic drive: no loaded plates, the all-periodic
+            # operator is driven by the discrete divergence of the unit
+            # affine gradient and the solve unknown is the fluctuation
+            self.bc_check = 0
+            self.domain_bc_check = 0
+            self.prescribed_bc = np.full(self._matrix.shape, np.inf, dtype=float)
 
         else:
             self.bc_check = 0
@@ -130,23 +144,92 @@ class IsotropicConductivity(PropertySolver):
                 self.bc_check = 1
                 self.prescribed_bc[(self._matrix >= low) * (self._matrix <= high)] = 0
 
+        if affine_p:
+            # the periodic operator is singular on each conducting
+            # component's constant mode: gauge-pin one cell per component
+            # through the prescribed-cell identity rows
+            self.bc_check = 1
+            for cell in self._conducting_pin_cells():
+                self.prescribed_bc[cell] = 0.0
+
         # seed pinned cells with their identity-row RHS so the iterative
         # guess satisfies them from the start
         if self.solver_type != "direct" and self.bc_check == 1:
             pinned = np.isfinite(self.prescribed_bc)
             self.initial_guess.reshape(self._matrix.shape, order='F')[pinned] = bsq[pinned]
 
-        self.bvec = bsq.flatten('F')
+        if affine_p:
+            # b = -A g for the cell-center ramp g(i) = (i + 0.5)/len_x: only
+            # the x-face terms survive and every x-neighbor pair of the true
+            # affine field differs by exactly 1/len_x, seam included
+            with np.errstate(divide='ignore', invalid='ignore'):
+                roll_xm = np.roll(self.cond, 1, axis=0)
+                kf_xm = roll_xm * self.cond / (roll_xm + self.cond)
+                roll_xp = np.roll(self.cond, -1, axis=0)
+                kf_xp = roll_xp * self.cond / (roll_xp + self.cond)
+            np.nan_to_num(kf_xm, copy=False, nan=0.0)
+            np.nan_to_num(kf_xp, copy=False, nan=0.0)
+            b3 = (kf_xm - kf_xp) / self.len_x
+            b3[np.isfinite(self.prescribed_bc)] = 0.0
+            self.bvec = b3.flatten('F')
+            self.affine_ramp = (np.arange(self.len_x) + 0.5) / self.len_x
+            bmax = float(np.abs(self.bvec).max())
+            self.rhs_zero_threshold = 1e-12 * bmax * np.sqrt(self.bvec.size)
+        else:
+            self.bvec = bsq.flatten('F')
 
-        # b carries boundary temperatures directly (Dirichlet identity rows),
-        # so its scale is the load, not the conductivity
-        scale = 1.0
-        if self.bc_check == 1:
-            pres = self.prescribed_bc[np.isfinite(self.prescribed_bc)]
-            if pres.size > 0 and np.abs(pres).mean() > 0:
-                scale = float(np.abs(pres).mean())
-        self.rhs_zero_threshold = 1e-12 * scale * np.sqrt(self.bvec.size)
+            # b carries boundary temperatures directly (Dirichlet identity
+            # rows), so its scale is the load, not the conductivity
+            scale = 1.0
+            if self.bc_check == 1:
+                pres = self.prescribed_bc[np.isfinite(self.prescribed_bc)]
+                if pres.size > 0 and np.abs(pres).mean() > 0:
+                    scale = float(np.abs(pres).mean())
+            self.rhs_zero_threshold = 1e-12 * scale * np.sqrt(self.bvec.size)
         print("Done")
+
+    def _conducting_pin_cells(self):
+        # one representative cell per conducting component, with components
+        # merged across the periodic wrap faces; all-positive maps form a
+        # single toroidal component, so only mixed zero/positive fields pay
+        # for the labeling
+        if self.cond.min() > 0:
+            return [(0, 0, 0)]
+        if self.cond.max() == 0:
+            return []
+        from scipy import ndimage
+        conducting = self.cond > 0
+        labels, n = ndimage.label(conducting)
+        if n == 0:
+            return []
+        parent = np.arange(n + 1)
+
+        def find(a):
+            while parent[a] != a:
+                parent[a] = parent[parent[a]]
+                a = parent[a]
+            return a
+
+        for axis in range(3):
+            lo = np.take(labels, 0, axis=axis).ravel()
+            hi = np.take(labels, -1, axis=axis).ravel()
+            pair = (lo > 0) & (hi > 0)
+            for a, b in zip(lo[pair], hi[pair]):
+                ra, rb = find(int(a)), find(int(b))
+                if ra != rb:
+                    parent[rb] = ra
+        pins = []
+        seen = set()
+        slices = ndimage.find_objects(labels)
+        for label in range(1, n + 1):
+            root = find(label)
+            if root in seen:
+                continue
+            seen.add(root)
+            sl = slices[label - 1]
+            local = np.argwhere(labels[sl] == label)[0]
+            pins.append(tuple(int(local[d] + (sl[d].start or 0)) for d in range(3)))
+        return pins
 
     def setup_cond_matrices(self):
 
@@ -321,15 +404,35 @@ class IsotropicConductivity(PropertySolver):
                                                       self.side_bc, self.domain_bc_check)
         print("Done")
 
+        affine_p = self.direction != '' and self.side_bc == 'p'
+        if affine_p:
+            # the flux above is the fluctuation part (wrap-exact gathers);
+            # every x-face additionally carries the affine gradient, whose
+            # true difference is 1/len_x on every x-neighbor pair
+            with np.errstate(divide='ignore', invalid='ignore'):
+                roll_xm = np.roll(self.cond, 1, axis=0)
+                kf_xm = roll_xm * self.cond / (roll_xm + self.cond)
+                roll_xp = np.roll(self.cond, -1, axis=0)
+                kf_xp = roll_xp * self.cond / (roll_xp + self.cond)
+            np.nan_to_num(kf_xm, copy=False, nan=0.0)
+            np.nan_to_num(kf_xp, copy=False, nan=0.0)
+            self.q[:, :, :, 0] += (kf_xm + kf_xp) / self.len_x
+            flux_x = float(np.mean(self.q[:, :, :, 0]))
+            # returned field is the total temperature: ramp + fluctuation
+            self.T = self.T + self.affine_ramp[:, np.newaxis, np.newaxis]
+
         if self.kscale != 1.0:
             self.q *= self.kscale
 
         # the imposed unit temperature drop spans the loading axis (solve-frame
-        # x), so every keff component scales with that one length; the scale
-        # factor multiplies the finished coefficient last
-        self.keff[0] = flux_x * (self.len_x - 1) * self.kscale
-        self.keff[1] = flux_y * (self.len_x - 1) * self.kscale
-        self.keff[2] = flux_z * (self.len_x - 1) * self.kscale
+        # x), so every keff component scales with that one length: the plate
+        # drop spans len_x - 1 cell spacings, the affine-periodic drop spans
+        # the len_x cells of the periodic cell; the scale factor multiplies
+        # the finished coefficient last
+        length = self.len_x if affine_p else self.len_x - 1
+        self.keff[0] = flux_x * length * self.kscale
+        self.keff[1] = flux_y * length * self.kscale
+        self.keff[2] = flux_z * length * self.kscale
 
         # Un-transpose T, cond, q and keff back to original orientation
         if self.direction == 'y':

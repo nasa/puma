@@ -123,10 +123,15 @@ class AnisotropicConductivity(PropertySolver):
         pad_domain_cy(self.ws_pad, self.orient_pad, self.need_to_orient, self.len_x, self.len_y, self.len_z, self.side_bc)
 
         if self.solver_type != 'direct' and self.solver_type != 'spsolve':
-            self.initial_guess = np.zeros((self.len_x, self.len_y, self.len_z), dtype=float)
-            for i in range(self.len_x):
-                self.initial_guess[i, :, :] = i / (self.len_x - 1)
-            self.initial_guess = self.initial_guess.flatten('F')
+            if self.direction != '' and self.side_bc == 'p':
+                # the affine-periodic drive solves for the fluctuation, whose
+                # natural start is zero
+                self.initial_guess = None
+            else:
+                self.initial_guess = np.zeros((self.len_x, self.len_y, self.len_z), dtype=float)
+                for i in range(self.len_x):
+                    self.initial_guess[i, :, :] = i / (self.len_x - 1)
+                self.initial_guess = self.initial_guess.flatten('F')
 
     def compute_Kmat(self, i, i_cv):
 
@@ -260,12 +265,15 @@ class AnisotropicConductivity(PropertySolver):
                                     self.dirichlet_bc.xfaces, self.dirichlet_bc.yfaces, self.dirichlet_bc.zfaces,
                                     self.len_x, self.len_y, self.len_z, i_iv)
             self._interpolate_prescribed_data(i_iv)
-        else:
+        elif self.side_bc == 's':
             if i_iv == 0:
                 self.not_dir_x[[0, 2, 4, 6]] = 0
             elif i_iv == self.len_x:
                 self.not_dir_x[[1, 3, 5, 7]] = 0
                 self.Td[[0, 1, 2, 3]] = 1
+        # direction mode under periodic side BCs: every interaction volume
+        # stays in interior/wrap form and the load enters as the affine
+        # seam jump assembled into the right-hand side (assemble_matrices)
 
         self.Eu[i].fill(0)
         self.Ed[i].fill(0)
@@ -314,14 +322,28 @@ class AnisotropicConductivity(PropertySolver):
     def assemble_matrices(self):
         print("Creating system:")
         print("Initializing large data structures ... ", flush=True, end='')
-        I_A, J_A = np.zeros((2, 27 * self.len_xyz), dtype=np.uint32)
-        V_A = np.zeros(27 * self.len_xyz, dtype=float)
+        # affine-periodic direction drive: the load is a seam jump routed
+        # through the assembled operator, so b = -A g - (jump terms), the
+        # constant mode is gauge-pinned, and the solve unknown is the
+        # periodic fluctuation
+        affine_p = self.direction != '' and self.side_bc == 'p'
+        I_A, J_A = np.zeros((2, 27 * self.len_xyz + 1), dtype=np.uint32)
+        V_A = np.zeros(27 * self.len_xyz + 1, dtype=float)
         A_layer_n = 27 * self.len_y * self.len_z
         counter_A = 0
         I_b = np.zeros(self.len_xyz, dtype=np.uint32)
         V_b = np.zeros(self.len_xyz, dtype=float)
         b_layer_n = self.len_y * self.len_z
         counter_b = 0
+        if affine_p:
+            corr = np.zeros(self.len_xyz, dtype=float)
+            self.pin_row = 0
+            pin_scale = 0.0
+            # neighbor-slot masks within the 27-cell (k2, j2, i2) stencil:
+            # i-offset west/east columns
+            slots_iw = np.arange(0, 27, 3)
+            slots_ie = np.arange(2, 27, 3)
+            jj, kk = np.meshgrid(np.arange(self.len_y), np.arange(self.len_z), indexing='ij')
         self.initialize_mpfa()
         print("Done")
 
@@ -339,10 +361,28 @@ class AnisotropicConductivity(PropertySolver):
                                                                 self.Ed[0, 1:, 1:, :, 0], self.Ed[1, 1:, 1:, :, 0]).ravel()
 
             # local_A
-            V_A[counter_A:counter_A + A_layer_n] = div_Eu_mpfa(self.Eu[0, :-1, :-1], self.Eu[1, :-1, :-1],
-                                                               self.Eu[0, 1:, :-1], self.Eu[1, 1:, :-1],
-                                                               self.Eu[0, :-1, 1:], self.Eu[1, :-1, 1:],
-                                                               self.Eu[0, 1:, 1:], self.Eu[1, 1:, 1:]).transpose((1, 2, 0)).ravel()
+            layer_V = div_Eu_mpfa(self.Eu[0, :-1, :-1], self.Eu[1, :-1, :-1],
+                                  self.Eu[0, 1:, :-1], self.Eu[1, 1:, :-1],
+                                  self.Eu[0, :-1, 1:], self.Eu[1, :-1, 1:],
+                                  self.Eu[0, 1:, 1:], self.Eu[1, 1:, 1:]).transpose((1, 2, 0))
+
+            if affine_p:
+                pin_scale = max(pin_scale, float(np.abs(layer_V).max()))
+                if i_cv == 0:
+                    # gauge row: the first cell's balance equation
+                    layer_V[0, 0] = 0.0
+                contrib = None
+                if i_cv == 0:
+                    # unit temperature jump across the x seam (the legacy
+                    # unit loading value)
+                    contrib = layer_V[:, :, slots_iw].sum(2) * (-1.0)
+                elif i_cv == self.len_x - 1:
+                    contrib = layer_V[:, :, slots_ie].sum(2)
+                if contrib is not None:
+                    cells = i_cv + self.len_x * (jj + self.len_y * kk)
+                    corr[cells] += contrib
+
+            V_A[counter_A:counter_A + A_layer_n] = layer_V.ravel()
 
             create_Ab_indices_cy(I_A, J_A, I_b, counter_A, counter_b, i_cv,
                                  self.len_x, self.len_y, self.len_z, self.len_xyz, self.side_bc)
@@ -359,6 +399,13 @@ class AnisotropicConductivity(PropertySolver):
         del self.Kmat, self.Eu, self.Ed, self.mpfa12x12, self.kf, self.Td, self.not_dir_x, self.not_dir_y, self.not_dir_z
 
         print("\nAssembling sparse matrices ... ", end='')
+        if affine_p:
+            # gauge pin in the reserved trailing slot
+            if pin_scale == 0.0:
+                pin_scale = 1.0
+            I_A[-1] = self.pin_row
+            J_A[-1] = self.pin_row
+            V_A[-1] = pin_scale
         # Compact in place so the 27 * len_xyz buffers are freed before
         # COO/CSR makes its own copies.
         nonzero_V = V_A != 0
@@ -370,10 +417,23 @@ class AnisotropicConductivity(PropertySolver):
                                shape=(self.len_xyz, self.len_xyz)).tocsr()
         del I_A, J_A, V_A
 
-        nonzero_V = V_b != 0
-        self.bvec = coo_matrix((V_b[nonzero_V], (I_b[nonzero_V], np.zeros_like(I_b[nonzero_V]))),
-                               shape=(self.len_xyz, 1)).tocsr()
-        del I_b, V_b
+        if affine_p:
+            # cell-center ramp with a unit drop across the periodic cell,
+            # matching the legacy plate parameterization
+            g = np.tile((np.arange(self.len_x) + 0.5) / self.len_x,
+                        self.len_y * self.len_z)
+            b = -(self.Amat @ g) - corr
+            b[self.pin_row] = 0.0
+            self.affine_g = g
+            rows = np.nonzero(b)[0].astype(np.uint32)
+            self.bvec = coo_matrix((b[rows], (rows, np.zeros_like(rows))),
+                                   shape=(self.len_xyz, 1)).tocsr()
+            del I_b, V_b, corr
+        else:
+            nonzero_V = V_b != 0
+            self.bvec = coo_matrix((V_b[nonzero_V], (I_b[nonzero_V], np.zeros_like(I_b[nonzero_V]))),
+                                   shape=(self.len_xyz, 1)).tocsr()
+            del I_b, V_b
 
         if not np.isfinite(self.Amat.data).all() or not np.isfinite(self.bvec.data).all():
             raise Exception("MPFA assembly produced non-finite coefficients: the conductivity "
@@ -414,6 +474,16 @@ class AnisotropicConductivity(PropertySolver):
         t_sw, t_se, t_nw, t_ne, t_tsw, t_tse, t_tnw, t_tne = np.zeros((8, self.len_y, self.len_z, 8))
         tf = np.zeros(27)
 
+        # affine-periodic drive: the solved field is the periodic
+        # fluctuation, so the wrap gathers are exact; the affine load is
+        # added to the gathered buffers analytically (per corner cell
+        # offset, with the east corners one cell further along x)
+        affine_p = self.direction != '' and self.side_bc == 'p'
+        if affine_p:
+            i2_w = np.array([-1., 0., -1., 0., -1., 0., -1., 0.])
+            west_bufs = (t_sw, t_nw, t_tsw, t_tnw)
+            east_bufs = (t_se, t_ne, t_tse, t_tne)
+
         for i_cv in range(self.len_x):
             sys.stdout.write("\rComputing fluxes ... {:.1f}% ".format(max(1, i_cv) / max(1, self.len_x - 1) * 100))
 
@@ -422,6 +492,13 @@ class AnisotropicConductivity(PropertySolver):
 
             create_T_ivs_cy(self.T, tf, i_cv, self.len_x, self.len_y, self.len_z, self.len_xyz, self.side_bc,
                             t_sw, t_se, t_nw, t_ne, t_tsw, t_tse, t_tnw, t_tne)
+
+            if affine_p:
+                e_int = 1.0 / self.len_x
+                for buf in west_bufs:
+                    buf += e_int * (i_cv + i2_w + 0.5)
+                for buf in east_bufs:
+                    buf += e_int * (i_cv + i2_w + 1.5)
 
             # Computing: stresses = Eu @ T + Ed
             q_sw  = np.einsum('ijko,jko->ijk', self.Eu[0, :-1, :-1, self.inds_sw],  t_sw)  + self.Ed[0, :-1, :-1, self.inds_sw, 0]
@@ -447,6 +524,12 @@ class AnisotropicConductivity(PropertySolver):
         del self.Kmat, self.Eu, self.Ed, self.mpfa12x12, self.kf, self.Td, self.not_dir_x, self.not_dir_y, self.not_dir_z
 
         self.q /= 8 * self.ws.voxel_length
+
+        if affine_p:
+            # returned field is the total temperature: affine ramp plus the
+            # periodic fluctuation
+            self.T = self.T + self.affine_g.reshape(
+                (self.len_x, self.len_y, self.len_z), order='F')
 
     def compute_effective_coefficient(self):
 

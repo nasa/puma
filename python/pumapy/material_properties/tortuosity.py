@@ -13,7 +13,11 @@ def compute_continuum_tortuosity(workspace, cutoff, direction, side_bc='p',
         :type cutoff: (int, int)
         :param direction: direction for solve ('x','y', or 'z')
         :type direction: string
-        :param side_bc: side boundary conditions (string) can be symmetric ('s') or periodic ('p')
+        :param side_bc: side boundary conditions (string) can be symmetric ('s') or periodic ('p'); the two values
+            select the same loading ensembles as compute_thermal_conductivity ('p' computes the affine-periodic
+            effective property, 's' the plate sandwich response). Under 'p' the returned concentration field in
+            solid (zero-diffusivity) cells is a gauge artifact of the periodic lifting and should be masked when
+            visualized
         :type side_bc: string
         :param tolerance: tolerance for iterative solver
         :type tolerance: float

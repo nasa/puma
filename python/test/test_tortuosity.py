@@ -22,6 +22,14 @@ class TestTortuosity(unittest.TestCase):
         self.ws_channel_z.matrix[[0, -1]] = 1
         self.ws_channel_z.matrix[:, [0, -1]] = 1
 
+    def test_channel_x_periodic_default(self):
+        # the public default side_bc='p' is the affine-periodic ensemble:
+        # the straight void channel stays exact with finite fields
+        n_eff, _, _, C = puma.compute_continuum_tortuosity(self.ws_channel_x, (0, 0), 'x',
+                                                           solver_type='direct', matrix_free=False)
+        np.testing.assert_array_almost_equal(n_eff[0], 1, decimal=8)
+        self.assertTrue(np.all(np.isfinite(C)))
+
     def test_channel_x(self):
         n_eff, _, _, _ = puma.compute_continuum_tortuosity(self.ws_channel_x, (0, 0), 'x', side_bc='s',
                                                            solver_type='direct', matrix_free=False)
