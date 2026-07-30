@@ -968,6 +968,101 @@ class TestElasticityFixes(unittest.TestCase):
         self.assertFalse(np.allclose(u[0, 0, 0], u[-1, -1, -1]),
                          "Element (0,0,0) displacement should differ from last element")
 
+    def test_fe_field_load_convention(self):
+        # returned fields correspond to a unit displacement drop across the
+        # domain: u is the total nodal displacement with zero-mean
+        # fluctuation gauges, stresses match the scaled load
+        dims = (4, 5, 6)
+
+        def ramp(a):
+            shape = [1, 1, 1]
+            shape[a] = dims[a]
+            return np.arange(dims[a], dtype=float).reshape(shape)
+
+        # homogeneous fully coupled tensor over all six directions
+        C = np.diag([10.0, 11.0, 12.0, 8.0, 9.0, 7.0])
+        C[np.triu_indices(6, 1)] = 0.3
+        C = np.triu(C) + np.triu(C, 1).T
+        C_eng = C.copy()
+        for i in (3, 4, 5):
+            C_eng[i, i] /= 2
+        em = puma.experimental.ElasticityMap()
+        em.add_material((1, 1), *C[np.triu_indices(6)])
+        pairs = {3: (1, 2), 4: (0, 2), 5: (0, 1)}
+        for axis, d in enumerate(['x', 'y', 'z', 'yz', 'xz', 'xy']):
+            with self.subTest(direction=d):
+                ws = puma.Workspace.from_shape_value(dims, 1)
+                ws.voxel_length = 1.0
+                Ceff, u, s, t = puma.experimental.compute_elasticity(ws, em, d, 'p', solver_type='direct', method='fe')
+                np.testing.assert_allclose(Ceff, C[:, axis], rtol=1e-9, atol=1e-12)
+                exp_u = np.zeros(dims + (3,))
+                if axis < 3:
+                    scale = 1.0 / dims[axis]
+                    exp_u[..., axis] = np.broadcast_to(scale * ramp(axis), dims)
+                else:
+                    ca, cb = pairs[axis]
+                    scale = 1.0 / dims[ca] + 1.0 / dims[cb]
+                    exp_u[..., ca] = np.broadcast_to(0.5 * scale * ramp(cb), dims)
+                    exp_u[..., cb] = np.broadcast_to(0.5 * scale * ramp(ca), dims)
+                np.testing.assert_allclose(u, exp_u, atol=1e-12)
+                mean_st = [np.mean(s[..., i]) for i in range(3)] + [np.mean(t[..., i]) for i in range(3)]
+                np.testing.assert_allclose(mean_st, C_eng[:, axis] * scale, rtol=1e-9, atol=1e-12)
+
+        # voxel length enters the stresses only
+        ws = puma.Workspace.from_shape_value(dims, 1)
+        ws.voxel_length = 2.0
+        Ceff, u, s, t = puma.experimental.compute_elasticity(ws, em, 'y', 'p', solver_type='direct', method='fe')
+        np.testing.assert_allclose(np.mean(s[..., 1]) * dims[1] * 2.0, Ceff[1], rtol=1e-9)
+        np.testing.assert_allclose(u[..., 1], np.broadcast_to(ramp(1) / dims[1], dims), atol=1e-12)
+
+        # exact series x-laminate under the x load: constant sigma_xx, layer
+        # strains follow the inverse uniaxial moduli (pins the normal-mode
+        # fluctuation sign)
+        em2 = puma.experimental.ElasticityMap()
+        em2.add_isotropic_material((1, 1), 200, 0.3)
+        em2.add_isotropic_material((2, 2), 50, 0.25)
+        ws = puma.Workspace.from_shape_value(dims, 1)
+        ws.voxel_length = 1.0
+        ws[2:, :] = 2
+        Ceff, u, s, t = puma.experimental.compute_elasticity(ws, em2, 'x', 'p', solver_type='direct', method='fe')
+        nx = dims[0]
+        C11 = np.where(np.arange(nx) < 2, 200 * 0.7 / (1.3 * 0.4), 50 * 0.75 / (1.25 * 0.5))
+        C11_reuss = nx / np.sum(1.0 / C11)
+        sig = C11_reuss / nx
+        np.testing.assert_allclose(Ceff[0], C11_reuss, rtol=1e-9)
+        np.testing.assert_allclose(s[..., 0], sig, rtol=1e-9)
+        prof = np.concatenate(([0.0], np.cumsum(sig / C11)))[:nx]
+        prof += np.mean(np.arange(nx) / nx - prof)
+        np.testing.assert_allclose(u[..., 0], np.broadcast_to(prof.reshape(-1, 1, 1), dims), atol=1e-12)
+        np.testing.assert_allclose(u[..., 1], 0, atol=1e-12)
+        np.testing.assert_allclose(u[..., 2], 0, atol=1e-12)
+
+        # exact anti-plane z-laminate under the xz load: constant shear
+        # stress, layer slopes follow the inverse shear moduli (pins the
+        # shear-mode fluctuation sign and the pair mapping)
+        em3 = puma.experimental.ElasticityMap()
+        em3.add_isotropic_material((1, 1), 10, 0.25)
+        em3.add_isotropic_material((2, 2), 2, 0.25)
+        ws = puma.Workspace.from_shape_value(dims, 1)
+        ws.voxel_length = 1.0
+        ws[:, :, 3:] = 2
+        Ceff, u, s, t = puma.experimental.compute_elasticity(ws, em3, 'xz', 'p', solver_type='direct', method='fe')
+        nz = dims[2]
+        G = np.where(np.arange(nz) < 3, 10 / 2.5, 2 / 2.5)
+        G_reuss = nz / np.sum(1.0 / G)
+        gam = 1.0 / dims[0] + 1.0 / nz
+        tau = G_reuss * gam
+        np.testing.assert_allclose(Ceff[4], 2 * G_reuss, rtol=1e-9)
+        np.testing.assert_allclose(t[..., 1], tau, rtol=1e-9)
+        np.testing.assert_allclose(s, 0, atol=1e-9)
+        np.testing.assert_allclose(t[..., 0], 0, atol=1e-9)
+        np.testing.assert_allclose(t[..., 2], 0, atol=1e-9)
+        prof = np.concatenate(([0.0], np.cumsum(tau / G - 0.5 * gam)))[:nz]
+        prof += np.mean(0.5 * gam * np.arange(nz) - prof)
+        np.testing.assert_allclose(u[..., 0], np.broadcast_to(prof.reshape(1, 1, -1), dims), atol=1e-12)
+        np.testing.assert_allclose(u[..., 2], np.broadcast_to(0.5 * gam * ramp(0), dims), atol=1e-12)
+        np.testing.assert_allclose(u[..., 1], 0, atol=1e-12)
+
     def test_orient_ti_ortho_match_full_tensor(self):
         E_a, E_t, nu_a, nu_t, G_a = 200, 150, 0.23, 0.3, 50
         G_t = E_t / (2 * (1 + nu_t))

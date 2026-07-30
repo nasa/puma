@@ -44,6 +44,16 @@ def compute_elasticity(workspace, elast_map, direction, side_bc='p', tolerance=1
         :return: elasticity, displacement field, direct stresses (sigma xx, yy, zz), shear stresses (tau yz, xz, xy)
         :rtype: ((float, float, float, float, float, float), numpy.ndarray, numpy.ndarray, numpy.ndarray)
 
+        Both methods return the total displacement (affine ramp plus
+        periodic fluctuation) and engineering stresses for a unit
+        displacement drop across the domain; under 'p' the shear modes
+        split the engineering shear evenly between the two coupled
+        components. Gauges and sample points differ between methods (FE
+        zero-mean nodal, finite volume pinned-cell cell-centered), so
+        compare fields up to a rigid translation; stresses are gauge
+        invariant. Values in zero-stiffness cells are nonphysical, and
+        exact zero stiffnesses can make the FE 'direct' solve singular.
+
         :Example:
         >>> import pumapy as puma
         >>> ws = puma.Workspace.from_shape_value((20, 20, 20), 1)

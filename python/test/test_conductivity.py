@@ -830,7 +830,8 @@ class TestFiniteElementAnisotropicTC(unittest.TestCase):
             np.testing.assert_allclose(keff, Kexp[:, i], rtol=1e-12, atol=1e-12)
 
     def test_flux_physical_units(self):
-        # returned flux scales as 1/voxel_length; keff is voxel-length invariant
+        # returned flux is for the unit drop across the domain, so it scales
+        # as 1/(N_axis*voxel_length); keff is voxel-length invariant
         ws = puma.Workspace.from_array(np.ones((self.X, self.Y, self.Z)))
         ws.voxel_length = 1.0
         cond_map = puma.AnisotropicConductivityMap()
@@ -840,8 +841,51 @@ class TestFiniteElementAnisotropicTC(unittest.TestCase):
         keff2, T, q2 = puma.compute_thermal_conductivity(ws, cond_map, 'x', solver_type='direct', method='fe')
         np.testing.assert_allclose(keff1, [2.5, 0, 0], rtol=1e-12, atol=1e-12)
         np.testing.assert_allclose(keff2, keff1, rtol=1e-12, atol=1e-12)
-        np.testing.assert_allclose(np.mean(q1[..., 0]), 2.5, rtol=1e-12)
-        np.testing.assert_allclose(np.mean(q2[..., 0]), 1.25, rtol=1e-12)
+        np.testing.assert_allclose(np.mean(q1[..., 0]), 2.5 / self.X, rtol=1e-12)
+        np.testing.assert_allclose(np.mean(q2[..., 0]), 1.25 / self.X, rtol=1e-12)
+
+    def test_fe_field_load_convention(self):
+        # returned fields correspond to a unit temperature drop across the
+        # loaded axis: T is the total nodal temperature with a zero-mean
+        # fluctuation gauge and mean(q_axis)*N_axis*voxel_length == keff
+        dims = (6, 8, 10)
+        cond_map = puma.AnisotropicConductivityMap()
+        cond_map.add_isotropic_material((1, 1), 2.5)
+        for axis, d in enumerate(['x', 'y', 'z']):
+            with self.subTest(direction=d):
+                ws = puma.Workspace.from_array(np.ones(dims))
+                ws.voxel_length = 1.0
+                keff, T, q = puma.compute_thermal_conductivity(ws, cond_map, d, solver_type='direct', method='fe')
+                np.testing.assert_allclose(keff[axis], 2.5, rtol=1e-12)
+                np.testing.assert_allclose(np.mean(q[..., axis]), 2.5 / dims[axis], rtol=1e-12)
+                shape = [1, 1, 1]
+                shape[axis] = dims[axis]
+                ramp = (np.arange(dims[axis]) / dims[axis]).reshape(shape)
+                np.testing.assert_allclose(T, np.broadcast_to(ramp, dims), atol=1e-12)
+
+        # exact series-laminate nodal temperature profile in each direction
+        # (pins the fluctuation sign and the frame mapping)
+        lam_map = puma.AnisotropicConductivityMap()
+        lam_map.add_isotropic_material((1, 1), 1.0)
+        lam_map.add_isotropic_material((2, 2), 4.0)
+        n = 6
+        ks = n / (3.0 / 1.0 + 3.0 / 4.0)
+        for axis, d in enumerate(['x', 'y', 'z']):
+            with self.subTest(laminate=d):
+                mat = np.ones((n, n, n), dtype=np.uint16)
+                sl = [slice(None)] * 3
+                sl[axis] = slice(3, None)
+                mat[tuple(sl)] = 2
+                ws = puma.Workspace.from_array(mat)
+                ws.voxel_length = 1.0
+                keff, T, q = puma.compute_thermal_conductivity(ws, lam_map, d, solver_type='direct', method='fe')
+                np.testing.assert_allclose(keff[axis], ks, rtol=1e-12)
+                slopes = np.where(np.arange(n) < 3, ks / n / 1.0, ks / n / 4.0)
+                nodal = np.concatenate(([0.0], np.cumsum(slopes)))[:n]
+                nodal += np.mean(np.arange(n) / n - nodal)
+                shape = [1, 1, 1]
+                shape[axis] = n
+                np.testing.assert_allclose(T, np.broadcast_to(nodal.reshape(shape), (n, n, n)), atol=1e-12)
 
     def test_artfib50_orient_prescribed_bc(self):
         ws = puma.import_vti(os.path.join(test_dir, "testdata", "artifib.vtk"))

@@ -291,6 +291,30 @@ class ElasticityFE(PropertySolver):
         # fields and internals stay in engineering units
         if self.axis >= 3:
             self.Ceff[self.axis] *= 2
+
+        # total nodal fields for a unit drop across the domain (finite volume
+        # convention): normal modes ramp the loaded component, shear modes
+        # split the engineering shear between the two coupled components;
+        # fluctuations gauged to zero mean. Ceff stays as computed above.
+        dims = (self.len_x, self.len_y, self.len_z)
+        ramps = []
+        for a in range(3):
+            shape = [1, 1, 1]
+            shape[a] = dims[a]
+            ramps.append(np.arange(dims[a], dtype=float).reshape(shape))
+        self.u -= self.u.mean(axis=(0, 1, 2))
+        self.u *= -1.0
+        if self.axis < 3:
+            scale = 1.0 / dims[self.axis]
+            self.u[:, :, :, self.axis] += ramps[self.axis]
+        else:
+            ca, cb = ((1, 2), (0, 2), (0, 1))[self.axis - 3]
+            scale = 1.0 / dims[ca] + 1.0 / dims[cb]
+            self.u[:, :, :, ca] += 0.5 * ramps[cb]
+            self.u[:, :, :, cb] += 0.5 * ramps[ca]
+        self.u *= scale
+        self.s *= scale / self.voxlength
+        self.t *= scale / self.voxlength
         print("Done")
 
     def create_element_matrices(self, onlyB):

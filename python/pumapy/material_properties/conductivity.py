@@ -63,16 +63,14 @@ def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', pr
         :return: thermal conductivity, temperature field, flux
         :rtype: ((float, float, float), numpy.ndarray, numpy.ndarray)
 
-        For method='fe', the returned temperature field is the raw periodic
-        fluctuation rather than the total temperature field; the finite
-        volume solvers instead return the total field under direction-'p'
-        (the affine ramp plus the fluctuation), where values in
-        zero-conductivity cells are a gauge artifact of the lifting and
-        carry no physics. The periodic FE system also has a constant null
-        mode, so direct solves may return this fluctuation with an
-        arbitrary additive offset. These representation choices do not
-        affect the effective conductivity or flux, which are computed
-        consistently from field gradients.
+        In direction mode, all methods return the total temperature (affine
+        ramp plus periodic fluctuation) and the flux for a unit temperature
+        drop across the loaded axis. Gauges and sample points differ
+        between methods (FE zero-mean nodal, finite volume pinned-cell
+        cell-centered), so compare fields up to an additive constant;
+        fluxes are gauge invariant. Values in zero-conductivity cells are
+        nonphysical, and exact zero conductivities can make the FE 'direct'
+        solve singular.
 
         :Example:
         >>> import pumapy as puma
@@ -191,16 +189,14 @@ def compute_electrical_conductivity(workspace, cond_map, direction, side_bc='p',
         :return: electrical conductivity, potential field, flux
         :rtype: ((float, float, float), numpy.ndarray, numpy.ndarray)
 
-        For method='fe', the returned potential field is the raw periodic
-        fluctuation rather than the total potential field; the finite
-        volume solvers instead return the total field under direction-'p'
-        (the affine ramp plus the fluctuation), where values in
-        zero-conductivity cells are a gauge artifact of the lifting and
-        carry no physics. The periodic FE system also has a constant null
-        mode, so direct solves may return this fluctuation with an
-        arbitrary additive offset. These representation choices do not
-        affect the effective conductivity or flux, which are computed
-        consistently from field gradients.
+        In direction mode, all methods return the total potential (affine
+        ramp plus periodic fluctuation) and the current density for a unit
+        potential drop across the loaded axis. Gauges and sample points
+        differ between methods (FE zero-mean nodal, finite volume
+        pinned-cell cell-centered), so compare fields up to an additive
+        constant; current densities are gauge invariant. Values in
+        zero-conductivity cells are nonphysical, and exact zero
+        conductivities can make the FE 'direct' solve singular.
     """
     return compute_thermal_conductivity(workspace, cond_map, direction, side_bc, prescribed_bc, tolerance, maxiter,
                                         solver_type, display_iter, method, matrix_free)

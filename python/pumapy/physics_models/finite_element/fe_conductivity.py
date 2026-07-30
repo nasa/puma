@@ -209,6 +209,18 @@ class ConductivityFE(PropertySolver):
                 for j in range(self.len_x):
                     self.T[j, i, k] = self.x[i + j * self.len_y + k * self.len_x * self.len_y]
 
+        # total nodal temperature for a unit drop across the domain: ramp along
+        # the loaded axis plus the fluctuation gauged to zero mean; the flux
+        # recovery below uses the raw solution vector, not this field
+        n_axis = (self.len_x, self.len_y, self.len_z)[self.axis]
+        shape = [1, 1, 1]
+        shape[self.axis] = n_axis
+        ramp = np.arange(n_axis, dtype=float).reshape(shape)
+        self.T -= self.T.mean()
+        self.T *= -1.0
+        self.T += ramp
+        self.T /= n_axis
+
         t = np.zeros(8, dtype=float)
         if self.axis == 0:
             t[[1, 2, 5, 6]] = 1
@@ -239,8 +251,8 @@ class ConductivityFE(PropertySolver):
 
         self.keff = [self.q[:, :, :, 0].sum() / self.nElems, self.q[:, :, :, 1].sum() / self.nElems, self.q[:, :, :, 2].sum() / self.nElems]
 
-        # flux in physical units (keff is voxel-length invariant and stays as computed)
-        self.q /= self.voxlength
+        # flux for the unit domain drop in physical units (keff stays as computed)
+        self.q /= n_axis * self.voxlength
         print("Done")
 
     def create_element_matrices(self, onlyB):
