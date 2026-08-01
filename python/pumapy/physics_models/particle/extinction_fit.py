@@ -15,12 +15,15 @@ def _fit_single_direction_impl(ray_distances, voxel_length, *,
                                export_pathname=None, title=''):
     """Fit ``exp(-beta * x)`` to a 1-D ray-distance distribution.
 
-    ``ray_distances`` is a 1-D array in voxel units. Non-finite entries
-    (``np.inf`` / ``np.nan``) are dropped before histogramming
-    (conditional-on-hit). A mixed finite/non-finite input emits a
-    warning carrying the dropped fraction; an all-non-finite input
-    raises ``ValueError``. The fitted beta is divided by ``voxel_length``
-    before being returned, so the result is in inverse physical units.
+    ``ray_distances`` is a 1-D array in voxel units with ``np.inf``
+    marking a ray that never hit solid. An input consisting entirely of
+    ``np.inf`` is a transparent direction: beta = 0 is returned with a
+    warning and no plot is saved. Mixed finite/non-finite inputs drop
+    the non-finite entries before histogramming (conditional-on-hit)
+    with a warning carrying the dropped fraction; any other
+    all-non-finite input raises ``ValueError``. The fitted beta is
+    divided by ``voxel_length`` before being returned, so the result is
+    in inverse physical units.
     """
     arr = np.asarray(ray_distances, dtype=float)
     if arr.ndim != 1:
@@ -33,11 +36,21 @@ def _fit_single_direction_impl(ray_distances, voxel_length, *,
             "ray_distances must contain at least one value."
         )
 
+    if np.isposinf(arr).all():
+        note = "; no attenuation plot is saved" if export_pathname is not None else ""
+        print_warning(
+            "None of the sampled rays hit a solid voxel along this "
+            "direction: returning beta = 0 (no measured extinction). "
+            "Increase sources_number if the medium is only partially "
+            "transparent along it{}.".format(note)
+        )
+        return 0.0, 0.0
+
     finite = arr[np.isfinite(arr)]
     if finite.size == 0:
         raise ValueError(
-            "No finite ray distances were provided; no rays hit a solid "
-            "voxel along this direction."
+            "ray_distances contains no finite values and is not the "
+            "all-positive-infinity no-hit case; the input is invalid."
         )
 
     if (finite < 0.0).any():

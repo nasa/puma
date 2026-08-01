@@ -112,7 +112,9 @@ def compute_radiation_axial(workspace, void_cutoff, direction, sources_number,
             standard deviation, and the 1-D length-N array of ray distances in
             voxel units (with np.inf for sources whose slice never hits a solid
             voxel). N equals sources_number unless the void phase has fewer
-            voxels, in which case it falls back to all of them.
+            voxels, in which case it falls back to all of them. A direction
+            along which no sampled ray hits solid returns beta = 0 with zero
+            standard deviation and a warning (and saves no plot).
         :rtype: (float, float, numpy.ndarray)
 
         :Example:

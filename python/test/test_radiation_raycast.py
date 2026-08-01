@@ -141,6 +141,19 @@ class TestAxialRadiation(unittest.TestCase):
         unique = np.unique(solver.source_locations, axis=0)
         np.testing.assert_equal(unique.shape, solver.source_locations.shape)
 
+    def test_transparent_direction_returns_zero_beta(self):
+        # solid wall at y=0 only: casting 'x' never hits and must report
+        # beta = 0 with all-positive-infinity distances, not raise
+        ws = puma.Workspace.from_array(np.zeros((10, 8, 6), dtype=np.uint16))
+        ws.matrix[:, 0, :] = 1
+        beta, beta_std, rays = puma.experimental.compute_radiation_axial(
+            ws, (0, 0), 'x', 50, random_seed=0)
+        self.assertEqual((beta, beta_std), (0.0, 0.0))
+        self.assertTrue(np.isposinf(rays).all())
+        beta_y, _, _ = puma.experimental.compute_radiation_axial(
+            ws, (0, 0), 'y', 50, random_seed=0)
+        self.assertTrue(np.isfinite(beta_y) and beta_y > 0)
+
 
 class TestAxialRayCastingPrimitive(unittest.TestCase):
 
@@ -179,9 +192,19 @@ class TestExtinctionFitPrimitive(unittest.TestCase):
         self.assertGreater(beta, 45000)
         self.assertLess(beta, 55000)
 
-    def test_all_inf_raises(self):
+    def test_all_posinf_returns_zero_beta(self):
+        # the tracer's no-hit sentinel: a fully transparent direction
+        with patch('pumapy.physics_models.particle.extinction_fit.print_warning') as mock_warn:
+            beta, beta_std = _fit_single_direction_impl(np.full(10, np.inf), voxel_length=1.0)
+        mock_warn.assert_called_once()
+        self.assertEqual((beta, beta_std), (0.0, 0.0))
+
+    def test_invalid_all_nonfinite_raises(self):
+        # NaN or negative infinity are corrupt inputs, not no-hit sentinels
         with self.assertRaises(ValueError):
-            _fit_single_direction_impl(np.full(10, np.inf), voxel_length=1.0)
+            _fit_single_direction_impl(np.full(10, np.nan), voxel_length=1.0)
+        with self.assertRaises(ValueError):
+            _fit_single_direction_impl(np.full(10, -np.inf), voxel_length=1.0)
 
     def test_mixed_inf_warns_and_fits(self):
         rng = np.random.default_rng(42)
