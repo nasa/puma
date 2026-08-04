@@ -88,23 +88,27 @@ class SphericalRadiationSolver:
         simulation.expand_sources()
 
         rays_distances = simulation.rays_distances
-        max_distance = float(np.sqrt(self.X ** 2 + self.Y ** 2 + self.Z ** 2))
         per_axis_curves = []
         for dim in range(3):
             finite = rays_distances[:, dim][np.isfinite(rays_distances[:, dim])]
+            # support derived from the data, matching the axial fitter (walks
+            # accumulate up to twice the domain diagonal)
+            support = float(finite.max()) * 1.01
+            if support <= 0.0:
+                support = 1.0
             bins, midpoints, exp_curve_rays, beta_voxels, beta_std_voxels = (
-                _compute_curves_and_fit(finite, max_distance, self.bin_density)
+                _compute_curves_and_fit(finite, support, self.bin_density)
             )
             self.beta[dim] = beta_voxels / self.workspace.voxel_length
             self.beta_std[dim] = beta_std_voxels / self.workspace.voxel_length
             per_axis_curves.append((bins, midpoints, exp_curve_rays, beta_voxels))
 
         if self.export_pathname is not None:
-            self._render_three_panel_plot(per_axis_curves, max_distance)
+            self._render_three_panel_plot(per_axis_curves)
 
         return rays_distances
 
-    def _render_three_panel_plot(self, per_axis_curves, max_distance):
+    def _render_three_panel_plot(self, per_axis_curves):
         dirs = ['x', 'y', 'z']
         fig, ax = plt.subplots(1, 3, figsize=(13, 4))
         fig.tight_layout(pad=4, w_pad=3, h_pad=0)
@@ -113,7 +117,7 @@ class SphericalRadiationSolver:
             exp_curve_fit = np.exp(-beta_voxels * bins)
             ax[dim].plot(midpoints, exp_curve_rays, 'k-', label="Ray lengths " + dirs[dim])
             ax[dim].plot(bins, exp_curve_fit, 'r-', label="Exp. fit " + dirs[dim])
-            ax[dim].set_xlim(0, 0.7 * max_distance)
+            ax[dim].set_xlim(0, 0.7 * bins[-1])
             ax[dim].set_ylim(0, 1)
             ax[dim].set_aspect(1.0 / ax[dim].get_data_ratio())
             ax[dim].set_xlabel("Ray length (voxels)")

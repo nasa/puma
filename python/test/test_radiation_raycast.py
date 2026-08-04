@@ -5,7 +5,8 @@ import pumapy as puma
 
 from pumapy.physics_models.particle.axial_raycasting import AxialRayCasting
 from pumapy.physics_models.particle.radiation_solver import AxialRadiationSolver
-from pumapy.physics_models.particle.extinction_fit import _fit_single_direction_impl
+from pumapy.physics_models.particle.extinction_fit import (_fit_single_direction_impl,
+                                                           _compute_curves_and_fit)
 
 
 class TestRadiation(unittest.TestCase):
@@ -50,6 +51,22 @@ class TestRadiation(unittest.TestCase):
         beta, beta_std, rays = puma.experimental.compute_radiation(ws, (5, 10), 4, 20)
         self.assertTrue(np.all(np.isfinite(beta)))
         self.assertTrue(np.all(np.asarray(beta) >= 0))
+
+    def test_spherical_fit_uses_data_driven_support(self):
+        # thin medium: distances exceed the domain diagonal on every axis and
+        # the public fit must match the full-support refit of its own data
+        rng = np.random.default_rng(3)
+        ws = puma.Workspace.from_array((rng.random((40, 40, 40)) < 0.015).astype(np.uint16))
+        beta, beta_std, rays = puma.experimental.compute_radiation(
+            ws, (0, 0), 20, 200, boundary_behavior=1, random_seed=0)
+        diag = float(np.sqrt(3.0) * 40.0)
+        for dim in range(3):
+            finite = rays[:, dim][np.isfinite(rays[:, dim])]
+            self.assertGreater(float(finite.max()), diag)
+            _, _, _, b_ref, b_std_ref = _compute_curves_and_fit(
+                finite, float(finite.max()) * 1.01, 10000)
+            np.testing.assert_allclose(beta[dim], b_ref / ws.voxel_length, rtol=1e-9)
+            np.testing.assert_allclose(beta_std[dim], b_std_ref / ws.voxel_length, rtol=1e-9)
 
 
 class TestAxialRadiation(unittest.TestCase):
@@ -205,6 +222,18 @@ class TestExtinctionFitPrimitive(unittest.TestCase):
             _fit_single_direction_impl(np.full(10, np.nan), voxel_length=1.0)
         with self.assertRaises(ValueError):
             _fit_single_direction_impl(np.full(10, -np.inf), voxel_length=1.0)
+
+    def test_support_truncation_inflates_beta(self):
+        # a support clipped below the data range drops the free-path tail and
+        # inflates the fitted rate; the data-driven support recovers it
+        rng = np.random.default_rng(7)
+        diag = float(np.sqrt(3.0) * 40.0)
+        samples = rng.exponential(scale=0.7 * diag, size=200000)
+        _, _, _, b_trunc, _ = _compute_curves_and_fit(samples[samples < diag], diag, 10000)
+        _, _, _, b_full, _ = _compute_curves_and_fit(samples, float(samples.max()) * 1.01, 10000)
+        true_rate = 1.0 / (0.7 * diag)
+        self.assertGreater(b_trunc / true_rate, 1.4)
+        self.assertLess(abs(b_full / true_rate - 1.0), 0.05)
 
     def test_mixed_inf_warns_and_fits(self):
         rng = np.random.default_rng(42)

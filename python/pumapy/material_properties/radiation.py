@@ -58,6 +58,17 @@ def compute_radiation(workspace, void_cutoff, sources_number, particles_number,
             back to all of them.
         :rtype: (list, list, numpy.ndarray)
 
+        Distance convention: each recorded value is the per-axis accumulated
+        projection of a walk starting at the source-voxel center; walks stop
+        when their total travel reaches twice the domain diagonal (the final
+        step can overshoot slightly). The fit support is derived from the
+        data. Boundary-killed (boundary_behavior=0) and cap-terminated walks
+        enter the fit as if they were collisions: the estimator is not
+        censor-aware, so betas on very optically thin media remain biased.
+        The axial solver uses a different ray ensemble and distance origin
+        (whole voxels from the source voxel, 0.5 voxel longer on an
+        axis-aligned ray), so the two betas are not directly interchangeable.
+
         :Example:
         >>> import pumapy as puma
         >>> ws_fiberform = puma.import_3Dtiff(puma.path_to_example_file("200_fiberform.tif"), 0.65e-6)
@@ -114,7 +125,11 @@ def compute_radiation_axial(workspace, void_cutoff, direction, sources_number,
             voxel). N equals sources_number unless the void phase has fewer
             voxels, in which case it falls back to all of them. A direction
             along which no sampled ray hits solid returns beta = 0 with zero
-            standard deviation and a warning (and saves no plot).
+            standard deviation and a warning (and saves no plot). Distances
+            count whole voxels from the source voxel; the spherical solver
+            measures per-axis projections from voxel centers instead, so the
+            two betas are different conventions and not directly
+            interchangeable.
         :rtype: (float, float, numpy.ndarray)
 
         :Example:
