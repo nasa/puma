@@ -20,8 +20,9 @@ def compute_permeability(workspace, solid_cutoff, direction='xyz', tol=1e-8, max
         :type workspace: pumapy.Workspace
         :param solid_cutoff: specify the solid phase
         :type solid_cutoff: (int, int)
-        :param direction: direction for solve ('xyz','x','y','z'). Note that if solver_type="direct", then the direction
-            is considered as "xyz" automatically because there is no need to invert the A sparse matrix multiple times
+        :param direction: direction for solve ('xyz','x','y','z', case-insensitive; any other value raises). Note that
+            if solver_type="direct", then the direction is considered as "xyz" automatically because there is no need
+            to invert the A sparse matrix multiple times
         :type direction: str
         :param tol: tolerance for iterative solver
         :type tol: float

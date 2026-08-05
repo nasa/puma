@@ -15,12 +15,23 @@ from pumapy.utilities.generic_checks import estimate_max_memory
 from scipy.sparse import coo_matrix, diags
 from scipy.sparse.linalg import LinearOperator
 import numpy as np
+import numbers
 
 
 class Permeability(PropertySolver):
 
     def __init__(self, workspace, solid_cutoff, direction, tolerance, maxiter, solver_type, display_iter,
                  matrix_free, preconditioner, output_fields):
+        # validate before any use: the workspace is copied by the base
+        # constructor and the cutoff is consumed by binarize_range below
+        if not isinstance(workspace, Workspace):
+            raise Exception("Workspace must be a puma.Workspace.")
+        if not (isinstance(solid_cutoff, tuple) and len(solid_cutoff) == 2
+                and all(isinstance(c, numbers.Integral) and not isinstance(c, bool)
+                        for c in solid_cutoff)
+                and solid_cutoff[0] <= solid_cutoff[1]):
+            raise Exception("solid_cutoff must be a tuple(int, int) indicating the solid ID range in the workspace.")
+
         allowed_solvers = ['minres', 'direct', 'cg']
         super().__init__(workspace, solver_type, allowed_solvers, tolerance, maxiter, display_iter)
 
@@ -510,12 +521,9 @@ class Permeability(PropertySolver):
         self.ws.log.write_log()
 
     def error_check(self):
-        if not isinstance(self.ws, Workspace):
-            raise Exception("Workspace must be a puma.Workspace.")
-
+        self.direction = str(self.direction).lower()
         if self.direction not in ['xyz', 'x', 'y', 'z']:
-            print_warning("Direction can only be 'xyz', 'x', 'y', 'z', defaulting to 'xyz'")
-            self.direction = 'xyz'
+            raise Exception("Invalid direction, it can only be 'xyz', 'x', 'y', 'z'.")
 
         if self.solver_type == 'minres' and self.preconditioner:
             print_warning("Cannot have the minres solver together with the Jacobi preconditioner "
@@ -533,6 +541,3 @@ class Permeability(PropertySolver):
 
         if compute_volume_fraction(self.ws, (0, 0), display=False) == 0:
             raise Exception("Entire domain is empty - double check the provided cutoff")
-
-        if not (isinstance(self.solid_cutoff, tuple) and len(self.solid_cutoff) == 2 and self.solid_cutoff[0] <= self.solid_cutoff[1]):
-            raise Exception("solid_cutoff must be a tuple(int, int) indicating the solid ID range in the workspace.")
