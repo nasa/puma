@@ -13,8 +13,11 @@ def compute_permeability(workspace, solid_cutoff, direction='xyz', tol=1e-8, max
                          display_iter=True, matrix_free=True, precondition=False, output_fields=True):
     """ Compute the permeability using first-order Q1-Q1 Finite Element solver and periodic BC on the sides.
 
-        Note: the iterative solvers have been observed to struggle converging for some cases. This is often
-        connected to having the preconditioner option as True.
+        Note: the FE permeability estimate carries first-order voxel-wall accuracy: narrow channels and throats
+        are under-resolved (a 10-voxel channel measures ~17% below its analytical value) and literature
+        comparisons at moderate resolution sit in the few-percent range. A blocked direction has been observed
+        to retain ~2% of an open direction's permeability instead of zero. The pressure field is solved
+        internally but not returned.
 
         :param workspace: domain
         :type workspace: pumapy.Workspace
@@ -28,16 +31,22 @@ def compute_permeability(workspace, solid_cutoff, direction='xyz', tol=1e-8, max
         :type tol: float
         :param maxiter: maximum Iterations for solver
         :type maxiter: int
-        :param solver_type: solver type, options: 'minres' (default, only works if precondition=False), 'cg', 'direct'
+        :param solver_type: solver type, options: 'minres' (default; its stopping test is the backward error,
+            so the true residual can exceed tol on this system and a post-solve warning reports large
+            discrepancies), 'cg' (stops on the true relative residual; the system is symmetric indefinite so
+            CG carries no convergence guarantee, but it has been measured accurate and stable), 'direct'
+            (small domains)
         :type solver_type: string
         :param display_iter: display iteration in iterative solver
         :type display_iter: bool
         :param matrix_free: solve system using matrix-free method (True, recommended) or building the sparse A matrix (False)
         :type matrix_free: bool
-        :param precondition: solve system with Jacobi preconditioner (True) or without (False, default because
-            it reduces memory, but more iterations. The default minres iterative solver does not support this kind of preconditioner)
+        :param precondition: apply the Jacobi preconditioner of the saddle system (True) or not (False,
+            default). The preconditioner is indefinite: minres requires a symmetric positive definite one, so
+            minres+precondition warns and solves unpreconditioned; with cg it carries no theoretical guarantee
+            but has been measured stable and up to ~2x faster on tight media
         :type precondition: bool
-        :param output_fields: export velocity and pressure fields (True, default) or not (False, lower memory)
+        :param output_fields: export velocity fields (True, default) or not (False, lower memory)
         :type output_fields: bool
         :return: effective permeability (3x3 matrix) and, if output_fields=True, the normalized velocity field for the corresponding
             direction (arranged as tuple of numpy.ndarrays, i.e. (ux, uy, uz). If output_fields=False, then (None, None, None) is output

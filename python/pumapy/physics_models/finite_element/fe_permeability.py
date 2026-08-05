@@ -526,9 +526,9 @@ class Permeability(PropertySolver):
             raise Exception("Invalid direction, it can only be 'xyz', 'x', 'y', 'z'.")
 
         if self.solver_type == 'minres' and self.preconditioner:
-            print_warning("Cannot have the minres solver together with the Jacobi preconditioner "
-                          "(it leads to an asymmetric matrix), defaulting to cg")
-            self.solver_type = "cg"
+            print_warning("minres requires a symmetric positive definite preconditioner and the "
+                          "saddle-system Jacobi is indefinite; solving minres without preconditioning")
+            self.preconditioner = False
 
         if self.solver_type == 'direct':
             self.direction = 'd'

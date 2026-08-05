@@ -6,7 +6,10 @@ import pumapy as puma
 class TestPermeability(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        # analytical solution
+        # FE regression pins at 100^3 (staggered array = a rotated square
+        # lattice, cylinder radius 10 voxels), not literature anchors: the
+        # Drummond-Tahir continuum values are k_perp = 2.807e-2 and
+        # k_par = 5.630e-2 (-3.4% / -2.6%, the voxel-wall discretization gap)
         cls.ws_an = puma.generate_cylinder_square_array(100, 1. - 2. * np.pi * (0.1 ** 2.))
         cls.ws_an.voxel_length = 1. / cls.ws_an.matrix.shape[0]
         cls.analytical_answer = np.array([[2.71223274e-02, 0., 0.], [0., 2.71223274e-02, 0.], [0., 0., 5.48134246e-02]])
