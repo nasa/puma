@@ -163,6 +163,15 @@ class TestTPMS(unittest.TestCase):
         np.testing.assert_equal(ws.matrix.shape, (100, 100, 100))
         print(ws.porosity())
 
+    def test_tpms_cyclic_invariance(self):
+        # all three nodal equations are invariant under the cyclic axis
+        # permutation (x,y,z) -> (y,z,x): the field must equal its transpose
+        for equation in (0, 1, 2):
+            ws = puma.generate_tpms((48, 48, 48), 0.08, 0.2, equation=equation, segmented=False)
+            a = ws.matrix.astype(float)
+            residual = np.abs(a - np.transpose(a, (1, 2, 0))).max()
+            self.assertLessEqual(residual, 1e-12, "equation={}".format(equation))
+
 
 if __name__ == '__main__':
     unittest.main()

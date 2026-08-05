@@ -30,7 +30,7 @@ def generate(double[:,:,:] matrix, l_x, l_y, l_z, wmin, wmax, qmin, qmax, equati
                 for k in range(len_z):
                     q = q_min + (float(k)/(float(len_z)-1))*(q_max-q_min)
                     w = w_min + (float(k)/(float(len_z)-1))*(w_max-w_min)
-                    matrix[i,j,k] = cos(w * i) * sin(w * j) + cos(w * j) * sin(w * k) + cos(w * k) * cos(w * i) + q
+                    matrix[i,j,k] = cos(w * i) * sin(w * j) + cos(w * j) * sin(w * k) + cos(w * k) * sin(w * i) + q
     elif equation == 2:
         for i in range(len_x):
             sys.stdout.write("\rGenerating TPMS ... {:.1f}% ".format(float(i) / (len_x-1) * 100))
