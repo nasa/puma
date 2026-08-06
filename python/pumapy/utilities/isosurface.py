@@ -125,3 +125,4 @@ class Isosurface:
     def log_output(self):
         self.workspace.log.log_section("Finished Isosurface")
         self.workspace.log.log_line("Number of Triangles: " + str(self.tri_mesh.values.shape[0] / 3.))
+        self.workspace.log.write_log()

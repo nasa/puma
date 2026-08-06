@@ -1,3 +1,5 @@
+import shutil
+import tempfile
 import unittest
 import numpy as np
 import pumapy as puma
@@ -297,6 +299,21 @@ class TestWorkspace(unittest.TestCase):
         ws.orientation = np.zeros((4, 4, 6, 2))  # 4*4*6*2 = 192, divisible by 3
         with self.assertRaises(Exception):
             ws.rotate(37, 'y', reshape=False, apply_to_orientation=True)
+
+class TestLogger(unittest.TestCase):
+
+    def test_unique_log_paths(self):
+        # pid + counter suffix: paths must stay unique within one second
+        prev = puma.settings['log_location']
+        tmp = tempfile.mkdtemp(prefix='pumapy_log_test_')
+        try:
+            puma.settings['log_location'] = tmp
+            paths = [puma.Workspace.from_shape((2, 2, 2)).log.location for _ in range(20)]
+            self.assertEqual(len(set(paths)), 20)
+        finally:
+            puma.settings['log_location'] = prev
+            shutil.rmtree(tmp, ignore_errors=True)
+
 
 if __name__ == '__main__':
     unittest.main()

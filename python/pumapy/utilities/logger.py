@@ -1,10 +1,16 @@
 import datetime
+import itertools
 import os
 import pumapy
 
 
 def print_warning(warning_text):
     print(Colors.WARNING + "WARNING: " + warning_text + Colors.ENDC)
+
+
+# Log filenames carry a 1 s timestamp: the pid + this counter suffix keep
+# concurrent Workspaces from sharing a path.
+_LOG_SEQ = itertools.count()
 
 
 class Colors:
@@ -24,17 +30,19 @@ class Logger:
         self.log = ""
         self.location = pumapy.settings['log_location']
 
-        if not os.path.exists(self.location):
-            try:
-                os.mkdir(self.location)
-            except PermissionError:
-                self.location = ""
-                print_warning("Invalid log location. No log will be generated")
-
+        try:
+            os.makedirs(self.location, exist_ok=True)
+        except OSError:
+            # location "" disables logging (write_log's no-op check)
+            self.location = ""
+            print_warning("Invalid log location. No log will be generated")
+            return
 
         now = datetime.datetime.now()
-        self.location = os.path.join(self.location,
-                                     "pumapy_log_" + now.strftime("%Y-%m-%d_%H;%M;%S") + ".txt")
+        self.location = os.path.join(
+            self.location,
+            "pumapy_log_" + now.strftime("%Y-%m-%d_%H;%M;%S")
+            + "_p{0}_{1}".format(os.getpid(), next(_LOG_SEQ)) + ".txt")
 
     def log_section(self, name):
         self.log += "\n---------------------------- \n" + str(name) + "\n---------------------------- \n"
