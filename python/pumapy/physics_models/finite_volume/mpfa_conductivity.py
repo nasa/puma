@@ -607,6 +607,11 @@ class AnisotropicConductivity(PropertySolver):
         else:
             if not isinstance(self.dirichlet_bc, AnisotropicConductivityBC):
                 raise Exception("If prescribed_bc provided, the object needs to be a puma.AnisotropicConductivityBC object.")
+            faces = (self.dirichlet_bc.xfaces, self.dirichlet_bc.yfaces, self.dirichlet_bc.zfaces)
+            if any(np.isinf(f).any() for f in faces):
+                raise Exception("prescribed_bc values must be finite temperatures (np.nan marks unset vertices).")
+            if not any(np.isfinite(f).any() for f in faces):
+                raise Exception("prescribed_bc has no set values: assign at least one face vertex temperature.")
 
         if self.tolerance > 1e-4:
             print_warning(f"{self.tolerance} tolerance value is large. 1e-4 or smaller is recommended")

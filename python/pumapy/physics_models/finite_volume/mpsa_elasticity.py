@@ -935,7 +935,8 @@ class Elasticity(PropertySolver):
 
     def log_output(self):
         self.ws.log.log_section("Finished Elasticity Calculation")
-        self.ws.log.log_line("Elasticity: " + "[" + str(self.Ceff) + "]")
+        if self.Ceff is not None:
+            self.ws.log.log_line("Elasticity: " + "[" + str(self.Ceff) + "]")
         self.ws.log.log_line("Solver Time: " + str(self.solve_time))
         self.ws.log.write_log()
 
@@ -971,5 +972,10 @@ class Elasticity(PropertySolver):
         else:
             if not isinstance(self.dirichlet_bc, ElasticityBC):
                 raise Exception("For compute_stress_analysis function, dirichlet_bc needs to be a puma.ElasticityBC object.")
+            faces = (self.dirichlet_bc.xfaces, self.dirichlet_bc.yfaces, self.dirichlet_bc.zfaces)
+            if any(np.isinf(f).any() for f in faces):
+                raise Exception("prescribed_bc values must be finite displacements (np.nan marks unset components).")
+            if not any(np.isfinite(f).any() for f in faces):
+                raise Exception("prescribed_bc has no set values: assign at least one face vertex displacement component.")
 
         self.side_bc = normalize_side_bc(self.side_bc)

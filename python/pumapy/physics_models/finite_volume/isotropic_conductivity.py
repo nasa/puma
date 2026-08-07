@@ -494,6 +494,10 @@ class IsotropicConductivity(PropertySolver):
         else:
             if not isinstance(self.prescribed_bc, IsotropicConductivityBC):
                 raise Exception("If prescribed_bc provided, the object needs to be a puma.IsotropicConductivityBC object.")
+            if np.isnan(self.prescribed_bc.dirichlet).any() or np.isneginf(self.prescribed_bc.dirichlet).any():
+                raise Exception("prescribed_bc values must be finite temperatures (np.inf marks unset voxels).")
+            if not np.isfinite(self.prescribed_bc.dirichlet).any():
+                raise Exception("prescribed_bc has no set values: assign at least one dirichlet temperature.")
 
         if self.tolerance > 1e-4:
             print_warning(f"{self.tolerance} tolerance value is large. 1e-4 or smaller is recommended")

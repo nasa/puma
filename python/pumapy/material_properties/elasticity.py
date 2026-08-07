@@ -25,7 +25,7 @@ def compute_elasticity(workspace, elast_map, direction, side_bc='p', tolerance=1
             faces with symmetric side faces). Heterogeneous results legitimately differ between the two ensembles.
         :type side_bc: string
         :param tolerance: tolerance for iterative solver
-        :type: tolerance: float
+        :type tolerance: float
         :param maxiter: maximum Iterations for solver
         :type maxiter: int
         :param solver_type: solver type (default: 'cg' for method='fe', 'bicgstab' for method='fv').
@@ -126,21 +126,24 @@ def compute_stress_analysis(workspace, elast_map, prescribed_bc, side_bc='p', to
             face vertex grid per displacement component; the solver interpolates them to the sub-face continuity
             points and continues the field across prescribed boundaries by data reflection. Ghost cells carrying a
             valid prescribed continuation take the adjacent cell's material and orientation unchanged in the global
-            frame. Unset (NaN) components keep the side_bc semantics below, so with every face fully prescribed the
-            result is independent of side_bc.
+            frame. Unset (NaN) components keep the side_bc closure below (symmetry/roller under 's', periodic wrap
+            under 'p'; an unset face is not a traction-free surface), so with every face fully prescribed the
+            result is independent of side_bc. At least one component must be set; well-posedness additionally
+            requires enough prescribed constraints to remove the rigid-body modes (e.g. one fully prescribed
+            face), which is not verified.
         :type prescribed_bc: pumapy.ElasticityBC
         :param side_bc: side boundary conditions can be symmetric ('s') or periodic ('p'). Governs only faces
             (and components) left unset in prescribed_bc.
         :type side_bc: string
         :param tolerance: tolerance for iterative solver
-        :type: tolerance: float
+        :type tolerance: float
         :param maxiter: maximum Iterations for solver
         :type maxiter: int
-        :param solver_type: solver type, options: 'gmres' (default), 'bicgstab', 'direct'
+        :param solver_type: solver type, options: 'bicgstab' (default), 'gmres', 'direct'
         :type solver_type: string
         :param display_iter: display iterations and residual
         :type display_iter: bool
-        :return: elasticity, displacement field, direct stresses (sigma xx, yy, zz), shear stresses (tau yz, xz, xy)
+        :return: displacement field, direct stresses (sigma xx, yy, zz), shear stresses (tau yz, xz, xy)
         :rtype: (numpy.ndarray, numpy.ndarray, numpy.ndarray)
 
         :Example:

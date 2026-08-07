@@ -33,12 +33,14 @@ def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', pr
             (temperature-loaded faces with symmetric side faces). Heterogeneous results legitimately differ between
             the two ensembles.
         :type side_bc: string
-        :param prescribed_bc: object holding dirichlet BC, only available for isotropic of MPFA implementations.
+        :param prescribed_bc: object holding dirichlet BC, only available for isotropic or MPFA implementations.
             Need to set direction='' in order to provide it. When prescribed_bc is provided, keff is not printed but it is
             computed as if direction=='x' for testing purposes. AnisotropicConductivityBC values are supplied on the
             boundary-face vertex grids (xfaces has shape (2, Y+1, Z+1), analogously for y/z); MPFA interpolates the
-            samples to its sub-face continuity points. NaN entries keep the side_bc semantics, so with every face
-            fully prescribed the result is independent of side_bc.
+            samples to its sub-face continuity points, and unset (np.nan) vertices keep the side_bc closure
+            (zero-normal-flux symmetry under 's', periodic wrap under 'p'), so with every face fully prescribed
+            the result is independent of side_bc. IsotropicConductivityBC values are voxel-centered and unset
+            (np.inf) voxels remain ordinary unknowns solved by the PDE. At least one value must be set.
         :type prescribed_bc: pumapy.IsotropicConductivityBC or pumapy.AnisotropicConductivityBC or None
         :param tolerance: tolerance for iterative solver
         :type tolerance: float
@@ -65,7 +67,8 @@ def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', pr
 
         In direction mode, all methods return the total temperature (affine
         ramp plus periodic fluctuation) and the flux for a unit temperature
-        drop across the loaded axis. Gauges and sample points differ
+        drop across the loaded axis. The returned flux is q = +K grad(T),
+        the negative of the Fourier heat flux. Gauges and sample points differ
         between methods (FE zero-mean nodal, finite volume pinned-cell
         cell-centered), so compare fields up to an additive constant;
         fluxes are gauge invariant. Values in zero-conductivity cells are
@@ -156,15 +159,17 @@ def compute_electrical_conductivity(workspace, cond_map, direction, side_bc='p',
             method='fe'. For the finite volume solvers' direction mode the two values select different loading ensembles: 'p' computes
             the affine-periodic effective conductivity (the fully periodic cell driven by the average gradient of the
             requested direction, comparable to method='fe'), while 's' computes the plate sandwich response
-            (temperature-loaded faces with symmetric side faces). Heterogeneous results legitimately differ between
-            the two ensembles.
+            (potential-loaded electrode faces with symmetric side faces). Heterogeneous results legitimately differ
+            between the two ensembles.
         :type side_bc: string
-        :param prescribed_bc: object holding dirichlet BC, only available for isotropic of MPFA implementations.
+        :param prescribed_bc: object holding dirichlet BC, only available for isotropic or MPFA implementations.
             Need to set direction='' in order to provide it. When prescribed_bc is provided, keff is not printed but it is
             computed as if direction=='x' for testing purposes. AnisotropicConductivityBC values are supplied on the
             boundary-face vertex grids (xfaces has shape (2, Y+1, Z+1), analogously for y/z); MPFA interpolates the
-            samples to its sub-face continuity points. NaN entries keep the side_bc semantics, so with every face
-            fully prescribed the result is independent of side_bc.
+            samples to its sub-face continuity points, and unset (np.nan) vertices keep the side_bc closure
+            (zero-normal-flux symmetry under 's', periodic wrap under 'p'), so with every face fully prescribed
+            the result is independent of side_bc. IsotropicConductivityBC values are voxel-centered and unset
+            (np.inf) voxels remain ordinary unknowns solved by the PDE. At least one value must be set.
         :type prescribed_bc: pumapy.IsotropicConductivityBC or pumapy.AnisotropicConductivityBC or None
         :param tolerance: tolerance for iterative solver
         :type tolerance: float
@@ -190,11 +195,12 @@ def compute_electrical_conductivity(workspace, cond_map, direction, side_bc='p',
         :rtype: ((float, float, float), numpy.ndarray, numpy.ndarray)
 
         In direction mode, all methods return the total potential (affine
-        ramp plus periodic fluctuation) and the current density for a unit
-        potential drop across the loaded axis. Gauges and sample points
-        differ between methods (FE zero-mean nodal, finite volume
-        pinned-cell cell-centered), so compare fields up to an additive
-        constant; current densities are gauge invariant. Values in
+        ramp plus periodic fluctuation) and the flux for a unit potential
+        drop across the loaded axis. The returned flux is +sigma grad(V),
+        the negative of the conventional current density J = -sigma grad(V).
+        Gauges and sample points differ between methods (FE zero-mean nodal,
+        finite volume pinned-cell cell-centered), so compare fields up to an
+        additive constant; fluxes are gauge invariant. Values in
         zero-conductivity cells are nonphysical, and exact zero
         conductivities can make the FE 'direct' solve singular.
     """
