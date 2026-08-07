@@ -70,8 +70,11 @@ class PropertySolver:
 
         # iterative solvers
         if self.solver_type == 'gmres' and self.solver_type in self.allowed_solvers:
+            # gmres_restart is an internal experimentation hook (None = scipy's
+            # default 20, which can stagnate on high-contrast periodic FV systems)
             self.x, info = gmres(self.Amat, self.bvec, x0=self.initial_guess, M=self.M,
                                  rtol=self.tolerance, maxiter=self.maxiter,
+                                 restart=getattr(self, 'gmres_restart', None),
                                  callback=self.callback, callback_type='pr_norm')
 
         elif self.solver_type == 'minres' and self.solver_type in self.allowed_solvers:
@@ -83,11 +86,13 @@ class PropertySolver:
                 bnorm = np.linalg.norm(self.bvec)
                 if bnorm > 0:
                     rel_res = np.linalg.norm(self.Amat @ self.x - self.bvec) / bnorm
-                    if rel_res > 100 * self.tolerance:
-                        print_warning(f"MINRES converged but relative residual ({rel_res:.2e}) "
-                                      f"exceeds requested tolerance ({self.tolerance:.0e}). "
-                                      f"Consider using 'cg' or 'bicgstab' solver, or "
-                                      f"tightening the tolerance.")
+                    if rel_res > 10 * self.tolerance:
+                        alts = " or ".join("'{0}'".format(s) for s in ('cg', 'bicgstab')
+                                           if s in self.allowed_solvers) or "'direct'"
+                        print_warning(f"MINRES converged but the true relative residual ({rel_res:.2e}) "
+                                      f"exceeds the requested tolerance ({self.tolerance:.0e}) by "
+                                      f"{rel_res / self.tolerance:.0f}x. Consider using {alts} "
+                                      f"solver, or tightening the tolerance.")
 
         elif self.solver_type == 'cg' and self.solver_type in self.allowed_solvers:
             self.x, info = cg(self.Amat, self.bvec, x0=self.initial_guess, M=self.M,
