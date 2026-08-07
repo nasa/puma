@@ -7,11 +7,14 @@ import sys
 
 class PropertySolver:
     def __init__(self, workspace, solver_type, allowed_solvers, tolerance, maxiter, display_iter):
+        # validate before the workspace copy so a bad request fails fast
+        self.solver_type = solver_type
+        self.allowed_solvers = allowed_solvers
+        self._validate_solver_type()
+
         self.ws = workspace.copy()
         self.tolerance = tolerance
         self.maxiter = maxiter
-        self.solver_type = solver_type
-        self.allowed_solvers = allowed_solvers
 
         # First two sparse matrices need to be defined in Property child class, last two are optional
         self.Amat = None
@@ -31,11 +34,13 @@ class PropertySolver:
         self.callback = None
         self.display_iter = display_iter
 
-    def solve(self):
+    def _validate_solver_type(self):
         if self.solver_type not in self.allowed_solvers:
-            print_warning(f"Solver '{self.solver_type}' is not available for this method "
-                          f"(allowed: {self.allowed_solvers}). Using '{self.allowed_solvers[0]}'.")
-            self.solver_type = self.allowed_solvers[0]
+            raise ValueError("Solver '{0}' is not available for this method (allowed: {1}).".format(
+                self.solver_type, self.allowed_solvers))
+
+    def solve(self):
+        self._validate_solver_type()
 
         print(f"Solving Ax=b using {self.solver_type} solver", end='')
         if self.display_iter:

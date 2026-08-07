@@ -4,6 +4,7 @@ import numpy as np
 import pumapy as puma
 from pumapy.physics_models.finite_volume.mpfa_conductivity import AnisotropicConductivity
 from pumapy.physics_models.finite_volume.mpsa_elasticity import Elasticity
+from pumapy.physics_models.finite_element.fe_permeability import Permeability
 from pumapy.utilities.generic_checks import check_ws_cutoff
 
 
@@ -277,6 +278,34 @@ class TestOrientationValidation(unittest.TestCase):
         solver = self._make_solver(ws)
         with self.assertRaises(Exception):
             solver.error_check()
+
+
+class TestSolverSelection(unittest.TestCase):
+
+    def setUp(self):
+        self.ws = puma.Workspace.from_shape_value((4, 4, 4), 1)
+        self.em = puma.experimental.ElasticityMap()
+        self.em.add_isotropic_material((1, 1), 200, 0.3)
+        self.am = puma.AnisotropicConductivityMap()
+        self.am.add_isotropic_material((1, 1), 1.0)
+
+    def test_unsupported_request_raises(self):
+        with self.assertRaisesRegex(ValueError, r"Solver 'cg' is not available.*'bicgstab'"):
+            Elasticity(self.ws, self.em, 'x', 'p', 1e-5, 1000, 'cg', False, None)
+        with self.assertRaises(ValueError):
+            AnisotropicConductivity(self.ws, self.am, 'x', 'p', None, 1e-5, 1000, 'cg', False)
+        with self.assertRaises(ValueError):
+            Permeability(self.ws, (1, 1), 'x', 1e-8, 1000, 'bicgstab', False, True, False, True)
+
+    def test_allowed_request_constructs(self):
+        solver = Elasticity(self.ws, self.em, 'x', 'p', 1e-5, 1000, 'bicgstab', False, None)
+        self.assertEqual(solver.solver_type, 'bicgstab')
+
+    def test_post_construction_mutation_caught(self):
+        solver = Elasticity(self.ws, self.em, 'x', 'p', 1e-5, 1000, 'bicgstab', False, None)
+        solver.solver_type = 'cg'
+        with self.assertRaises(ValueError):
+            solver.solve()
 
 
 if __name__ == '__main__':

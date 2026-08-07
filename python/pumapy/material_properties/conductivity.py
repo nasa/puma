@@ -47,7 +47,9 @@ def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', pr
         :param maxiter: maximum Iterations for solver
         :type maxiter: int
         :param solver_type: solver type (default: 'cg' for method='fe', 'bicgstab' for method='fv').
-            Options: 'cg', 'bicgstab', 'gmres', 'minres' (only for method='fe'), 'direct'.
+            Options: 'cg', 'bicgstab', 'gmres', 'minres', 'direct'. Not every method supports every
+            solver: MPFA (anisotropic maps or method='fv-mpfa') supports only 'bicgstab', 'gmres' and
+            'direct', and 'minres' is method='fe' only; an unsupported request raises a ValueError.
             Avoid 'minres' for high-contrast materials (>100:1): its backward-error convergence criterion
             can give inaccurate results for ill-conditioned systems. Avoid 'bicgstab' for method='fe':
             it can fail or converge very slowly, especially with matrix_free=True. For the finite volume
@@ -176,7 +178,9 @@ def compute_electrical_conductivity(workspace, cond_map, direction, side_bc='p',
         :param maxiter: maximum Iterations for solver
         :type maxiter: int
         :param solver_type: solver type (default: 'cg' for method='fe', 'bicgstab' for method='fv').
-            Options: 'cg', 'bicgstab', 'gmres', 'minres' (only for method='fe'), 'direct'.
+            Options: 'cg', 'bicgstab', 'gmres', 'minres', 'direct'. Not every method supports every
+            solver: MPFA (anisotropic maps or method='fv-mpfa') supports only 'bicgstab', 'gmres' and
+            'direct', and 'minres' is method='fe' only; an unsupported request raises a ValueError.
             Avoid 'minres' for high-contrast materials (>100:1): its backward-error convergence criterion
             can give inaccurate results for ill-conditioned systems. Avoid 'bicgstab' for method='fe':
             it can fail or converge very slowly, especially with matrix_free=True. For the finite volume

@@ -29,7 +29,8 @@ def compute_elasticity(workspace, elast_map, direction, side_bc='p', tolerance=1
         :param maxiter: maximum Iterations for solver
         :type maxiter: int
         :param solver_type: solver type (default: 'cg' for method='fe', 'bicgstab' for method='fv').
-            Options: 'cg', 'bicgstab', 'gmres', 'minres' (only for method='fe'), 'direct'.
+            Options: 'cg', 'bicgstab', 'gmres', 'minres', 'direct'. MPSA (method='fv') supports only
+            'bicgstab', 'gmres' and 'direct'; an unsupported request raises a ValueError.
             Avoid 'minres' for high-contrast materials (>100:1): its backward-error convergence criterion
             can give inaccurate results for ill-conditioned systems. Avoid 'bicgstab' for method='fe':
             it can fail or converge very slowly, especially with matrix_free=True

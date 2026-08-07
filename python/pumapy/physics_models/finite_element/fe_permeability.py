@@ -43,7 +43,6 @@ class Permeability(PropertySolver):
             self.ws.matrix = self.ws.matrix.swapaxes(1, 0)
 
         self.direction = direction
-        self.solver_type = solver_type
         self.matrix_free = matrix_free
         self.voxlength = self.ws.voxel_length
         self.len_x, self.len_y, self.len_z = self.ws.matrix.shape
