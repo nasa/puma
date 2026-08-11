@@ -309,7 +309,7 @@ def import_scalar_field_from_chfem(filename, domain_shape, rotate_domain=True):
 
 
 def import_vector_field_from_chfem(filename, domain_shape, rotate_domain=True, correct_direction=None):
-    """ Import vector field (e.g. heat flux, displacement, velocity) output from 
+    """ Import vector field (e.g. heat flux, displacement, velocity) output from
         CHFEM_GPU CUDA kernels (https://gitlab.com/cortezpedro/chfem_gpu)
 
         :param filename: file path and name of .bin file
@@ -318,7 +318,9 @@ def import_vector_field_from_chfem(filename, domain_shape, rotate_domain=True, c
         :type domain_shape: (int, int, int)
         :param rotate_domain: rotate the domain to be in the same format as export
         :type rotate_domain: bool
-        :param correct_direction: correct orientation field according to simulation direction, expects 'x', 'y', or 'z'
+        :param correct_direction: simulation direction ('x', 'y', or 'z') whose solve to convert into
+            PuMA's frame (the chfem frame is x-reflected relative to PuMA's); None returns
+            chfem-frame components
         :type correct_direction: str
         :return: vector field (x,y,z,3)
         :rtype: np.ndarray
@@ -330,21 +332,17 @@ def import_vector_field_from_chfem(filename, domain_shape, rotate_domain=True, c
     orientation[:, :, :, 0] = chpack_domain[0::3].reshape(converted_shape)
     orientation[:, :, :, 1] = chpack_domain[1::3].reshape(converted_shape)
     orientation[:, :, :, 2] = chpack_domain[2::3].reshape(converted_shape)
-    
+
     if correct_direction is not None:
+        correct_direction = str(correct_direction).lower()
+        if correct_direction not in ('x', 'y', 'z'):
+            raise ValueError("correct_direction must be None, 'x', 'y' or 'z'.")
         if correct_direction == 'x':
-            orientation[:, :, :, 0] =   orientation[:, :, :, 0]
             orientation[:, :, :, 1] = - orientation[:, :, :, 1]
             orientation[:, :, :, 2] = - orientation[:, :, :, 2]
-        elif correct_direction == 'y':
+        else:
             orientation[:, :, :, 0] = - orientation[:, :, :, 0]
-            orientation[:, :, :, 1] =   orientation[:, :, :, 1]
-            orientation[:, :, :, 2] =   orientation[:, :, :, 2]
-        elif correct_direction == 'z':
-            orientation[:, :, :, 0] = - orientation[:, :, :, 0]
-            orientation[:, :, :, 1] =   orientation[:, :, :, 1]
-            orientation[:, :, :, 2] =   orientation[:, :, :, 2]
-    
+
     if rotate_domain:
         orientation = np.rot90(orientation, axes=(0, 1))
         orientation = np.rot90(orientation, axes=(1, 2))

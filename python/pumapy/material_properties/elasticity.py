@@ -37,7 +37,8 @@ def compute_elasticity(workspace, elast_map, direction, side_bc='p', tolerance=1
         :type solver_type: string
         :param display_iter: display iterations and residual
         :type display_iter: bool
-        :param method: whether to use finite volume solver ('fv', i.e. mpsa) or finite element Q1-Q1 EBE solver ('fe')
+        :param method: whether to use finite volume solver ('fv', i.e. mpsa) or finite element Q1-Q1 EBE solver ('fe').
+            Prefer 'fe' for through-layer shear on high-contrast layered media
         :type method: string
         :param matrix_free: if True, then use matrix-free method if possible (only available for fe solver when
             the solver type is not 'direct')
@@ -53,7 +54,8 @@ def compute_elasticity(workspace, elast_map, direction, side_bc='p', tolerance=1
         zero-mean nodal, finite volume pinned-cell cell-centered), so
         compare fields up to a rigid translation; stresses are gauge
         invariant. Values in zero-stiffness cells are nonphysical, and
-        exact zero stiffnesses can make the FE 'direct' solve singular.
+        the FE 'direct' solve can hit a singular factorization; prefer
+        the default 'cg'.
 
         :Example:
         >>> import pumapy as puma

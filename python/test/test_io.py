@@ -1,3 +1,4 @@
+import tempfile
 import unittest
 import numpy as np
 import pumapy as puma
@@ -5,6 +6,7 @@ import os
 from vtkmodules.vtkCommonDataModel import vtkImageData
 from vtkmodules.vtkIOXML import vtkXMLImageDataWriter
 from vtkmodules.util.numpy_support import numpy_to_vtk
+from pumapy.io.input import import_vector_field_from_chfem
 test_dir = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -177,6 +179,38 @@ class TestImportExportSparta(unittest.TestCase):
         arr = puma.experimental.import_sparta_implicit_surfaces(
             out + ".pumapy.isurf", dimension=3, voxel_length=1e-6, import_ws=False)
         np.testing.assert_equal(arr.shape, (300, 10, 10))
+
+
+class TestChfemVectorImport(unittest.TestCase):
+
+    def test_layout_and_frame_conversion(self):
+        # file layout is (z, x, y) with interleaved (x, y, z) components;
+        # 'x'/'y'/'z' convert that direction solve into PuMA's frame
+        # (the chfem frame is x-reflected)
+        rng = np.random.default_rng(5)
+        nx, ny, nz = 3, 4, 5
+        field_zxy = rng.random((nz, nx, ny, 3))
+        with tempfile.TemporaryDirectory(prefix='chfem_io_') as tmp:
+            f = os.path.join(tmp, 'v.bin')
+            field_zxy.ravel().tofile(f)
+
+            raw = import_vector_field_from_chfem(f, (nx, ny, nz), rotate_domain=True)
+            np.testing.assert_array_equal(raw, field_zxy.transpose(1, 2, 0, 3))
+
+            corx = import_vector_field_from_chfem(f, (nx, ny, nz), rotate_domain=True,
+                                                  correct_direction='x')
+            np.testing.assert_array_equal(corx[..., 0], raw[..., 0])
+            np.testing.assert_array_equal(corx[..., 1], -raw[..., 1])
+            np.testing.assert_array_equal(corx[..., 2], -raw[..., 2])
+
+            for d in ('y', 'z'):
+                cor = import_vector_field_from_chfem(f, (nx, ny, nz), rotate_domain=True,
+                                                     correct_direction=d)
+                np.testing.assert_array_equal(cor[..., 0], -raw[..., 0])
+                np.testing.assert_array_equal(cor[..., 1:], raw[..., 1:])
+
+            with self.assertRaises(ValueError):
+                import_vector_field_from_chfem(f, (nx, ny, nz), correct_direction='foo')
 
 
 if __name__ == '__main__':
