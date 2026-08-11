@@ -23,6 +23,9 @@ def compute_elasticity(workspace, elast_map, direction, side_bc='p', tolerance=1
             affine-periodic effective response (the fully periodic cell driven by the average strain of the requested
             direction, comparable to method='fe'), while 's' computes the mirror sandwich response (displacement-loaded
             faces with symmetric side faces). Heterogeneous results legitimately differ between the two ensembles.
+            Compare solvers only within one ensemble: 'p' is comparable to FE/FFT periodic homogenization, 's' is
+            not, and on non-periodically-cropped images the periodic ensemble additionally includes the wrap-seam
+            response.
         :type side_bc: string
         :param tolerance: tolerance for iterative solver
         :type tolerance: float
@@ -38,7 +41,8 @@ def compute_elasticity(workspace, elast_map, direction, side_bc='p', tolerance=1
         :param display_iter: display iterations and residual
         :type display_iter: bool
         :param method: whether to use finite volume solver ('fv', i.e. mpsa) or finite element Q1-Q1 EBE solver ('fe').
-            Prefer 'fe' for through-layer shear on high-contrast layered media
+            Prefer 'fe' for through-layer shear on high-contrast layered media and for per-voxel
+            varying orientations
         :type method: string
         :param matrix_free: if True, then use matrix-free method if possible (only available for fe solver when
             the solver type is not 'direct')
@@ -55,7 +59,10 @@ def compute_elasticity(workspace, elast_map, direction, side_bc='p', tolerance=1
         compare fields up to a rigid translation; stresses are gauge
         invariant. Values in zero-stiffness cells are nonphysical, and
         the FE 'direct' solve can hit a singular factorization; prefer
-        the default 'cg'.
+        the default 'cg'. The method='fv' tensor can be mildly
+        asymmetric on heterogeneous media and must not be symmetrized.
+        Void-like phases need a small nonzero stiffness (about 1e-5 of
+        the solid).
 
         :Example:
         >>> import pumapy as puma
