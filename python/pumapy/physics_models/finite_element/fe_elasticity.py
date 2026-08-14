@@ -16,6 +16,39 @@ from scipy.sparse import coo_matrix, diags
 from scipy.sparse.linalg import LinearOperator
 import numpy as np
 
+_ELEMENT_KERNELS = None
+
+
+def _element_kernels():
+    """ Fixed-Q1 quadrature kernels, built once: B8 stacks the 6x24 strain
+        matrix at the eight Gauss points (shear rows in engineering strain,
+        matching the engineering-Voigt stiffness); Bbar is the Gauss mean of
+        B8; Kmap maps a row-flattened 6x6 stiffness to the row-flattened
+        24x24 element stiffness mean_g(B^T C B); KmapV emits the same entries
+        in the assembled-triplet (transposed) layout; Dmap emits only the
+        element stiffness diagonal. """
+    global _ELEMENT_KERNELS
+    if _ELEMENT_KERNELS is None:
+        gauss_points = [0.21132486540518708, 0.78867513459481290]
+        B8 = np.zeros((8, 6, 24), dtype=float)
+        g = 0
+        for zp in gauss_points:
+            for yp in gauss_points:
+                for xp in gauss_points:
+                    B8[g] = np.array([[(-1+yp)*(1-zp), 0, 0, (1-yp)*(1-zp), 0, 0, yp*(1-zp), 0, 0, -yp*(1-zp), 0, 0, (-1+yp)*zp, 0, 0, (1-yp)*zp, 0, 0, yp*zp, 0, 0, -yp*zp, 0, 0],
+                                      [0, (-1+xp)*(1-zp), 0, 0, -xp*(1-zp), 0, 0, xp*(1-zp), 0, 0, (1-xp)*(1-zp), 0, 0, (-1+xp)*zp, 0, 0, -xp*zp, 0, 0, xp*zp, 0, 0, (1-xp)*zp, 0],
+                                      [0, 0, (-1+xp)*(1-yp), 0, 0, -xp*(1-yp), 0, 0, -xp*yp, 0, 0, (-1+xp)*yp, 0, 0, (1-xp)*(1-yp), 0, 0, xp*(1-yp), 0, 0, xp*yp, 0, 0, (1-xp)*yp],
+                                      [0, (-1+xp)*(1-yp), (-1+xp)*(1-zp), 0, -xp*(1-yp), -xp*(1-zp), 0, -xp*yp, xp*(1-zp), 0, (-1+xp)*yp, (1-xp)*(1-zp), 0, (1-xp)*(1-yp), (-1+xp)*zp, 0, xp*(1-yp), -xp*zp, 0, xp*yp, xp*zp, 0, (1-xp)*yp, (1-xp)*zp],
+                                      [(-1+xp)*(1-yp), 0, (-1+yp)*(1-zp), -xp*(1-yp), 0, (1-yp)*(1-zp), -xp*yp, 0, yp*(1-zp), (-1+xp)*yp, 0, -yp*(1-zp), (1-xp)*(1-yp), 0, (-1+yp)*zp, xp*(1-yp), 0, (1-yp)*zp, xp*yp, 0, yp*zp, (1-xp)*yp, 0, -yp*zp],
+                                      [(-1+xp)*(1-zp), (-1+yp)*(1-zp), 0, -xp*(1-zp), (1-yp)*(1-zp), 0, xp*(1-zp), yp*(1-zp), 0, (1-xp)*(1-zp), -yp*(1-zp), 0, (-1+xp)*zp, (-1+yp)*zp, 0, -xp*zp, (1-yp)*zp, 0, xp*zp, yp*zp, 0, (1-xp)*zp, -yp*zp, 0]])
+                    g += 1
+        Bbar = B8.sum(axis=0) * 0.125
+        Kmap = 0.125 * np.einsum('gja,gkb->abjk', B8, B8).reshape(576, 36)
+        KmapV = Kmap.reshape(24, 24, 36).transpose(1, 0, 2).reshape(576, 36)
+        Dmap = Kmap.reshape(24, 24, 36)[np.arange(24), np.arange(24)]
+        _ELEMENT_KERNELS = (B8, Bbar, Kmap, KmapV, Dmap)
+    return _ELEMENT_KERNELS
+
 
 class ElasticityFE(PropertySolver):
 
@@ -31,6 +64,7 @@ class ElasticityFE(PropertySolver):
         self.len_x, self.len_y, self.len_z = self.ws.matrix.shape
         self.mat_elast = dict()
         self.need_to_orient = False  # changes if (E_axial, E_radial, nu_poissrat_12, nu_poissrat_23, G12) detected
+        self.batch_elems = 65536  # element batch for the chunked builders; tests shrink it to cross chunk boundaries
 
         if self.direction == 'x':
             self.axis = 0
@@ -106,8 +140,10 @@ class ElasticityFE(PropertySolver):
                     for j in range(self.len_x):
                         self.elemMatMap_orient[i + j * self.len_y + k * self.len_x * self.len_y] = self.ws.orientation[j, i, k]
 
-        # compute self.m_K and self.m_B
-        self.create_element_matrices(onlyB=False)
+        # per-material element tables; the oriented routes build their element
+        # data in bounded chunks during assembly and recovery instead
+        if not self.need_to_orient:
+            self.create_element_matrices(onlyB=False)
 
         for n in range(nNodeS * (self.len_z + 1)):
             i = n % nNodeS
@@ -156,11 +192,13 @@ class ElasticityFE(PropertySolver):
         print("Creating b vector ... ", flush=True, end='')
         if not self.need_to_orient:
             b_elems = self.m_B[self.axis][:, self.elemMatMap]
+            self.bvec = np.bincount(self.pElemDOFNum.ravel(), weights=b_elems.ravel(),
+                                    minlength=self.nDOFs)
+            del self.m_B
         else:
-            b_elems = self.m_B[self.axis]
-        self.bvec = np.bincount(self.pElemDOFNum.ravel(), weights=b_elems.ravel(),
-                                minlength=self.nDOFs)
-        del self.m_B
+            # filled in assemble_Amatrix, where each element C chunk is built
+            # once for the stiffness and RHS contributions together
+            self.bvec = np.zeros(self.nDOFs, dtype=float)
         self.rhs_zero_threshold = 1e-12 * max(
             float(np.abs(np.asarray(v)).max()) for v in self.mat_elast.values()) * np.sqrt(self.bvec.size)
         print("Done")
@@ -196,25 +234,40 @@ class ElasticityFE(PropertySolver):
                                      minlength=self.nDOFs)
 
         else:  # actually assemble sparse matrix
-            range24 = np.arange(24)
-            m_K_inds = (np.tile(range24, 24), np.repeat(range24, 24))
-            I, J = np.zeros((2, self.nElems * 576), dtype=np.uint32)
-            V = np.zeros(self.nElems * 576, dtype=float)
-            counter = 0
+            _, Bbar, _, KmapV, _ = _element_kernels()
+            # element-major triplets; the ravel() calls below return views
+            I = np.repeat(self.pElemDOFNum.T, 24, axis=1)
+            J = np.tile(self.pElemDOFNum.T, (1, 24))
             if self.need_to_orient:
-                for e in range(self.nElems):
-                    I[counter:counter + 576] = np.repeat(self.pElemDOFNum[range24, e], 24)
-                    J[counter:counter + 576] = np.tile(self.pElemDOFNum[range24, e], 24)
-                    V[counter:counter + 576] = self.m_K[m_K_inds[0], m_K_inds[1], e]
-                    counter += 576
+                V = np.empty((self.nElems, 576), dtype=float)
+                for mat_id, cs in self.mat_elast.items():
+                    idx = np.flatnonzero(self.elemMatMap == mat_id)
+                    if idx.size == 0:
+                        continue
+                    if len(cs) != 5:  # one stiffness for the whole material
+                        C = self.create_C(cs)
+                        V[idx] = KmapV @ C.ravel()
+                        b_elem = (C[self.axis] @ Bbar)[:, np.newaxis]
+                        for i0 in range(0, idx.size, self.batch_elems):
+                            sel = idx[i0:i0 + self.batch_elems]
+                            self.bvec += np.bincount(self.pElemDOFNum[:, sel].ravel(),
+                                                     weights=np.broadcast_to(b_elem, (24, sel.size)).ravel(),
+                                                     minlength=self.nDOFs)
+                    else:
+                        c6_local = ti_params_to_c6_engineering(*cs)
+                        for i0 in range(0, idx.size, self.batch_elems):
+                            sel = idx[i0:i0 + self.batch_elems]
+                            C_chunk = rotate_c6_engineering_batch(c6_local, self.elemMatMap_orient[sel])
+                            V[sel] = C_chunk.reshape(-1, 36) @ KmapV.T
+                            self.bvec += np.bincount(self.pElemDOFNum[:, sel].T.ravel(),
+                                                     weights=(C_chunk[:, self.axis, :] @ Bbar).ravel(),
+                                                     minlength=self.nDOFs)
             else:
-                for e in range(self.nElems):
-                    I[counter:counter + 576] = np.repeat(self.pElemDOFNum[range24, e], 24)
-                    J[counter:counter + 576] = np.tile(self.pElemDOFNum[range24, e], 24)
-                    V[counter:counter + 576] = self.m_K[m_K_inds[0], m_K_inds[1], self.elemMatMap[e]]
-                    counter += 576
-            del self.m_K
-            self.Amat = coo_matrix((V, (I, J))).tocsc()
+                vtab = self.m_K.transpose(2, 1, 0).reshape(len(self.mat_elast), 576)
+                V = vtab[self.elemMatMap]
+                del self.m_K
+            self.Amat = coo_matrix((V.ravel(), (I.ravel(), J.ravel()))).tocsc()
+            del I, J, V
 
         print("Done")
 
@@ -224,17 +277,12 @@ class ElasticityFE(PropertySolver):
         if self.matrix_free and self.solver_type != 'direct' and not self.need_to_orient:
             del self.m_K
 
-        # compute self.m_B
-        self.create_element_matrices(onlyB=True)
+        _, Bbar, _, _, _ = _element_kernels()
 
-        self.u = np.zeros((self.len_x, self.len_y, self.len_z, 3), dtype=float)
-        for k in range(self.len_z):
-            for i in range(self.len_y):
-                for j in range(self.len_x):
-                    e = i + j * self.len_y + k * self.len_x * self.len_y
-                    self.u[j, i, k, 0] = self.x[self.pElemDOFNum[0, e]]
-                    self.u[j, i, k, 1] = self.x[self.pElemDOFNum[1, e]]
-                    self.u[j, i, k, 2] = self.x[self.pElemDOFNum[2, e]]
+        # element order is e = y + x*ny + z*nx*ny, hence the (z, x, y) reshape
+        # before transposing to the (x, y, z) grid
+        self.u = self.x[self.pElemDOFNum[:3]].T.reshape(
+            self.len_z, self.len_x, self.len_y, 3).transpose(1, 2, 0, 3).copy()
 
         t = np.zeros(24, dtype=float)
         if self.axis == 0:
@@ -250,36 +298,45 @@ class ElasticityFE(PropertySolver):
         elif self.axis == 5:
             t[[6, 9, 18, 21]] = 1
 
-        s_f = np.zeros((self.nElems, 3), dtype=float)
-        t_f = np.zeros((self.nElems, 3), dtype=float)
+        s_f = np.empty((self.nElems, 3), dtype=float)
+        t_f = np.empty((self.nElems, 3), dtype=float)
         if not self.need_to_orient:
-            for e in range(self.nElems):
-                s_f[e, 0] += (self.m_B[0, :, self.elemMatMap[e]] * (t - self.x[self.pElemDOFNum[:, e]])).sum()
-                s_f[e, 1] += (self.m_B[1, :, self.elemMatMap[e]] * (t - self.x[self.pElemDOFNum[:, e]])).sum()
-                s_f[e, 2] += (self.m_B[2, :, self.elemMatMap[e]] * (t - self.x[self.pElemDOFNum[:, e]])).sum()
-                t_f[e, 0] += (self.m_B[3, :, self.elemMatMap[e]] * (t - self.x[self.pElemDOFNum[:, e]])).sum()
-                t_f[e, 1] += (self.m_B[4, :, self.elemMatMap[e]] * (t - self.x[self.pElemDOFNum[:, e]])).sum()
-                t_f[e, 2] += (self.m_B[5, :, self.elemMatMap[e]] * (t - self.x[self.pElemDOFNum[:, e]])).sum()
+            self.create_element_matrices(onlyB=True)
+            for i_mat in range(len(self.mat_elast)):
+                idx = np.flatnonzero(self.elemMatMap == i_mat)
+                if idx.size == 0:
+                    continue
+                m_B_T = self.m_B[:, :, i_mat].T
+                for i0 in range(0, idx.size, self.batch_elems):
+                    sel = idx[i0:i0 + self.batch_elems]
+                    st = (t - self.x[self.pElemDOFNum[:, sel]].T) @ m_B_T
+                    s_f[sel] = st[:, :3]
+                    t_f[sel] = st[:, 3:]
+            del self.m_B
         else:
-            for e in range(self.nElems):
-                s_f[e, 0] += (self.m_B[0, :, e] * (t - self.x[self.pElemDOFNum[:, e]])).sum()
-                s_f[e, 1] += (self.m_B[1, :, e] * (t - self.x[self.pElemDOFNum[:, e]])).sum()
-                s_f[e, 2] += (self.m_B[2, :, e] * (t - self.x[self.pElemDOFNum[:, e]])).sum()
-                t_f[e, 0] += (self.m_B[3, :, e] * (t - self.x[self.pElemDOFNum[:, e]])).sum()
-                t_f[e, 1] += (self.m_B[4, :, e] * (t - self.x[self.pElemDOFNum[:, e]])).sum()
-                t_f[e, 2] += (self.m_B[5, :, e] * (t - self.x[self.pElemDOFNum[:, e]])).sum()
+            for mat_id, cs in self.mat_elast.items():
+                idx = np.flatnonzero(self.elemMatMap == mat_id)
+                if idx.size == 0:
+                    continue
+                if len(cs) != 5:
+                    m_B_T = (self.create_C(cs) @ Bbar).T
+                    for i0 in range(0, idx.size, self.batch_elems):
+                        sel = idx[i0:i0 + self.batch_elems]
+                        st = (t - self.x[self.pElemDOFNum[:, sel]].T) @ m_B_T
+                        s_f[sel] = st[:, :3]
+                        t_f[sel] = st[:, 3:]
+                else:
+                    c6_local = ti_params_to_c6_engineering(*cs)
+                    for i0 in range(0, idx.size, self.batch_elems):
+                        sel = idx[i0:i0 + self.batch_elems]
+                        C_chunk = rotate_c6_engineering_batch(c6_local, self.elemMatMap_orient[sel])
+                        eps = (t - self.x[self.pElemDOFNum[:, sel]].T) @ Bbar.T
+                        st = np.einsum('nij,nj->ni', C_chunk, eps)
+                        s_f[sel] = st[:, :3]
+                        t_f[sel] = st[:, 3:]
 
-        self.s = np.zeros((self.len_x, self.len_y, self.len_z, 3), dtype=float)
-        self.t = np.zeros((self.len_x, self.len_y, self.len_z, 3), dtype=float)
-        for k in range(self.len_z):
-            for i in range(self.len_y):
-                for j in range(self.len_x):
-                    self.s[j, i, k, 0] = s_f[i + j * self.len_y + k * self.len_x * self.len_y, 0]
-                    self.s[j, i, k, 1] = s_f[i + j * self.len_y + k * self.len_x * self.len_y, 1]
-                    self.s[j, i, k, 2] = s_f[i + j * self.len_y + k * self.len_x * self.len_y, 2]
-                    self.t[j, i, k, 0] = t_f[i + j * self.len_y + k * self.len_x * self.len_y, 0]
-                    self.t[j, i, k, 1] = t_f[i + j * self.len_y + k * self.len_x * self.len_y, 1]
-                    self.t[j, i, k, 2] = t_f[i + j * self.len_y + k * self.len_x * self.len_y, 2]
+        self.s = s_f.reshape(self.len_z, self.len_x, self.len_y, 3).transpose(1, 2, 0, 3).copy()
+        self.t = t_f.reshape(self.len_z, self.len_x, self.len_y, 3).transpose(1, 2, 0, 3).copy()
 
         self.Ceff = [self.s[:, :, :, 0].sum() / self.nElems,
                      self.s[:, :, :, 1].sum() / self.nElems,
@@ -318,93 +375,22 @@ class ElasticityFE(PropertySolver):
         print("Done")
 
     def create_element_matrices(self, onlyB):
-
-        if self.need_to_orient:
+        """ Per-material element stiffness (m_K) and mean-stress (m_B) tables
+            for the non-oriented routes; the oriented routes build their
+            element data in bounded chunks during assembly and recovery. """
+        _, Bbar, Kmap, _, _ = _element_kernels()
+        nMat = len(self.mat_elast)
+        if not onlyB:
+            self.m_K = np.zeros((24, 24, nMat), dtype=float)
+        self.m_B = np.zeros((6, 24, nMat), dtype=float)
+        for i_mat, mat_props in enumerate(self.mat_elast.values()):
+            C = self.create_C(mat_props)
             if not onlyB:
-                self.m_K = np.zeros((24, 24, self.nElems), dtype=float)
-            self.m_B = np.zeros((6, 24, self.nElems), dtype=float)
-        else:
-            nMat = len(self.mat_elast)
-            if not onlyB:
-                self.m_K = np.zeros((24, 24, nMat), dtype=float)
-            self.m_B = np.zeros((6, 24, nMat), dtype=float)
-
-        k = np.zeros((24, 24), dtype=float)
-        BC = np.zeros((6, 24), dtype=float)
-        B = np.zeros((6, 24), dtype=float)
-        C = np.zeros((6, 6), dtype=float)
-
-        if self.need_to_orient:
-            C_orient = self.orient_C_field()
-            KBiso_prev = dict()
-            for e in range(self.nElems):
-                cs = self.mat_elast[self.elemMatMap[e]]
-
-                if len(cs) == 21:
-                    if self.elemMatMap[e] in KBiso_prev.keys():
-                        if onlyB:
-                            self.m_B[:, :, e] = KBiso_prev[self.elemMatMap[e]]
-                        else:
-                            self.m_K[:, :, e], self.m_B[:, :, e] = KBiso_prev[self.elemMatMap[e]]
-                        continue
-                    C[:] = self.create_C(cs)
-                else:
-                    C[:] = C_orient[e]
-
-                self.compute_element_stiffness(C, k, BC, B, e, onlyB)
-
-                if len(cs) == 21:  # store previously computed k,BC for isotropic phases
-                    if onlyB:
-                        KBiso_prev[self.elemMatMap[e]] = self.m_B[:, :, e]
-                    else:
-                        KBiso_prev[self.elemMatMap[e]] = self.m_K[:, :, e], self.m_B[:, :, e]
-        else:
-            for i_mat, mat_props in enumerate(self.mat_elast.values()):
-                C[:] = self.create_C(mat_props)
-                self.compute_element_stiffness(C, k, BC, B, i_mat, onlyB)
+                self.m_K[:, :, i_mat] = (Kmap @ C.ravel()).reshape(24, 24)
+            self.m_B[:, :, i_mat] = C @ Bbar
 
     def create_C(self, cs):
         return material_to_c6_engineering(cs, input_two_g_convention=True)
-
-    def orient_C_field(self):
-        """ Engineering stiffness per element for the oriented path, rotating
-            each 5-entry material onto its element orientations in bounded
-            chunks; 21-entry materials are handled by create_C and left zero
-            here. """
-        C_field = np.zeros((self.nElems, 6, 6), dtype=float)
-        for mat_id, cs in self.mat_elast.items():
-            if len(cs) != 5:
-                continue
-            c6_local = ti_params_to_c6_engineering(*cs)
-            idx = np.flatnonzero(self.elemMatMap == mat_id)
-            for i0 in range(0, idx.size, 65536):
-                sel = idx[i0:i0 + 65536]
-                C_field[sel] = rotate_c6_engineering_batch(c6_local, self.elemMatMap_orient[sel])
-        return C_field
-
-    def compute_element_stiffness(self, C, k, BC, B, ind, onlyB):
-        if not onlyB:
-            k.fill(0)
-        BC.fill(0)
-
-        gauss_points = [0.21132486540518708, 0.78867513459481290]
-        for zp in gauss_points:
-            for yp in gauss_points:
-                for xp in gauss_points:
-                    B[:] = np.array([[(-1+yp)*(1-zp), 0, 0, (1-yp)*(1-zp), 0, 0, yp*(1-zp), 0, 0, -yp*(1-zp), 0, 0, (-1+yp)*zp, 0, 0, (1-yp)*zp, 0, 0, yp*zp, 0, 0, -yp*zp, 0, 0],
-                                     [0, (-1+xp)*(1-zp), 0, 0, -xp*(1-zp), 0, 0, xp*(1-zp), 0, 0, (1-xp)*(1-zp), 0, 0, (-1+xp)*zp, 0, 0, -xp*zp, 0, 0, xp*zp, 0, 0, (1-xp)*zp, 0],
-                                     [0, 0, (-1+xp)*(1-yp), 0, 0, -xp*(1-yp), 0, 0, -xp*yp, 0, 0, (-1+xp)*yp, 0, 0, (1-xp)*(1-yp), 0, 0, xp*(1-yp), 0, 0, xp*yp, 0, 0, (1-xp)*yp],
-                                     [0, (-1+xp)*(1-yp), (-1+xp)*(1-zp), 0, -xp*(1-yp), -xp*(1-zp), 0, -xp*yp, xp*(1-zp), 0, (-1+xp)*yp, (1-xp)*(1-zp), 0, (1-xp)*(1-yp), (-1+xp)*zp, 0, xp*(1-yp), -xp*zp, 0, xp*yp, xp*zp, 0, (1-xp)*yp, (1-xp)*zp],
-                                     [(-1+xp)*(1-yp), 0, (-1+yp)*(1-zp), -xp*(1-yp), 0, (1-yp)*(1-zp), -xp*yp, 0, yp*(1-zp), (-1+xp)*yp, 0, -yp*(1-zp), (1-xp)*(1-yp), 0, (-1+yp)*zp, xp*(1-yp), 0, (1-yp)*zp, xp*yp, 0, yp*zp, (1-xp)*yp, 0, -yp*zp],
-                                     [(-1+xp)*(1-zp), (-1+yp)*(1-zp), 0, -xp*(1-zp), (1-yp)*(1-zp), 0, xp*(1-zp), yp*(1-zp), 0, (1-xp)*(1-zp), -yp*(1-zp), 0, (-1+xp)*zp, (-1+yp)*zp, 0, -xp*zp, (1-yp)*zp, 0, xp*zp, yp*zp, 0, (1-xp)*zp, -yp*zp, 0]])
-                    # Shear rows use engineering strain (gamma), matching the engineering-Voigt stiffness
-                    if not onlyB:
-                        k += B.T @ C @ B
-                    BC += C @ B
-
-        if not onlyB:
-            self.m_K[:, :, ind] = k * 0.125
-        self.m_B[:, :, ind] = BC * 0.125
 
     def log_input(self):
         self.ws.log.log_section("Computing Elasticity")
