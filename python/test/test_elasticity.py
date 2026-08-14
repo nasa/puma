@@ -879,6 +879,60 @@ class TestFiniteElementElasticity(unittest.TestCase):
         self.assertEqual(mf.Amat.dtype, np.float64)
         self.assertEqual((mf.Amat @ v.astype(np.float32)).dtype, np.float64)
 
+    def test_oriented_matrix_free_operator_matches_assembled(self):
+        # non-cubic on purpose: a wrong element-to-grid permutation cannot
+        # cancel; the tiny batch size makes every stage cross chunk boundaries
+        elast_map = puma.experimental.ElasticityMap()
+        elast_map.add_material_to_orient((1, 1), 10, 20, 0.23, 0.3, 50)
+        elast_map.add_material((2, 2), 100, 10, 20, 3, 4, 5, 200, 60, 7, 8, 9,
+                               300, 1.1, 1.2, 1.3, 80, 1.4, 1.5, 100, 1.6, 120)
+        v_orient = np.random.default_rng(5).normal(size=(5, 4, 6, 3))
+        v_orient /= np.linalg.norm(v_orient, axis=3, keepdims=True)
+
+        def build(matrix_free, batch=None):
+            ws = puma.Workspace.from_shape_value((5, 4, 6), 1)
+            ws[2:, :, :] = 2
+            ws.orientation = v_orient.copy()
+            s = ElasticityFE(ws, elast_map, 'xz', 1e-8, 1000, 'cg', False, matrix_free)
+            s.error_check()
+            if batch is not None:
+                s.batch_elems = batch
+            s.initialize()
+            s.compute_rhs()
+            s.assemble_Amatrix()
+            return s
+
+        mf = build(True, batch=7)
+        asm = build(False)
+
+        np.testing.assert_allclose(mf.bvec, asm.bvec, rtol=1e-12,
+                                   atol=1e-12 * np.abs(asm.bvec).max())
+        np.testing.assert_allclose(mf.Adiag, asm.Amat.diagonal(), rtol=1e-12, atol=1e-10)
+        v = np.random.default_rng(3).standard_normal(asm.Amat.shape[0])
+        np.testing.assert_allclose(mf.Amat @ v, asm.Amat @ v, rtol=1e-12,
+                                   atol=1e-12 * np.abs(asm.Amat @ v).max())
+        y1 = mf.Amat @ v
+        y2 = mf.Amat @ v
+        self.assertIsNot(y1, y2)
+        np.testing.assert_array_equal(y1, y2)
+        self.assertEqual(mf.Amat.dtype, np.float64)
+        self.assertEqual((mf.Amat @ v.astype(np.float32)).dtype, np.float64)
+
+        # recovery equivalence on a shared solution vector
+        x = np.random.default_rng(11).standard_normal(asm.Amat.shape[0])
+        mf.x = x
+        asm.x = x
+        mf.compute_effective_coefficient()
+        asm.compute_effective_coefficient()
+        np.testing.assert_allclose(mf.Ceff, asm.Ceff, rtol=1e-11,
+                                   atol=1e-11 * np.abs(asm.Ceff).max())
+        np.testing.assert_allclose(mf.u, asm.u, rtol=1e-11,
+                                   atol=1e-11 * np.abs(asm.u).max())
+        np.testing.assert_allclose(mf.s, asm.s, rtol=1e-11,
+                                   atol=1e-11 * np.abs(asm.s).max())
+        np.testing.assert_allclose(mf.t, asm.t, rtol=1e-11,
+                                   atol=1e-11 * np.abs(asm.t).max())
+
     def test_tensor_rotation_x(self):
         ws = puma.Workspace.from_array(np.ones((self.X, self.Y, self.Z)))
         ws.set(orientation_value=(1, 0, 0))

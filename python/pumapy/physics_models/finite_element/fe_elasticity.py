@@ -50,6 +50,17 @@ def _element_kernels():
     return _ELEMENT_KERNELS
 
 
+def _aliased_slot_groups(pcol):
+    """ Groups of local DOF slots sharing a global DOF: on one-voxel periodic
+        axes every element wraps onto itself, so opposing-face slots alias
+        (the pattern is element-independent). None when all slots are
+        distinct. """
+    vals, inv = np.unique(pcol, return_inverse=True)
+    if vals.size == pcol.size:
+        return None
+    return [np.flatnonzero(inv == k) for k in range(vals.size)]
+
+
 class ElasticityFE(PropertySolver):
 
     def __init__(self, workspace, elast_map, direction, tolerance, maxiter, solver_type, display_iter, matrix_free):
@@ -142,8 +153,12 @@ class ElasticityFE(PropertySolver):
 
         # per-material element tables; the oriented routes build their element
         # data in bounded chunks during assembly and recovery instead
+        self.oriented_mf = self.need_to_orient and self.matrix_free and self.solver_type != 'direct'
         if not self.need_to_orient:
             self.create_element_matrices(onlyB=False)
+        elif self.oriented_mf:
+            # matrix-free operator data, retained through the solve
+            self.C_field = self._build_C_field()
 
         for n in range(nNodeS * (self.len_z + 1)):
             i = n % nNodeS
@@ -196,9 +211,16 @@ class ElasticityFE(PropertySolver):
                                     minlength=self.nDOFs)
             del self.m_B
         else:
-            # filled in assemble_Amatrix, where each element C chunk is built
-            # once for the stiffness and RHS contributions together
             self.bvec = np.zeros(self.nDOFs, dtype=float)
+            if self.oriented_mf:
+                _, Bbar, _, _, _ = _element_kernels()
+                for i0 in range(0, self.nElems, self.batch_elems):
+                    sl = slice(i0, min(i0 + self.batch_elems, self.nElems))
+                    self.bvec += np.bincount(self.pElemDOFNum[:, sl].T.ravel(),
+                                             weights=(self.C_field[sl, self.axis, :] @ Bbar).ravel(),
+                                             minlength=self.nDOFs)
+            # otherwise filled in assemble_Amatrix, where each element C chunk
+            # is built once for the stiffness and RHS contributions together
         self.rhs_zero_threshold = 1e-12 * max(
             float(np.abs(np.asarray(v)).max()) for v in self.mat_elast.values()) * np.sqrt(self.bvec.size)
         print("Done")
@@ -232,6 +254,49 @@ class ElasticityFE(PropertySolver):
             self.Adiag = np.bincount(self.pElemDOFNum.ravel(),
                                      weights=self.m_K[rng, rng][:, self.elemMatMap].ravel(),
                                      minlength=self.nDOFs)
+
+        elif self.oriented_mf:
+            # energy-form operator over the retained per-element C field:
+            # eps_g = B8 xe, sig_g = C eps_g, ye = mean_g(B8^T sig_g), applied
+            # in bounded chunks with one scatter and a fresh vector per call
+            B8, _, Kmap, _, Dmap = _element_kernels()
+            B8R = np.ascontiguousarray(B8.reshape(48, 24))
+            Cf = self.C_field
+            pT = np.ascontiguousarray(self.pElemDOFNum.T)
+            pT_flat = pT.ravel()
+            nE = self.nElems
+            # matvec chunks capped so the per-chunk strain/stress transients
+            # stay cache-resident
+            batch = min(self.batch_elems, 4096)
+
+            def matvec(x):
+                ye = np.empty((nE, 24), dtype=float)
+                for i0 in range(0, nE, batch):
+                    sl = slice(i0, min(i0 + batch, nE))
+                    eps = (x[pT[sl]] @ B8R.T).reshape(-1, 8, 6)
+                    # C_e is symmetric, so eps @ C applies C to each Gauss strain
+                    sig = np.matmul(eps, Cf[sl])
+                    ye[sl] = 0.125 * (sig.reshape(-1, 48) @ B8R)
+                return np.bincount(pT_flat, weights=ye.ravel(), minlength=self.nDOFs)
+            self.Amat = LinearOperator(shape=(self.nDOFs, self.nDOFs), matvec=matvec, dtype=Cf.dtype)
+
+            # operator diagonal for the Jacobi preconditioner; aliased slots
+            # also contribute their local couplings, matching the assembled
+            # diagonal
+            groups = _aliased_slot_groups(self.pElemDOFNum[:, 0])
+            if groups is None:
+                Deff = Dmap
+            else:
+                Deff = np.zeros((24, 36), dtype=float)
+                Kmap3 = Kmap.reshape(24, 24, 36)
+                for g in groups:
+                    Deff[g[0]] = Kmap3[np.ix_(g, g)].sum(axis=(0, 1))
+            dK = np.empty((nE, 24), dtype=float)
+            for i0 in range(0, nE, self.batch_elems):
+                sl = slice(i0, min(i0 + self.batch_elems, nE))
+                dK[sl] = Cf[sl].reshape(-1, 36) @ Deff.T
+            self.Adiag = np.bincount(pT_flat, weights=dK.ravel(), minlength=self.nDOFs)
+            del dK
 
         else:  # actually assemble sparse matrix
             _, Bbar, _, KmapV, _ = _element_kernels()
@@ -313,6 +378,15 @@ class ElasticityFE(PropertySolver):
                     s_f[sel] = st[:, :3]
                     t_f[sel] = st[:, 3:]
             del self.m_B
+        elif self.oriented_mf:
+            # recovery straight from the retained C field, freed afterwards
+            for i0 in range(0, self.nElems, self.batch_elems):
+                sl = slice(i0, min(i0 + self.batch_elems, self.nElems))
+                eps = (t - self.x[self.pElemDOFNum[:, sl]].T) @ Bbar.T
+                st = np.einsum('nij,nj->ni', self.C_field[sl], eps)
+                s_f[sl] = st[:, :3]
+                t_f[sl] = st[:, 3:]
+            del self.C_field
         else:
             for mat_id, cs in self.mat_elast.items():
                 idx = np.flatnonzero(self.elemMatMap == mat_id)
@@ -391,6 +465,24 @@ class ElasticityFE(PropertySolver):
 
     def create_C(self, cs):
         return material_to_c6_engineering(cs, input_two_g_convention=True)
+
+    def _build_C_field(self):
+        """ Engineering stiffness per element: constant-C materials fill from
+            one tensor, 5-entry materials rotate onto their element
+            orientations in bounded chunks. """
+        C_field = np.empty((self.nElems, 6, 6), dtype=float)
+        for mat_id, cs in self.mat_elast.items():
+            idx = np.flatnonzero(self.elemMatMap == mat_id)
+            if idx.size == 0:
+                continue
+            if len(cs) != 5:
+                C_field[idx] = self.create_C(cs)
+            else:
+                c6_local = ti_params_to_c6_engineering(*cs)
+                for i0 in range(0, idx.size, self.batch_elems):
+                    sel = idx[i0:i0 + self.batch_elems]
+                    C_field[sel] = rotate_c6_engineering_batch(c6_local, self.elemMatMap_orient[sel])
+        return C_field
 
     def log_input(self):
         self.ws.log.log_section("Computing Elasticity")
