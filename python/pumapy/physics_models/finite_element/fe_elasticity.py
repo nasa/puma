@@ -214,11 +214,12 @@ class ElasticityFE(PropertySolver):
             self.bvec = np.zeros(self.nDOFs, dtype=float)
             if self.oriented_mf:
                 _, Bbar, _, _, _ = _element_kernels()
+                # per-slot DOF indices are unique, so indexed addition is safe here
                 for i0 in range(0, self.nElems, self.batch_elems):
                     sl = slice(i0, min(i0 + self.batch_elems, self.nElems))
-                    self.bvec += np.bincount(self.pElemDOFNum[:, sl].T.ravel(),
-                                             weights=(self.C_field[sl, self.axis, :] @ Bbar).ravel(),
-                                             minlength=self.nDOFs)
+                    b_chunk = self.C_field[sl, self.axis, :] @ Bbar
+                    for a in range(24):
+                        self.bvec[self.pElemDOFNum[a, sl]] += b_chunk[:, a]
             # otherwise filled in assemble_Amatrix, where each element C chunk
             # is built once for the stiffness and RHS contributions together
         self.rhs_zero_threshold = 1e-12 * max(
@@ -309,24 +310,22 @@ class ElasticityFE(PropertySolver):
                     idx = np.flatnonzero(self.elemMatMap == mat_id)
                     if idx.size == 0:
                         continue
+                    # per-slot DOF indices are unique, so indexed addition is safe here
                     if len(cs) != 5:  # one stiffness for the whole material
                         C = self.create_C(cs)
                         V[idx] = KmapV @ C.ravel()
-                        b_elem = (C[self.axis] @ Bbar)[:, np.newaxis]
-                        for i0 in range(0, idx.size, self.batch_elems):
-                            sel = idx[i0:i0 + self.batch_elems]
-                            self.bvec += np.bincount(self.pElemDOFNum[:, sel].ravel(),
-                                                     weights=np.broadcast_to(b_elem, (24, sel.size)).ravel(),
-                                                     minlength=self.nDOFs)
+                        b_elem = C[self.axis] @ Bbar
+                        for a in range(24):
+                            self.bvec[self.pElemDOFNum[a, idx]] += b_elem[a]
                     else:
                         c6_local = ti_params_to_c6_engineering(*cs)
                         for i0 in range(0, idx.size, self.batch_elems):
                             sel = idx[i0:i0 + self.batch_elems]
                             C_chunk = rotate_c6_engineering_batch(c6_local, self.elemMatMap_orient[sel])
                             V[sel] = C_chunk.reshape(-1, 36) @ KmapV.T
-                            self.bvec += np.bincount(self.pElemDOFNum[:, sel].T.ravel(),
-                                                     weights=(C_chunk[:, self.axis, :] @ Bbar).ravel(),
-                                                     minlength=self.nDOFs)
+                            b_chunk = C_chunk[:, self.axis, :] @ Bbar
+                            for a in range(24):
+                                self.bvec[self.pElemDOFNum[a, sel]] += b_chunk[:, a]
             else:
                 vtab = self.m_K.transpose(2, 1, 0).reshape(len(self.mat_elast), 576)
                 V = vtab[self.elemMatMap]
