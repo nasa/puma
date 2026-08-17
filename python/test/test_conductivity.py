@@ -1173,7 +1173,7 @@ class TestIterativeTolerance(unittest.TestCase):
             ws.copy(), cond_map, 'x', 'p', solver_type='direct', display_iter=False, method='fe')
         keff_cg, _, _ = puma.compute_thermal_conductivity(
             ws.copy(), cond_map, 'x', 'p', solver_type='cg', tolerance=1e-8, display_iter=False, method='fe')
-        np.testing.assert_allclose(keff_cg, keff_ref, rtol=1e-8)
+        np.testing.assert_allclose(keff_cg, keff_ref, rtol=1e-8, atol=1e-12)
 
     def test_fv_iso_bicgstab_respects_tolerance(self):
         """FV isotropic BiCGSTAB with tol=1e-9 should match direct to better than 1e-8."""

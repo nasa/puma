@@ -16,6 +16,35 @@ from scipy.sparse import coo_matrix, diags
 from scipy.sparse.linalg import LinearOperator
 import numpy as np
 
+_ELEMENT_KERNELS = None
+
+
+def _element_kernels():
+    """ Fixed-Q1 quadrature kernels, built once: B8 stacks the 3x8 gradient
+        matrix at the eight Gauss points; Bbar is the Gauss mean of B8; Kmap
+        maps a row-flattened 3x3 conductivity to the row-flattened 8x8
+        element matrix mean_g(B^T K B); KmapV emits the same entries in the
+        assembled-triplet (transposed) layout; Dmap emits only the element
+        matrix diagonal. """
+    global _ELEMENT_KERNELS
+    if _ELEMENT_KERNELS is None:
+        gauss_points = [0.21132486540518708, 0.78867513459481290]
+        B8 = np.zeros((8, 3, 8), dtype=float)
+        g = 0
+        for zp in gauss_points:
+            for yp in gauss_points:
+                for xp in gauss_points:
+                    B8[g] = np.array([[(-1+yp)*(1-zp), (1-yp)*(1-zp), yp*(1-zp), -yp*(1-zp), (-1+yp)*zp, (1-yp)*zp, yp*zp, -yp*zp],
+                                      [(-1+xp)*(1-zp), -xp*(1-zp), xp*(1-zp), (1-xp)*(1-zp), (-1+xp)*zp, -xp*zp, xp*zp, (1-xp)*zp],
+                                      [(-1+xp)*(1-yp), -xp*(1-yp), -xp*yp, (-1+xp)*yp, (1-xp)*(1-yp), xp*(1-yp), xp*yp, (1-xp)*yp]])
+                    g += 1
+        Bbar = B8.sum(axis=0) * 0.125
+        Kmap = 0.125 * np.einsum('gja,gkb->abjk', B8, B8).reshape(64, 9)
+        KmapV = Kmap.reshape(8, 8, 9).transpose(1, 0, 2).reshape(64, 9)
+        Dmap = Kmap.reshape(8, 8, 9)[np.arange(8), np.arange(8)]
+        _ELEMENT_KERNELS = (B8, Bbar, Kmap, KmapV, Dmap)
+    return _ELEMENT_KERNELS
+
 
 class ConductivityFE(PropertySolver):
 
@@ -31,6 +60,7 @@ class ConductivityFE(PropertySolver):
         self.len_x, self.len_y, self.len_z = self.ws.matrix.shape
         self.mat_cond = dict()
         self.need_to_orient = False  # changes if (E_axial, E_radial, nu_poissrat_12, nu_poissrat_23, G12) detected
+        self.batch_elems = 65536  # element batch for the chunked builders; tests shrink it to cross chunk boundaries
 
         if self.direction == 'x':
             self.axis = 0
@@ -98,8 +128,10 @@ class ConductivityFE(PropertySolver):
                     for j in range(self.len_x):
                         self.elemMatMap_orient[i + j * self.len_y + k * self.len_x * self.len_y] = self.ws.orientation[j, i, k]
 
-        # compute self.m_K and self.m_B
-        self.create_element_matrices(onlyB=False)
+        # per-material element tables; the oriented routes build their element
+        # data in bounded chunks during assembly and recovery instead
+        if not self.need_to_orient:
+            self.create_element_matrices(onlyB=False)
 
         for n in range(nNodeS * (self.len_z + 1)):
             i = n % nNodeS
@@ -132,11 +164,13 @@ class ConductivityFE(PropertySolver):
         print("Creating b vector ... ", flush=True, end='')
         if not self.need_to_orient:
             b_elems = self.m_B[self.axis][:, self.elemMatMap]
+            self.bvec = np.bincount(self.pElemDOFNum.ravel(), weights=b_elems.ravel(),
+                                    minlength=self.nElems)
+            del self.m_B
         else:
-            b_elems = self.m_B[self.axis]
-        self.bvec = np.bincount(self.pElemDOFNum.ravel(), weights=b_elems.ravel(),
-                                minlength=self.nElems)
-        del self.m_B
+            # filled in assemble_Amatrix, where each element K chunk is built
+            # once for the matrix and RHS contributions together
+            self.bvec = np.zeros(self.nElems, dtype=float)
         self.rhs_zero_threshold = 1e-12 * max(
             float(np.abs(np.asarray(v)).max()) for v in self.mat_cond.values()) * np.sqrt(self.bvec.size)
         print("Done")
@@ -172,25 +206,37 @@ class ConductivityFE(PropertySolver):
                                      minlength=self.nElems)
 
         else:  # actually assemble sparse matrix
-            range8 = np.arange(8)
-            m_K_inds = (np.tile(range8, 8), np.repeat(range8, 8))
-            I, J = np.zeros((2, self.nElems * 64), dtype=np.uint32)
-            V = np.zeros(self.nElems * 64, dtype=float)
-            counter = 0
+            _, Bbar, _, KmapV, _ = _element_kernels()
+            # element-major triplets; the ravel() calls below return views
+            I = np.repeat(self.pElemDOFNum.T, 8, axis=1)
+            J = np.tile(self.pElemDOFNum.T, (1, 8))
             if self.need_to_orient:
-                for e in range(self.nElems):
-                    I[counter:counter + 64] = np.repeat(self.pElemDOFNum[range8, e], 8)
-                    J[counter:counter + 64] = np.tile(self.pElemDOFNum[range8, e], 8)
-                    V[counter:counter + 64] = self.m_K[m_K_inds[0], m_K_inds[1], e]
-                    counter += 64
+                V = np.empty((self.nElems, 64), dtype=float)
+                for mat_id, ks in self.mat_cond.items():
+                    idx = np.flatnonzero(self.elemMatMap == mat_id)
+                    if idx.size == 0:
+                        continue
+                    # per-slot node indices are unique, so indexed addition is safe here
+                    if len(ks) == 6:  # one conductivity for the whole material
+                        cond = self.create_k(ks)
+                        V[idx] = KmapV @ cond.ravel()
+                        b_elem = cond[self.axis] @ Bbar
+                        for a in range(8):
+                            self.bvec[self.pElemDOFNum[a, idx]] += b_elem[a]
+                    else:
+                        for i0 in range(0, idx.size, self.batch_elems):
+                            sel = idx[i0:i0 + self.batch_elems]
+                            K_chunk = orient_conductivity_tensor(ks[0], ks[1], self.elemMatMap_orient[sel])
+                            V[sel] = K_chunk.reshape(-1, 9) @ KmapV.T
+                            b_chunk = K_chunk[:, self.axis, :] @ Bbar
+                            for a in range(8):
+                                self.bvec[self.pElemDOFNum[a, sel]] += b_chunk[:, a]
             else:
-                for e in range(self.nElems):
-                    I[counter:counter + 64] = np.repeat(self.pElemDOFNum[range8, e], 8)
-                    J[counter:counter + 64] = np.tile(self.pElemDOFNum[range8, e], 8)
-                    V[counter:counter + 64] = self.m_K[m_K_inds[0], m_K_inds[1], self.elemMatMap[e]]
-                    counter += 64
-            del self.m_K
-            self.Amat = coo_matrix((V, (I, J))).tocsc()
+                vtab = self.m_K.transpose(2, 1, 0).reshape(len(self.mat_cond), 64)
+                V = vtab[self.elemMatMap]
+                del self.m_K
+            self.Amat = coo_matrix((V.ravel(), (I.ravel(), J.ravel()))).tocsc()
+            del I, J, V
 
         print("Done")
 
@@ -200,14 +246,11 @@ class ConductivityFE(PropertySolver):
         if self.matrix_free and self.solver_type != 'direct' and not self.need_to_orient:
             del self.m_K
 
-        # compute self.m_B
-        self.create_element_matrices(onlyB=True)
+        _, Bbar, _, _, _ = _element_kernels()
 
-        self.T = np.zeros((self.len_x, self.len_y, self.len_z), dtype=float)
-        for k in range(self.len_z):
-            for i in range(self.len_y):
-                for j in range(self.len_x):
-                    self.T[j, i, k] = self.x[i + j * self.len_y + k * self.len_x * self.len_y]
+        # DOFs are element-indexed (e = y + x*ny + z*nx*ny), so the raw
+        # solution maps to the grid by one (z, x, y) reshape and transpose
+        self.T = self.x.reshape(self.len_z, self.len_x, self.len_y).transpose(1, 2, 0).copy()
 
         # total nodal temperature for a unit drop across the domain: ramp along
         # the loaded axis plus the fluctuation gauged to zero mean; the flux
@@ -229,25 +272,36 @@ class ConductivityFE(PropertySolver):
         elif self.axis == 2:
             t[[4, 5, 6, 7]] = 1
 
-        q_f = np.zeros((self.nElems, 3), dtype=float)
+        q_f = np.empty((self.nElems, 3), dtype=float)
         if not self.need_to_orient:
-            for e in range(self.nElems):
-                q_f[e, 0] += (self.m_B[0, :, self.elemMatMap[e]] * (t - self.x[self.pElemDOFNum[:, e]])).sum()
-                q_f[e, 1] += (self.m_B[1, :, self.elemMatMap[e]] * (t - self.x[self.pElemDOFNum[:, e]])).sum()
-                q_f[e, 2] += (self.m_B[2, :, self.elemMatMap[e]] * (t - self.x[self.pElemDOFNum[:, e]])).sum()
+            self.create_element_matrices(onlyB=True)
+            for i_mat in range(len(self.mat_cond)):
+                idx = np.flatnonzero(self.elemMatMap == i_mat)
+                if idx.size == 0:
+                    continue
+                m_B_T = self.m_B[:, :, i_mat].T
+                for i0 in range(0, idx.size, self.batch_elems):
+                    sel = idx[i0:i0 + self.batch_elems]
+                    q_f[sel] = (t - self.x[self.pElemDOFNum[:, sel]].T) @ m_B_T
+            del self.m_B
         else:
-            for e in range(self.nElems):
-                q_f[e, 0] += (self.m_B[0, :, e] * (t - self.x[self.pElemDOFNum[:, e]])).sum()
-                q_f[e, 1] += (self.m_B[1, :, e] * (t - self.x[self.pElemDOFNum[:, e]])).sum()
-                q_f[e, 2] += (self.m_B[2, :, e] * (t - self.x[self.pElemDOFNum[:, e]])).sum()
+            for mat_id, ks in self.mat_cond.items():
+                idx = np.flatnonzero(self.elemMatMap == mat_id)
+                if idx.size == 0:
+                    continue
+                if len(ks) == 6:
+                    m_B_T = (self.create_k(ks) @ Bbar).T
+                    for i0 in range(0, idx.size, self.batch_elems):
+                        sel = idx[i0:i0 + self.batch_elems]
+                        q_f[sel] = (t - self.x[self.pElemDOFNum[:, sel]].T) @ m_B_T
+                else:
+                    for i0 in range(0, idx.size, self.batch_elems):
+                        sel = idx[i0:i0 + self.batch_elems]
+                        K_chunk = orient_conductivity_tensor(ks[0], ks[1], self.elemMatMap_orient[sel])
+                        grad = (t - self.x[self.pElemDOFNum[:, sel]].T) @ Bbar.T
+                        q_f[sel] = np.einsum('nij,nj->ni', K_chunk, grad)
 
-        self.q = np.zeros((self.len_x, self.len_y, self.len_z, 3), dtype=float)
-        for k in range(self.len_z):
-            for i in range(self.len_y):
-                for j in range(self.len_x):
-                    self.q[j, i, k, 0] = q_f[i + j * self.len_y + k * self.len_x * self.len_y, 0]
-                    self.q[j, i, k, 1] = q_f[i + j * self.len_y + k * self.len_x * self.len_y, 1]
-                    self.q[j, i, k, 2] = q_f[i + j * self.len_y + k * self.len_x * self.len_y, 2]
+        self.q = q_f.reshape(self.len_z, self.len_x, self.len_y, 3).transpose(1, 2, 0, 3).copy()
 
         self.keff = [self.q[:, :, :, 0].sum() / self.nElems, self.q[:, :, :, 1].sum() / self.nElems, self.q[:, :, :, 2].sum() / self.nElems]
 
@@ -256,74 +310,24 @@ class ConductivityFE(PropertySolver):
         print("Done")
 
     def create_element_matrices(self, onlyB):
-
-        if self.need_to_orient:
+        """ Per-material element matrix (m_K) and mean-flux (m_B) tables for
+            the non-oriented routes; the oriented routes build their element
+            data in bounded chunks during assembly and recovery. """
+        _, Bbar, Kmap, _, _ = _element_kernels()
+        nMat = len(self.mat_cond)
+        if not onlyB:
+            self.m_K = np.zeros((8, 8, nMat), dtype=float)
+        self.m_B = np.zeros((3, 8, nMat), dtype=float)
+        for i_mat, mat_props in enumerate(self.mat_cond.values()):
+            cond = self.create_k(mat_props)
             if not onlyB:
-                self.m_K = np.zeros((8, 8, self.nElems), dtype=float)
-            self.m_B = np.zeros((3, 8, self.nElems), dtype=float)
-        else:
-            nMat = len(self.mat_cond)
-            if not onlyB:
-                self.m_K = np.zeros((8, 8, nMat), dtype=float)
-            self.m_B = np.zeros((3, 8, nMat), dtype=float)
-
-        k = np.zeros((8, 8), dtype=float)
-        BC = np.zeros((3, 8), dtype=float)
-        B = np.zeros((3, 8), dtype=float)
-        cond = np.zeros((3, 3), dtype=float)
-
-        if self.need_to_orient:
-            KBiso_prev = dict()
-            for e in range(self.nElems):
-                ks = self.mat_cond[self.elemMatMap[e]]
-
-                if len(ks) == 6:
-                    if self.elemMatMap[e] in KBiso_prev.keys():
-                        if onlyB:
-                            self.m_B[:, :, e] = KBiso_prev[self.elemMatMap[e]]
-                        else:
-                            self.m_K[:, :, e], self.m_B[:, :, e] = KBiso_prev[self.elemMatMap[e]]
-                        continue
-                    cond[:] = self.create_k(ks)
-                else:
-                    cond[:] = orient_conductivity_tensor(ks[0], ks[1], self.elemMatMap_orient[e])
-
-                self.compute_element_conductivity(cond, k, BC, B, e, onlyB)
-
-                if len(ks) == 6:  # store previously computed k,BC for isotropic phases
-                    if onlyB:
-                        KBiso_prev[self.elemMatMap[e]] = self.m_B[:, :, e]
-                    else:
-                        KBiso_prev[self.elemMatMap[e]] = self.m_K[:, :, e], self.m_B[:, :, e]
-        else:
-            for i_mat, mat_props in enumerate(self.mat_cond.values()):
-                cond[:] = self.create_k(mat_props)
-                self.compute_element_conductivity(cond, k, BC, B, i_mat, onlyB)
+                self.m_K[:, :, i_mat] = (Kmap @ cond.ravel()).reshape(8, 8)
+            self.m_B[:, :, i_mat] = cond @ Bbar
 
     def create_k(self, ks):
         return np.array([[ks[0], ks[3], ks[4]],
                          [ks[3], ks[1], ks[5]],
                          [ks[4], ks[5], ks[2]]])
-
-    def compute_element_conductivity(self, cond, k, BC, B, ind, onlyB):
-        if not onlyB:
-            k.fill(0)
-        BC.fill(0)
-
-        gauss_points = [0.21132486540518708, 0.78867513459481290]
-        for zp in gauss_points:
-            for yp in gauss_points:
-                for xp in gauss_points:
-                    B[:] = np.array([[(-1+yp)*(1-zp), (1-yp)*(1-zp), yp*(1-zp), -yp*(1-zp), (-1+yp)*zp, (1-yp)*zp, yp*zp, -yp*zp],
-                                     [(-1+xp)*(1-zp), -xp*(1-zp), xp*(1-zp), (1-xp)*(1-zp), (-1+xp)*zp, -xp*zp, xp*zp, (1-xp)*zp],
-                                     [(-1+xp)*(1-yp), -xp*(1-yp), -xp*yp, (-1+xp)*yp, (1-xp)*(1-yp), xp*(1-yp), xp*yp, (1-xp)*yp]])
-                    if not onlyB:
-                        k += B.T @ cond @ B
-                    BC += cond @ B
-
-        if not onlyB:
-            self.m_K[:, :, ind] = k * 0.125
-        self.m_B[:, :, ind] = BC * 0.125
 
     def log_input(self):
         self.ws.log.log_section("Computing Conductivity")
