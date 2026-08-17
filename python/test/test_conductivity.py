@@ -682,6 +682,57 @@ class TestFiniteElementAnisotropicTC(unittest.TestCase):
         self.assertEqual(mf.Amat.dtype, np.float64)
         self.assertEqual((mf.Amat @ v.astype(np.float32)).dtype, np.float64)
 
+    def test_oriented_matrix_free_operator_matches_assembled(self):
+        # non-cubic on purpose: a wrong element-to-grid permutation cannot
+        # cancel; the tiny batch size makes every stage cross chunk boundaries
+        cond_map = puma.AnisotropicConductivityMap()
+        cond_map.add_material_to_orient((1, 1), 12.0, 0.7)
+        cond_map.add_material((2, 2), 5, 3, 2, 1, 0.5, 0.2)
+        v_orient = np.random.default_rng(5).normal(size=(5, 4, 6, 3))
+        v_orient /= np.linalg.norm(v_orient, axis=3, keepdims=True)
+
+        def build(matrix_free, batch=None):
+            ws = puma.Workspace.from_shape_value((5, 4, 6), 1)
+            ws[2:, :, :] = 2
+            ws.orientation = v_orient.copy()
+            s = ConductivityFE(ws, cond_map, 'y', 1e-8, 1000, 'cg', False, matrix_free)
+            s.error_check()
+            if batch is not None:
+                s.batch_elems = batch
+            s.initialize()
+            s.compute_rhs()
+            s.assemble_Amatrix()
+            return s
+
+        mf = build(True, batch=7)
+        asm = build(False)
+
+        np.testing.assert_allclose(mf.bvec, asm.bvec, rtol=1e-12,
+                                   atol=1e-12 * np.abs(asm.bvec).max())
+        np.testing.assert_allclose(mf.Adiag, asm.Amat.diagonal(), rtol=1e-12, atol=1e-10)
+        v = np.random.default_rng(3).standard_normal(asm.Amat.shape[0])
+        np.testing.assert_allclose(mf.Amat @ v, asm.Amat @ v, rtol=1e-12,
+                                   atol=1e-12 * np.abs(asm.Amat @ v).max())
+        y1 = mf.Amat @ v
+        y2 = mf.Amat @ v
+        self.assertIsNot(y1, y2)
+        np.testing.assert_array_equal(y1, y2)
+        self.assertEqual(mf.Amat.dtype, np.float64)
+        self.assertEqual((mf.Amat @ v.astype(np.float32)).dtype, np.float64)
+
+        # recovery equivalence on a shared solution vector
+        x = np.random.default_rng(11).standard_normal(asm.Amat.shape[0])
+        mf.x = x
+        asm.x = x
+        mf.compute_effective_coefficient()
+        asm.compute_effective_coefficient()
+        np.testing.assert_allclose(mf.keff, asm.keff, rtol=1e-11,
+                                   atol=1e-11 * np.abs(asm.keff).max())
+        np.testing.assert_allclose(mf.T, asm.T, rtol=1e-11,
+                                   atol=1e-11 * np.abs(asm.T).max())
+        np.testing.assert_allclose(mf.q, asm.q, rtol=1e-11,
+                                   atol=1e-11 * np.abs(asm.q).max())
+
     def test_homoiso_x(self):
         keff, T, q = puma.compute_thermal_conductivity(self.ws_homoiso, self.cond_map_homoiso, 'x', solver_type='direct', method='fe')
         np.testing.assert_array_almost_equal(keff, [10, 0.5, 0.2])

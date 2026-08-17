@@ -46,6 +46,17 @@ def _element_kernels():
     return _ELEMENT_KERNELS
 
 
+def _aliased_slot_groups(pcol):
+    """ Groups of local DOF slots sharing a global DOF: on one-voxel periodic
+        axes every element wraps onto itself, so opposing-face slots alias
+        (the pattern is element-independent). None when all slots are
+        distinct. """
+    vals, inv = np.unique(pcol, return_inverse=True)
+    if vals.size == pcol.size:
+        return None
+    return [np.flatnonzero(inv == k) for k in range(vals.size)]
+
+
 class ConductivityFE(PropertySolver):
 
     def __init__(self, workspace, cond_map, direction, tolerance, maxiter, solver_type, display_iter, matrix_free):
@@ -130,8 +141,12 @@ class ConductivityFE(PropertySolver):
 
         # per-material element tables; the oriented routes build their element
         # data in bounded chunks during assembly and recovery instead
+        self.oriented_mf = self.need_to_orient and self.matrix_free and self.solver_type != 'direct'
         if not self.need_to_orient:
             self.create_element_matrices(onlyB=False)
+        elif self.oriented_mf:
+            # matrix-free operator data, retained through the solve
+            self.K_field = self._build_K_field()
 
         for n in range(nNodeS * (self.len_z + 1)):
             i = n % nNodeS
@@ -168,9 +183,17 @@ class ConductivityFE(PropertySolver):
                                     minlength=self.nElems)
             del self.m_B
         else:
-            # filled in assemble_Amatrix, where each element K chunk is built
-            # once for the matrix and RHS contributions together
             self.bvec = np.zeros(self.nElems, dtype=float)
+            if self.oriented_mf:
+                _, Bbar, _, _, _ = _element_kernels()
+                # per-slot node indices are unique, so indexed addition is safe here
+                for i0 in range(0, self.nElems, self.batch_elems):
+                    sl = slice(i0, min(i0 + self.batch_elems, self.nElems))
+                    b_chunk = self.K_field[sl, self.axis, :] @ Bbar
+                    for a in range(8):
+                        self.bvec[self.pElemDOFNum[a, sl]] += b_chunk[:, a]
+            # otherwise filled in assemble_Amatrix, where each element K chunk
+            # is built once for the matrix and RHS contributions together
         self.rhs_zero_threshold = 1e-12 * max(
             float(np.abs(np.asarray(v)).max()) for v in self.mat_cond.values()) * np.sqrt(self.bvec.size)
         print("Done")
@@ -204,6 +227,50 @@ class ConductivityFE(PropertySolver):
             self.Adiag = np.bincount(self.pElemDOFNum.ravel(),
                                      weights=self.m_K[rng, rng][:, self.elemMatMap].ravel(),
                                      minlength=self.nElems)
+
+        elif self.oriented_mf:
+            # energy-form operator over the retained per-element K field:
+            # grad_g = B8 xe, flux_g = K grad_g, ye = mean_g(B8^T flux_g),
+            # applied in bounded chunks with one scatter and a fresh vector
+            # per call
+            B8, _, Kmap, _, Dmap = _element_kernels()
+            B8R = np.ascontiguousarray(B8.reshape(24, 8))
+            Kf = self.K_field
+            pT = np.ascontiguousarray(self.pElemDOFNum.T)
+            pT_flat = pT.ravel()
+            nE = self.nElems
+            # matvec chunks capped so the per-chunk gradient/flux transients
+            # stay cache-resident
+            batch = min(self.batch_elems, 4096)
+
+            def matvec(x):
+                ye = np.empty((nE, 8), dtype=float)
+                for i0 in range(0, nE, batch):
+                    sl = slice(i0, min(i0 + batch, nE))
+                    grad = (x[pT[sl]] @ B8R.T).reshape(-1, 8, 3)
+                    # K_e is symmetric, so grad @ K applies K to each Gauss gradient
+                    flux = np.matmul(grad, Kf[sl])
+                    ye[sl] = 0.125 * (flux.reshape(-1, 24) @ B8R)
+                return np.bincount(pT_flat, weights=ye.ravel(), minlength=self.nElems)
+            self.Amat = LinearOperator(shape=(self.nElems, self.nElems), matvec=matvec, dtype=Kf.dtype)
+
+            # operator diagonal for the Jacobi preconditioner; aliased slots
+            # also contribute their local couplings, matching the assembled
+            # diagonal
+            groups = _aliased_slot_groups(self.pElemDOFNum[:, 0])
+            if groups is None:
+                Deff = Dmap
+            else:
+                Deff = np.zeros((8, 9), dtype=float)
+                Kmap3 = Kmap.reshape(8, 8, 9)
+                for g in groups:
+                    Deff[g[0]] = Kmap3[np.ix_(g, g)].sum(axis=(0, 1))
+            dK = np.empty((nE, 8), dtype=float)
+            for i0 in range(0, nE, self.batch_elems):
+                sl = slice(i0, min(i0 + self.batch_elems, nE))
+                dK[sl] = Kf[sl].reshape(-1, 9) @ Deff.T
+            self.Adiag = np.bincount(pT_flat, weights=dK.ravel(), minlength=self.nElems)
+            del dK
 
         else:  # actually assemble sparse matrix
             _, Bbar, _, KmapV, _ = _element_kernels()
@@ -284,6 +351,13 @@ class ConductivityFE(PropertySolver):
                     sel = idx[i0:i0 + self.batch_elems]
                     q_f[sel] = (t - self.x[self.pElemDOFNum[:, sel]].T) @ m_B_T
             del self.m_B
+        elif self.oriented_mf:
+            # recovery straight from the retained K field, freed afterwards
+            for i0 in range(0, self.nElems, self.batch_elems):
+                sl = slice(i0, min(i0 + self.batch_elems, self.nElems))
+                grad = (t - self.x[self.pElemDOFNum[:, sl]].T) @ Bbar.T
+                q_f[sl] = np.einsum('nij,nj->ni', self.K_field[sl], grad)
+            del self.K_field
         else:
             for mat_id, ks in self.mat_cond.items():
                 idx = np.flatnonzero(self.elemMatMap == mat_id)
@@ -328,6 +402,23 @@ class ConductivityFE(PropertySolver):
         return np.array([[ks[0], ks[3], ks[4]],
                          [ks[3], ks[1], ks[5]],
                          [ks[4], ks[5], ks[2]]])
+
+    def _build_K_field(self):
+        """ Conductivity tensor per element: constant-K materials fill from
+            one tensor, (k_axial, k_radial) materials orient onto their
+            element directions in bounded chunks. """
+        K_field = np.empty((self.nElems, 3, 3), dtype=float)
+        for mat_id, ks in self.mat_cond.items():
+            idx = np.flatnonzero(self.elemMatMap == mat_id)
+            if idx.size == 0:
+                continue
+            if len(ks) == 6:
+                K_field[idx] = self.create_k(ks)
+            else:
+                for i0 in range(0, idx.size, self.batch_elems):
+                    sel = idx[i0:i0 + self.batch_elems]
+                    K_field[sel] = orient_conductivity_tensor(ks[0], ks[1], self.elemMatMap_orient[sel])
+        return K_field
 
     def log_input(self):
         self.ws.log.log_section("Computing Conductivity")
