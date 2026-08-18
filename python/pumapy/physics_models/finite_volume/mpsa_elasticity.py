@@ -155,6 +155,11 @@ class Elasticity(PropertySolver):
         self.len_xy = self.len_x * self.len_y
         self.len_xyz = self.len_x * self.len_y * self.len_z
 
+        # solve-frame gather grids for the per-IV Cmat flattening
+        self.c_igrid = self.c_i_inds[:, None, None]
+        self.c_jgrid = self.c_j_inds[:, None, None] + np.arange(self.len_y + 1, dtype=np.intp)[None, :, None]
+        self.c_kgrid = self.c_k_inds[:, None, None] + np.arange(self.len_z + 1, dtype=np.intp)[None, None, :]
+
         # Segmenting domain according to elast_map
         for i in range(self.elast_map.get_size()):
             low, high, _ = self.elast_map.get_material(i)
@@ -279,7 +284,6 @@ class Elasticity(PropertySolver):
         self.Ed = np.zeros((2, self.len_y + 1, self.len_z + 1, 36, 1), dtype=float)
         self.mpsa36x36 = np.zeros((self.len_y + 1, self.len_z + 1, 36, 36), dtype=float)
         self.mpsa_rhs = np.zeros((self.len_y + 1, self.len_z + 1, 36, 25), dtype=float)
-        self.c = np.zeros((168, self.len_y + 1, self.len_z + 1), dtype=float)
         self.Dd = np.zeros((36, self.len_y + 1, self.len_z + 1), dtype=float)
         self.not_dir_x = np.ones((24, self.len_y + 1, self.len_z + 1), dtype=np.int8)
         self.not_dir_y = np.ones((24, self.len_y + 1, self.len_z + 1), dtype=np.int8)
@@ -294,11 +298,8 @@ class Elasticity(PropertySolver):
         i_iv = i_cv_in + i
 
         # flattening Cmat per IVs
-        for j_iv in range(self.len_y + 1):
-            js = j_iv + self.c_j_inds
-            for k_iv in range(self.len_z + 1):
-                ks = k_iv + self.c_k_inds
-                self.c[:, j_iv, k_iv] = self.Cmat[self.c_i_inds, js, ks].ravel()
+        self.c = self.Cmat[self.c_igrid, self.c_jgrid, self.c_kgrid] \
+            .transpose(0, 3, 1, 2).reshape(168, self.len_y + 1, self.len_z + 1)
 
         # Dd arranged as:
         # Pe: 0,1,2     Ne: 3,4,5     Te: 6,7,8     TNe: 9,10,11

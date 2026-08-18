@@ -107,6 +107,11 @@ class AnisotropicConductivity(PropertySolver):
         self.len_xy = self.len_x * self.len_y
         self.len_xyz = self.len_x * self.len_y * self.len_z
 
+        # solve-frame gather grids for the per-IV Kmat flattening
+        self.kf_igrid = self.kf_i_inds[:, None, None]
+        self.kf_jgrid = self.kf_j_inds[:, None, None] + np.arange(self.len_y + 1, dtype=np.intp)[None, :, None]
+        self.kf_kgrid = self.kf_k_inds[:, None, None] + np.arange(self.len_z + 1, dtype=np.intp)[None, None, :]
+
         # Segmenting padded domain
         for i in range(self.cond_map.get_size()):
             low, high, _ = self.cond_map.get_material(i)
@@ -179,7 +184,6 @@ class AnisotropicConductivity(PropertySolver):
         self.Ed = np.zeros((2, self.len_y + 1, self.len_z + 1, 12, 1), dtype=float)
         self.mpfa12x12 = np.zeros((self.len_y + 1, self.len_z + 1, 12, 12), dtype=float)
         self.mpfa_rhs = np.zeros((self.len_y + 1, self.len_z + 1, 12, 9), dtype=float)
-        self.kf = np.zeros((48, self.len_y + 1, self.len_z + 1), dtype=float)
         self.Td = np.zeros((12, self.len_y + 1, self.len_z + 1), dtype=float)
         self.not_dir_x = np.ones((8, self.len_y + 1, self.len_z + 1), dtype=np.int8)
         self.not_dir_y = np.ones((8, self.len_y + 1, self.len_z + 1), dtype=np.int8)
@@ -243,12 +247,9 @@ class AnisotropicConductivity(PropertySolver):
     def compute_transmissibility(self, i, i_cv_in):
         i_iv = i_cv_in + i
 
-        # flattening Cmat per IVs
-        for j_iv in range(self.len_y + 1):
-            js = j_iv + self.kf_j_inds
-            for k_iv in range(self.len_z + 1):
-                ks = k_iv + self.kf_k_inds
-                self.kf[:, j_iv, k_iv] = self.Kmat[self.kf_i_inds, js, ks].ravel()
+        # flattening Kmat per IVs
+        self.kf = self.Kmat[self.kf_igrid, self.kf_jgrid, self.kf_kgrid] \
+            .transpose(0, 3, 1, 2).reshape(48, self.len_y + 1, self.len_z + 1)
 
         # Td arranged as:
         # Pe: 0  Ne: 1  Te: 2   TNe: 3
