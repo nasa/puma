@@ -113,11 +113,8 @@ class IsotropicConductivity(PropertySolver):
         affine_p = self.direction != '' and self.side_bc == 'p'
 
         if self.direction == '':
-            for i in range(self.len_x):
-                for j in range(self.len_y):
-                    for k in range(self.len_z):
-                        if self.prescribed_bc.dirichlet[i, j, k] != np.inf:
-                            bsq[i, j, k] = self.prescribed_bc.dirichlet[i, j, k]
+            dirichlet = self.prescribed_bc.dirichlet
+            np.copyto(bsq, dirichlet, where=dirichlet != np.inf)
 
             self.prescribed_bc = self.prescribed_bc.dirichlet  # because of cython, cannot pass object
             self.bc_check = 1
