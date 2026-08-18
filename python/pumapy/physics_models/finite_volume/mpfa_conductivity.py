@@ -178,6 +178,7 @@ class AnisotropicConductivity(PropertySolver):
         self.Eu = np.zeros((2, self.len_y + 1, self.len_z + 1, 12, 8), dtype=float)
         self.Ed = np.zeros((2, self.len_y + 1, self.len_z + 1, 12, 1), dtype=float)
         self.mpfa12x12 = np.zeros((self.len_y + 1, self.len_z + 1, 12, 12), dtype=float)
+        self.mpfa_rhs = np.zeros((self.len_y + 1, self.len_z + 1, 12, 9), dtype=float)
         self.kf = np.zeros((48, self.len_y + 1, self.len_z + 1), dtype=float)
         self.Td = np.zeros((12, self.len_y + 1, self.len_z + 1), dtype=float)
         self.not_dir_x = np.ones((8, self.len_y + 1, self.len_z + 1), dtype=np.int8)
@@ -275,27 +276,24 @@ class AnisotropicConductivity(PropertySolver):
         # stays in interior/wrap form and the load enters as the affine
         # seam jump assembled into the right-hand side (assemble_matrices)
 
-        self.Eu[i].fill(0)
-        self.Ed[i].fill(0)
         self.mpfa12x12.fill(0)
 
-        # mpfa36x36 = C
+        # mpfa12x12 = C
         self.mpfa12x12[:, :, self.Cind[0], self.Cind[1]] = fill_Cmpfa(self.kf, self.not_dir_x, self.not_dir_y, self.not_dir_z)
 
-        # mpfa36x36 = Cinv
+        # [D | d1] right-hand sides: the D slots and the d1 column are fully
+        # rewritten each layer; every other slot stays zero from allocation
+        self.mpfa_rhs[:, :, self.Dind[0], self.Dind[1]] = fill_Dmpfa(self.kf).transpose(1, 2, 0)
+        self.mpfa_rhs[:, :, :, 8:] = create_d1_mpfa(self.kf, self.Td)
+
+        # Eu = Cinv * D and Ed = Cinv * d1 via one factorization of C
         try:
-            self.mpfa12x12[:] = np.linalg.inv(self.mpfa12x12)
+            sol = np.linalg.solve(self.mpfa12x12, self.mpfa_rhs)
         except np.linalg.LinAlgError:
             raise Exception("Singular MPFA matrix: remember that a phase cannot have conductivity of exactly 0 (set it to a low value e.g. 1e-5).")
-
-        # Eu = D
-        self.Eu[i, :, :, self.Dind[0], self.Dind[1]] = fill_Dmpfa(self.kf)
-
-        # Eu = Cinv * D
-        self.Eu[i] = self.mpfa12x12 @ self.Eu[i]
-
-        # Ed = Cinv * d1
-        self.Ed[i] = self.mpfa12x12 @ create_d1_mpfa(self.kf, self.Td)
+        self.Eu[i] = sol[:, :, :, :8]
+        self.Ed[i] = sol[:, :, :, 8:]
+        del sol
 
         # mpfa12x12 = A
         self.mpfa12x12.fill(0)
@@ -396,7 +394,7 @@ class AnisotropicConductivity(PropertySolver):
             self.Kmat[0] = self.Kmat[1]
 
         # delete mpfa variables
-        del self.Kmat, self.Eu, self.Ed, self.mpfa12x12, self.kf, self.Td, self.not_dir_x, self.not_dir_y, self.not_dir_z
+        del self.Kmat, self.Eu, self.Ed, self.mpfa12x12, self.mpfa_rhs, self.kf, self.Td, self.not_dir_x, self.not_dir_y, self.not_dir_z
 
         print("\nAssembling sparse matrices ... ", end='')
         if affine_p:
@@ -521,7 +519,7 @@ class AnisotropicConductivity(PropertySolver):
             self.Kmat[0] = self.Kmat[1]
 
         # delete mpfa variables
-        del self.Kmat, self.Eu, self.Ed, self.mpfa12x12, self.kf, self.Td, self.not_dir_x, self.not_dir_y, self.not_dir_z
+        del self.Kmat, self.Eu, self.Ed, self.mpfa12x12, self.mpfa_rhs, self.kf, self.Td, self.not_dir_x, self.not_dir_y, self.not_dir_z
 
         self.q /= 8 * self.ws.voxel_length
 

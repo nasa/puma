@@ -278,6 +278,7 @@ class Elasticity(PropertySolver):
         self.Eu = np.zeros((2, self.len_y + 1, self.len_z + 1, 36, 24), dtype=float)
         self.Ed = np.zeros((2, self.len_y + 1, self.len_z + 1, 36, 1), dtype=float)
         self.mpsa36x36 = np.zeros((self.len_y + 1, self.len_z + 1, 36, 36), dtype=float)
+        self.mpsa_rhs = np.zeros((self.len_y + 1, self.len_z + 1, 36, 25), dtype=float)
         self.c = np.zeros((168, self.len_y + 1, self.len_z + 1), dtype=float)
         self.Dd = np.zeros((36, self.len_y + 1, self.len_z + 1), dtype=float)
         self.not_dir_x = np.ones((24, self.len_y + 1, self.len_z + 1), dtype=np.int8)
@@ -345,8 +346,6 @@ class Elasticity(PropertySolver):
         # stays in interior/wrap form and the load enters as the affine
         # seam jump assembled into the right-hand side (assemble_matrices)
 
-        self.Eu[i].fill(0)
-        self.Ed[i].fill(0)
         self.mpsa36x36.fill(0)
 
         # couplings-only stiffness copy for the cross-shear row correction
@@ -358,22 +357,21 @@ class Elasticity(PropertySolver):
             fill_Cmpsa(self.c, self.not_dir_x, self.not_dir_y, self.not_dir_z) + \
             fill_Cmpsa(c_cpl, self.not_dir_x, self.not_dir_y, self.not_dir_z) * self.cross_shear_C
 
-        # mpsa36x36 = Cinv
+        # [D | d1] right-hand sides: the D slots and the d1 column are fully
+        # rewritten each layer; every other slot stays zero from allocation
+        self.mpsa_rhs[:, :, self.Dind[0], self.Dind[1]] = \
+            (fill_Dmpsa(self.c) + fill_Dmpsa(c_cpl) * self.cross_shear_D).transpose(1, 2, 0)
+        self.mpsa_rhs[:, :, :, 24:] = create_d1_mpsa(self.c, self.Dd) + \
+            create_d1_mpsa(c_cpl, self.Dd) * self.cross_shear_d
+
+        # Eu = Cinv * D and Ed = Cinv * d1 via one factorization of C
         try:
-            self.mpsa36x36[:] = np.linalg.inv(self.mpsa36x36)
+            sol = np.linalg.solve(self.mpsa36x36, self.mpsa_rhs)
         except np.linalg.LinAlgError:
             raise Exception("Singular MPSA matrix: remember that air cannot be exactly 0 (set it to a low value e.g. 1e-5).")
-
-        # Eu = D
-        self.Eu[i, :, :, self.Dind[0], self.Dind[1]] = \
-            fill_Dmpsa(self.c) + fill_Dmpsa(c_cpl) * self.cross_shear_D
-
-        # Eu = Cinv * D
-        self.Eu[i] = self.mpsa36x36 @ self.Eu[i]
-
-        # Ed = Cinv * d1
-        self.Ed[i] = self.mpsa36x36 @ (create_d1_mpsa(self.c, self.Dd) +
-                                       create_d1_mpsa(c_cpl, self.Dd) * self.cross_shear_d)
+        self.Eu[i] = sol[:, :, :, :24]
+        self.Ed[i] = sol[:, :, :, 24:]
+        del sol
 
         # mpsa36x36 = A
         self.mpsa36x36.fill(0)
@@ -669,7 +667,7 @@ class Elasticity(PropertySolver):
             self.Cmat[0] = self.Cmat[1]
 
         # delete mpsa variables
-        del self.Cmat, self.Eu, self.Ed, self.mpsa36x36, self.c, self.Dd, self.not_dir_x, self.not_dir_y, self.not_dir_z
+        del self.Cmat, self.Eu, self.Ed, self.mpsa36x36, self.mpsa_rhs, self.c, self.Dd, self.not_dir_x, self.not_dir_y, self.not_dir_z
 
         print("\nAssembling sparse matrices ... ", end='')
         if affine_p:
@@ -863,7 +861,7 @@ class Elasticity(PropertySolver):
             self.Cmat[0] = self.Cmat[1]
 
         # delete mpsa variables
-        del self.Cmat, self.Eu, self.Ed, self.mpsa36x36, self.c, self.Dd, self.not_dir_x, self.not_dir_y, self.not_dir_z
+        del self.Cmat, self.Eu, self.Ed, self.mpsa36x36, self.mpsa_rhs, self.c, self.Dd, self.not_dir_x, self.not_dir_y, self.not_dir_z
 
         self.s /= 8 * self.ws.voxel_length
         self.t /= 16 * self.ws.voxel_length
