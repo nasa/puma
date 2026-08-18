@@ -6,7 +6,10 @@ DTYPE = np.int32
 ctypedef np.int32_t DTYPE_t 
 
 
-def index_at_p_pad(int index, int size):
+ctypedef int (*index_fn)(int, int) noexcept nogil
+
+
+cdef inline int index_at_p_pad(int index, int size) noexcept nogil:
     if index == 0:
         return size - 1
     elif index == size:
@@ -14,7 +17,7 @@ def index_at_p_pad(int index, int size):
     return index
 
 
-def index_at_s_pad(index, size):
+cdef inline int index_at_s_pad(int index, int size) noexcept nogil:
     if index == 0:
         return 1
     elif index == size:
@@ -26,6 +29,7 @@ def pad_domain_cy(int [:,:,:] ws_pad, double [:,:,:,:] orient_pad, unsigned shor
 
     cdef int i, j, k
 
+    cdef index_fn index_at_pad
     if side_bc == 'p':
         index_at_pad = index_at_p_pad
     else:
@@ -66,7 +70,7 @@ def pad_domain_cy(int [:,:,:] ws_pad, double [:,:,:,:] orient_pad, unsigned shor
 def assign_prescribed_bc_cy(np.ndarray not_dir_x, np.ndarray not_dir_y, np.ndarray not_dir_z, np.ndarray Dd,
                          np.ndarray dirichlet_bc_xfaces, np.ndarray dirichlet_bc_yfaces, np.ndarray dirichlet_bc_zfaces,
                          int len_x, int len_y, int len_z, int i_iv):
-    cdef int j_iv, k_iv, k2, k2_v, j2, j2_v, i2, i2_v, i_cv, counter_not_dir
+    cdef int j_iv, k_iv, j_cv, k_cv, k2, k2_v, j2, j2_v, i2, i2_v, i_cv, counter_not_dir
 
     for j_iv in range(len_y + 1):
         for k_iv in range(len_z + 1):
@@ -187,7 +191,7 @@ def assign_prescribed_bc_cy(np.ndarray not_dir_x, np.ndarray not_dir_y, np.ndarr
         Dd[[5, 8, 11]] = Dd[2]
 
 
-def index_at_p(int index, int size):
+cdef inline int index_at_p(int index, int size) noexcept nogil:
     if index == -1:
         return size - 1
     elif index == size:
@@ -195,7 +199,7 @@ def index_at_p(int index, int size):
     return index
 
 
-def index_at_s(index, size):
+cdef inline int index_at_s(int index, int size) noexcept nogil:
     if index == -1:
         return 0
     elif index == size:
@@ -210,6 +214,7 @@ def create_Ab_indices_cy(np.ndarray I_A, np.ndarray J_A, np.ndarray I_b, long lo
     cdef long long global_i
     cdef np.ndarray global_js = np.zeros(27, dtype=np.int64)
 
+    cdef index_fn index_at
     if side_bc == 'p':
         index_at = index_at_p
     else:
@@ -247,6 +252,7 @@ def create_u_ivs_cy(double [:,:,:,:] u, double [:] uf, int i_cv, int len_x, int 
 
     cdef int j_cv, k_cv, i2, j2, k2, i_bc, j_bc, k_bc, dim, counter
 
+    cdef index_fn index_at
     if side_bc == 'p':
         index_at = index_at_p
     else:

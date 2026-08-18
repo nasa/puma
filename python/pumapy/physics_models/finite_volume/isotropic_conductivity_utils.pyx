@@ -6,7 +6,10 @@ np.import_array()
 DTYPE = np.int32
 ctypedef np.int32_t DTYPE_t
 
-def index_at_p(int i, int j, int k, int len_x, int len_y, int len_z):
+ctypedef long long (*index_fn)(int, int, int, int, int, int) noexcept nogil
+
+
+cdef inline long long index_at_p(int i, int j, int k, int len_x, int len_y, int len_z) noexcept nogil:
     if i == -1:
         i = len_x - 1
     elif i == len_x:
@@ -22,7 +25,7 @@ def index_at_p(int i, int j, int k, int len_x, int len_y, int len_z):
     return (<long long> len_x * len_y) * k + <long long> len_x * j + i
 
 
-def index_at_s(int i, int j, int k, int len_x, int len_y, int len_z):
+cdef inline long long index_at_s(int i, int j, int k, int len_x, int len_y, int len_z) noexcept nogil:
     if i == -1:
         i = 0
     elif i == len_x:
@@ -40,6 +43,7 @@ def index_at_s(int i, int j, int k, int len_x, int len_y, int len_z):
 
 def setup_matrices_cy(double [:] _kf, int l_x, int l_y, int l_z, short domain_bc_check, short bc_check, double [:, :, :] prescribed_bc, str side_bc):
 
+    cdef index_fn index_at
     if side_bc == 'p':
         index_at = index_at_p
     else:
