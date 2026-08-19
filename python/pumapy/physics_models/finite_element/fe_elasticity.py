@@ -119,9 +119,6 @@ class ElasticityFE(PropertySolver):
         self.nElems = self.len_x * self.len_y * self.len_z
         self.nDOFs = self.nElems * 3
         self.pElemDOFNum = np.zeros((24, self.nElems), dtype=np.uint32)
-        self.nElemS = self.len_x * self.len_y
-        nNodeS = (self.len_x + 1) * (self.len_y + 1)
-        DOFMap = np.zeros((self.len_x + 1) * (self.len_y + 1) * (self.len_z + 1), dtype=int)
 
         # Segmenting domain according to elast_map
         for i in range(self.elast_map.get_size()):
@@ -138,18 +135,11 @@ class ElasticityFE(PropertySolver):
                 self.ws.matrix[self.ws.matrix == key] = counter
                 counter += 1
 
-        self.elemMatMap = np.zeros(self.nElems, dtype=int)
-        for k in range(self.len_z):
-            for i in range(self.len_y):
-                for j in range(self.len_x):
-                    self.elemMatMap[i + j * self.len_y + k * self.len_x * self.len_y] = self.ws[j, i, k]
+        self.elemMatMap = self.ws.matrix.transpose(2, 0, 1).ravel().astype(int)
 
         if self.need_to_orient:
-            self.elemMatMap_orient = np.zeros((self.nElems, 3), dtype=float)
-            for k in range(self.len_z):
-                for i in range(self.len_y):
-                    for j in range(self.len_x):
-                        self.elemMatMap_orient[i + j * self.len_y + k * self.len_x * self.len_y] = self.ws.orientation[j, i, k]
+            self.elemMatMap_orient = np.ascontiguousarray(
+                self.ws.orientation.transpose(2, 0, 1, 3), dtype=float).reshape(-1, 3)
 
         # per-material element tables; the oriented routes build their element
         # data in bounded chunks during assembly and recovery instead
@@ -160,47 +150,24 @@ class ElasticityFE(PropertySolver):
             # matrix-free operator data, retained through the solve
             self.C_field = self._build_C_field()
 
-        for n in range(nNodeS * (self.len_z + 1)):
-            i = n % nNodeS
-            DOFMap[n] = (i - (i // (self.len_y + 1)) - self.len_y * ((i % (self.len_y + 1)) // self.len_y)) \
-                        % self.nElemS + ((n // nNodeS) % self.len_z) * self.nElemS + 1
-
         # DOF slots follow the B-matrix shape-function corner order
-        # [(0,0,0),(1,0,0),(1,1,0),(0,1,0)] plus their z+1 counterparts,
-        # which is nodes [N4, N3, N2, N1] then [N8, N7, N6, N5]
-        for e in range(self.nElems):
-            N1 = 2 + e % self.nElemS + (e % self.nElemS) // self.len_y + e // self.nElemS * nNodeS - 1
-            N3 = N1 + self.len_y
-            N2 = N3 + 1
-            N4 = N1 - 1
-            N5 = N1 + nNodeS
-            N6 = N2 + nNodeS
-            N7 = N3 + nNodeS
-            N8 = N4 + nNodeS
-            self.pElemDOFNum[0, e] = DOFMap[N4] * 3 - 3
-            self.pElemDOFNum[1, e] = DOFMap[N4] * 3 - 2
-            self.pElemDOFNum[2, e] = DOFMap[N4] * 3 - 1
-            self.pElemDOFNum[3, e] = DOFMap[N3] * 3 - 3
-            self.pElemDOFNum[4, e] = DOFMap[N3] * 3 - 2
-            self.pElemDOFNum[5, e] = DOFMap[N3] * 3 - 1
-            self.pElemDOFNum[6, e] = DOFMap[N2] * 3 - 3
-            self.pElemDOFNum[7, e] = DOFMap[N2] * 3 - 2
-            self.pElemDOFNum[8, e] = DOFMap[N2] * 3 - 1
-            self.pElemDOFNum[9, e] = DOFMap[N1] * 3 - 3
-            self.pElemDOFNum[10, e] = DOFMap[N1] * 3 - 2
-            self.pElemDOFNum[11, e] = DOFMap[N1] * 3 - 1
-            self.pElemDOFNum[12, e] = DOFMap[N8] * 3 - 3
-            self.pElemDOFNum[13, e] = DOFMap[N8] * 3 - 2
-            self.pElemDOFNum[14, e] = DOFMap[N8] * 3 - 1
-            self.pElemDOFNum[15, e] = DOFMap[N7] * 3 - 3
-            self.pElemDOFNum[16, e] = DOFMap[N7] * 3 - 2
-            self.pElemDOFNum[17, e] = DOFMap[N7] * 3 - 1
-            self.pElemDOFNum[18, e] = DOFMap[N6] * 3 - 3
-            self.pElemDOFNum[19, e] = DOFMap[N6] * 3 - 2
-            self.pElemDOFNum[20, e] = DOFMap[N6] * 3 - 1
-            self.pElemDOFNum[21, e] = DOFMap[N5] * 3 - 3
-            self.pElemDOFNum[22, e] = DOFMap[N5] * 3 - 2
-            self.pElemDOFNum[23, e] = DOFMap[N5] * 3 - 1
+        # [(0,0,0),(1,0,0),(1,1,0),(0,1,0)] plus their z+1 counterparts:
+        # the periodic-neighbor element index n gives DOFs (3n, 3n+1, 3n+2)
+        shape3 = (self.len_z, self.len_x, self.len_y)
+        base = np.arange(self.nElems, dtype=np.uint32).reshape(shape3)
+        self.pElemDOFNum[0] = base.ravel()
+        self.pElemDOFNum[3] = np.roll(base, -1, axis=1).ravel()
+        self.pElemDOFNum[9] = np.roll(base, -1, axis=2).ravel()
+        del base
+        self.pElemDOFNum[6] = np.roll(self.pElemDOFNum[3].reshape(shape3), -1, axis=2).ravel()
+        for a in range(4):
+            np.multiply(self.pElemDOFNum[3 * a], 3, out=self.pElemDOFNum[3 * a])
+        for a in range(4, 8):
+            self.pElemDOFNum[3 * a] = np.roll(
+                self.pElemDOFNum[3 * (a - 4)].reshape(shape3), -1, axis=0).ravel()
+        for a in range(8):
+            np.add(self.pElemDOFNum[3 * a], 1, out=self.pElemDOFNum[3 * a + 1])
+            np.add(self.pElemDOFNum[3 * a], 2, out=self.pElemDOFNum[3 * a + 2])
         print("Done")
 
     def compute_rhs(self):
