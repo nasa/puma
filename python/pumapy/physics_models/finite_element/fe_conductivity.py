@@ -279,8 +279,11 @@ class ConductivityFE(PropertySolver):
                 vtab = self.m_K.transpose(2, 1, 0).reshape(len(self.mat_cond), 64)
                 V = vtab[self.elemMatMap]
                 del self.m_K
-            self.Amat = coo_matrix((V.ravel(), (I.ravel(), J.ravel()))).tocsc()
-            del I, J, V
+            # the COO copies I/J but its data array shares memory with V
+            Amat_coo = coo_matrix((V.ravel(), (I.ravel(), J.ravel())))
+            del I, J
+            self.Amat = Amat_coo.tocsc()
+            del Amat_coo, V
 
         print("Done")
 
