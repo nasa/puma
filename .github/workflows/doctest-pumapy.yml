@@ -22,7 +22,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Install dependencies
         run: |
-          conda create -y --name puma -c conda-forge puma pytest
+          conda create -y --name puma -c conda-forge python=${{ matrix.python-version }} puma pytest "scipy>=1.14"
           conda init bash
           source ~/.bash_profile
           conda activate puma

@@ -26,8 +26,11 @@ project = 'PuMA'
 copyright = '2021, PuMA Team'
 author = 'PuMA Team'
 
-# The full version, including alpha/beta/rc tags
-release = '3.0.0'
+# The full version, parsed from the package the same way setup.py does
+import re
+import ast
+with open('../../python/pumapy/__init__.py', 'rb') as f:
+    release = str(ast.literal_eval(re.search(r'__version__\s+=\s+(.*)', f.read().decode('utf-8')).group(1)))
 
 
 # -- General configuration ---------------------------------------------------

@@ -2,7 +2,7 @@
 cmake_minimum_required(VERSION 3.0)
 
 # project name
-project(PuMA VERSION 3.0.0)
+project(PuMA VERSION 3.3.0)
 
 set(CMAKE_INSTALL_RPATH "${CMAKE_INSTALL_PREFIX}/lib")
 set(CMAKE_INSTALL_RPATH_USE_LINK_PATH TRUE)
