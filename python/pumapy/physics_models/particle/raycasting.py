@@ -102,8 +102,12 @@ class RayCasting:
             else:  # kill particles
                 self.spherical_walkers[mask2, 10] = 2
 
-            # check material of next voxels
-            mask2 = (~mask2) & valid_mask
+            # check material of next voxels; wrapped walkers are in-domain again,
+            # killed ones keep flag 2 and their indices must not reach the lookup
+            if self.boundary_behavior == 1:
+                mask2 = valid_mask
+            else:
+                mask2 = (~mask2) & valid_mask
             self.spherical_walkers[mask2, 10] = self.matrix[self.spherical_walkers[mask2, 3].astype(int),
                                                         self.spherical_walkers[mask2, 4].astype(int),
                                                         self.spherical_walkers[mask2, 5].astype(int)] != self.valid_phase

@@ -4,6 +4,7 @@ import numpy as np
 import pumapy as puma
 
 from pumapy.physics_models.particle.axial_raycasting import AxialRayCasting
+from pumapy.physics_models.particle.raycasting import RayCasting
 from pumapy.physics_models.particle.radiation_solver import AxialRadiationSolver
 from pumapy.physics_models.particle.extinction_fit import (_fit_single_direction_impl,
                                                            _compute_curves_and_fit)
@@ -170,6 +171,24 @@ class TestAxialRadiation(unittest.TestCase):
         beta_y, _, _ = puma.experimental.compute_radiation_axial(
             ws, (0, 0), 'y', 50, random_seed=0)
         self.assertTrue(np.isfinite(beta_y) and beta_y > 0)
+
+
+class TestSphericalRayCastingPrimitive(unittest.TestCase):
+
+    def test_periodic_walls_block_wrapped_rays(self):
+        # solid walls on the three zero-planes: under periodic wrap every exit
+        # re-enters into a wall, so no path may exceed the void-box diagonal
+        n = 20
+        mat = np.zeros((n, n, n), dtype=np.uint16)
+        mat[0, :, :] = 1
+        mat[:, 0, :] = 1
+        mat[:, :, 0] = 1
+        rc = RayCasting(mat, 500, np.array([[10, 10, 10]]), 0, boundary_behavior=1)
+        rc.error_check()
+        rc.generate_spherical_walkers()
+        rc.expand_sources()
+        total = np.linalg.norm(rc.rays_distances, axis=1)
+        self.assertLess(float(total.max()), np.sqrt(3) * (n - 1) + 2)
 
 
 class TestAxialRayCastingPrimitive(unittest.TestCase):
