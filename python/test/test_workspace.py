@@ -220,6 +220,22 @@ class TestWorkspace(unittest.TestCase):
             np.testing.assert_equal(guarded.matrix.shape, shape_before)
             np.testing.assert_equal(guarded.voxel_length, voxel_before)
 
+    def test_rescale_unit_dimensions(self):
+        # unit axes stay 1 and the orientation must follow the matrix, for
+        # every unit-axis pattern including the single-voxel workspace
+        n = 50
+        for shape in [(1, n, n), (n, 1, n), (n, n, 1), (1, 1, n), (1, n, 1), (n, 1, 1), (1, 1, 1)]:
+            ws = puma.Workspace.from_shape_value(shape, 1)
+            ws.set(orientation_value=(1., 0., 0.))
+            voxel_before = ws.voxel_length
+            ws.rescale(0.5, segmented=True)
+            expected = tuple(1 if s == 1 else s // 2 for s in shape)
+            self.assertEqual(ws.matrix.shape, expected)
+            self.assertEqual(ws.orientation.shape, expected + (3,))
+            np.testing.assert_allclose(ws.orientation[..., 0], 1.0)
+            np.testing.assert_allclose(ws.orientation[..., 1:], 0.0)
+            np.testing.assert_allclose(ws.voxel_length, voxel_before / 0.5)
+
     def test_resize(self):
         ws = puma.import_3Dtiff(puma.path_to_example_file("200_fiberform.tif"), 1.3e-6)
         ws_cp = ws.copy()
@@ -269,7 +285,8 @@ class TestWorkspace(unittest.TestCase):
         # Per-voxel-varying orientation field rotated by a non-aligned angle.
         # Compare against the two-step reference: vector rotation via R @ v
         # einsum, then the same scipy.ndimage.rotate spatial permutation
-        # Workspace.rotate uses internally.
+        # Workspace.rotate uses internally. The reference rotates about -y
+        # to match the left-handed axes=(0, 2) geometry.
         from scipy.ndimage import rotate as ndi_rotate
         from scipy.spatial.transform import Rotation
 
@@ -284,12 +301,29 @@ class TestWorkspace(unittest.TestCase):
         ws.rotate(degrees, 'y', reshape=False,
                   boundary_mode='reflect', apply_to_orientation=True)
 
-        R = Rotation.from_rotvec(np.radians(degrees) * np.array([0, 1, 0])).as_matrix()
+        R = Rotation.from_rotvec(np.radians(degrees) * np.array([0, -1, 0])).as_matrix()
         rotated_vectors = np.einsum('ij,xyzj->xyzi', R, raw)
         expected = ndi_rotate(rotated_vectors, angle=degrees, axes=(0, 2),
                               mode='reflect', reshape=False, order=0)
 
         np.testing.assert_allclose(ws.orientation, expected, rtol=0, atol=1e-12)
+
+    def test_rotate_orientation_follows_geometry(self):
+        # after a +90 deg rotation the marker blob and its parallel
+        # orientation field must land on the same side, for every axis
+        cases = {'x': ((slice(9, 12), slice(16, 19), slice(9, 12)), (0., 1., 0.), 2),
+                 'y': ((slice(16, 19), slice(9, 12), slice(9, 12)), (1., 0., 0.), 2),
+                 'z': ((slice(16, 19), slice(9, 12), slice(9, 12)), (1., 0., 0.), 1)}
+        for axis, (blob, direction, comp) in cases.items():
+            ws = puma.Workspace.from_shape_value((21, 21, 21), 0)
+            ws.matrix[blob] = 1
+            ws.set(orientation_value=direction)
+            ws.rotate(90, axis, reshape=False, boundary_mode='constant', apply_to_orientation=True)
+            com = np.argwhere(ws.matrix > 0).mean(axis=0) - 10.0
+            ovec = ws.orientation[ws.matrix > 0].mean(axis=0)
+            self.assertGreater(abs(com[comp]), 3.0)
+            self.assertGreater(abs(ovec[comp]), 0.9)
+            self.assertEqual(np.sign(com[comp]), np.sign(ovec[comp]))
 
     def test_rotate_malformed_orientation_raises(self):
         # If the orientation array's spatial dims match but the component

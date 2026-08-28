@@ -469,17 +469,21 @@ class Workspace:
         if not np.isfinite(scale) or scale <= 0:
             raise Exception("scale must be a finite positive number, got " + str(scale))
 
-        unit_dim_check = None
-        if min(self.get_shape()) == 1:
-            if self.len_x() == 1:
-                unit_dim_check = 0
-            elif self.len_y() == 1:
-                unit_dim_check = 1
-            elif self.len_z() == 1:
-                unit_dim_check = 2
-            self.matrix = np.squeeze(self.matrix)
+        original_shape = self.get_shape()
+        has_orientation = self.orientation.shape[:3] == original_shape
+        # unit axes are squeezed around the rescale (old scikit-image does not clamp sizes to >= 1)
+        squeezed_axes = tuple(ax for ax in range(3) if original_shape[ax] == 1)
+        if len(squeezed_axes) == 3:
+            # single voxel: only the voxel length changes
+            self.voxel_length /= scale
+            print("Rescaled workspace size: {}".format(self.get_shape()))
+            return
+        if squeezed_axes:
+            self.matrix = np.squeeze(self.matrix, axis=squeezed_axes)
+            if has_orientation:
+                self.orientation = np.squeeze(self.orientation, axis=squeezed_axes)
 
-        if self.orientation.shape[:3] == self.matrix.shape:
+        if has_orientation:
             self.orientation = trans.rescale(self.orientation, scale, order=0, channel_axis=-1,
                                              preserve_range=True, anti_aliasing=False)
         if segmented:
@@ -488,8 +492,10 @@ class Workspace:
             self.matrix = trans.rescale(self.matrix, scale, order=interpolation_order,
                                         anti_aliasing=anti_aliasing, preserve_range=True)
 
-        if unit_dim_check is not None:
-            self.matrix = np.expand_dims(self.matrix, axis=unit_dim_check)
+        if squeezed_axes:
+            self.matrix = np.expand_dims(self.matrix, axis=squeezed_axes)
+            if has_orientation:
+                self.orientation = np.expand_dims(self.orientation, axis=squeezed_axes)
 
         self.matrix = self.matrix.astype('uint16')
         self.voxel_length /= scale
@@ -685,7 +691,9 @@ class Workspace:
             if around_axis == 'x':
                 rotation_axis = np.array([1, 0, 0])
             elif around_axis == 'y':
-                rotation_axis = np.array([0, 1, 0])
+                # ndimage.rotate with axes=(0, 2) is left-handed about +y,
+                # so the vectors must rotate about -y to follow the geometry
+                rotation_axis = np.array([0, -1, 0])
             else:
                 rotation_axis = np.array([0, 0, 1])
             rotation = Rotation.from_rotvec(rotation_radians * rotation_axis)

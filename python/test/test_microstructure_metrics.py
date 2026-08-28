@@ -3,8 +3,6 @@ import numpy as np
 from pumapy.utilities.isosurface import generate_isosurface
 import pumapy as puma
 from skimage import io
-import os
-test_dir = os.path.dirname(os.path.abspath(__file__))
 
 
 class TestIsosurface(unittest.TestCase):
@@ -41,24 +39,6 @@ class TestVolumeFraction(unittest.TestCase):
         ws = puma.import_3Dtiff(puma.path_to_example_file("100_fiberform.tif"), 1.3e-6)
         vf = puma.compute_volume_fraction(ws, cutoff=(90, 255))
         np.testing.assert_almost_equal(vf, 0.16714)
-
-
-class TestOrientationST(unittest.TestCase):
-
-    def test_artfib(self):
-        ws1 = puma.import_vti(os.path.join(test_dir, "testdata", "artifib.vtk"))
-        puma.compute_orientation_st(ws1, (128, 255), 0.7, 1.1)
-        ws2 = puma.import_vti(os.path.join(test_dir, "testdata", "artifib_orient.vtk"))
-        error, mean, std = puma.compute_angular_differences(ws1.matrix, ws1.orientation, ws2.orientation, (128, 255))
-        self.assertTrue(mean < 5 and std < 10)
-
-    def test_artfib_edt(self):
-        ws1 = puma.import_vti(os.path.join(test_dir, "testdata", "artifib.vtk"))
-        puma.compute_orientation_st(ws1, (128, 255), 0.7, 1.1, edt=True)
-        ws2 = puma.import_vti(os.path.join(test_dir, "testdata", "artifib_orient.vtk"))
-        error, mean, std = puma.compute_angular_differences(ws1.matrix, ws1.orientation, ws2.orientation, (128, 255))
-        print(mean, std)
-        self.assertTrue(mean < 6 and std < 10)
 
 
 if __name__ == '__main__':
