@@ -217,10 +217,17 @@ class ElasticityFE(PropertySolver):
             self.Amat = LinearOperator(shape=(self.nDOFs, self.nDOFs), matvec=matvec, dtype=operator_dtype)
 
             # operator diagonal for the Jacobi preconditioner (a LinearOperator
-            # has no .diagonal())
-            rng = np.arange(24)
+            # has no .diagonal()); aliased slots also contribute their local
+            # couplings, matching the assembled diagonal
+            groups = _aliased_slot_groups(self.pElemDOFNum[:, 0])
+            if groups is None:
+                dloc = self.m_K[np.arange(24), np.arange(24)]
+            else:
+                dloc = np.zeros((24, nMat), dtype=float)
+                for g in groups:
+                    dloc[g[0]] = self.m_K[np.ix_(g, g)].sum(axis=(0, 1))
             self.Adiag = np.bincount(self.pElemDOFNum.ravel(),
-                                     weights=self.m_K[rng, rng][:, self.elemMatMap].ravel(),
+                                     weights=dloc[:, self.elemMatMap].ravel(),
                                      minlength=self.nDOFs)
 
         elif self.oriented_mf:

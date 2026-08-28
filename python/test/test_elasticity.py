@@ -933,6 +933,49 @@ class TestFiniteElementElasticity(unittest.TestCase):
         np.testing.assert_allclose(mf.t, asm.t, rtol=1e-11,
                                    atol=1e-11 * np.abs(asm.t).max())
 
+    def test_matrix_free_diagonal_thin_periodic_axes(self):
+        # one-voxel periodic axes alias local slots onto shared global DOFs;
+        # the operator diagonal must match the assembled diagonal, which also
+        # receives the aliased local couplings
+        oriented_map = puma.experimental.ElasticityMap()
+        oriented_map.add_material_to_orient((1, 1), 10, 20, 0.23, 0.3, 50)
+        oriented_map.add_material((2, 2), 100, 10, 20, 3, 4, 5, 200, 60, 7, 8, 9,
+                                  300, 1.1, 1.2, 1.3, 80, 1.4, 1.5, 100, 1.6, 120)
+        plain_map = puma.experimental.ElasticityMap()
+        plain_map.add_isotropic_material((1, 1), 200, 0.3)
+        plain_map.add_isotropic_material((2, 2), 1.0, 0.25)
+
+        def staged(ws, emap, matrix_free):
+            s = ElasticityFE(ws, emap, 'x', 1e-8, 1000, 'cg', False, matrix_free)
+            s.error_check()
+            s.batch_elems = 7
+            s.initialize()
+            s.compute_rhs()
+            s.assemble_Amatrix()
+            return s
+
+        for shape in [(1, 6, 5), (6, 1, 5), (6, 5, 1), (1, 1, 6)]:
+            for oriented in (False, True):
+                with self.subTest(shape=shape, oriented=oriented):
+                    seed = shape[0] * 100 + shape[1] * 10 + shape[2] + (10000 if oriented else 0)
+                    ws = puma.Workspace.from_shape_value(shape, 1)
+                    ax = int(np.argmax(shape))
+                    half = [slice(None)] * 3
+                    half[ax] = slice(shape[ax] // 2, None)
+                    ws[tuple(half)] = 2
+                    if oriented:
+                        v = np.random.default_rng(seed).normal(size=shape + (3,))
+                        ws.orientation = v / np.linalg.norm(v, axis=3, keepdims=True)
+                    emap = oriented_map if oriented else plain_map
+                    mf = staged(ws, emap, True)
+                    asm = staged(ws, emap, False)
+                    v = np.random.default_rng(seed + 1).standard_normal(asm.Amat.shape[0])
+                    np.testing.assert_allclose(mf.Amat @ v, asm.Amat @ v, rtol=1e-12,
+                                               atol=1e-12 * np.abs(asm.Amat @ v).max())
+                    d_ref = asm.Amat.diagonal()
+                    np.testing.assert_allclose(mf.Adiag, d_ref, rtol=1e-12,
+                                               atol=1e-12 * np.abs(d_ref).max())
+
     def test_tensor_rotation_x(self):
         ws = puma.Workspace.from_array(np.ones((self.X, self.Y, self.Z)))
         ws.set(orientation_value=(1, 0, 0))

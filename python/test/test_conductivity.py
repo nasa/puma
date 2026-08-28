@@ -3,6 +3,7 @@ import numpy as np
 import pumapy as puma
 import os
 from pumapy.physics_models.finite_element.fe_conductivity import ConductivityFE
+from pumapy.physics_models.finite_volume.isotropic_conductivity import IsotropicConductivity
 test_dir = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -211,6 +212,44 @@ class TestFiniteVolumeIsotropicTC(unittest.TestCase):
         # bc.dirichlet[:, :, -1] = 1
         # keff, _, _ = puma.compute_thermal_conductivity(ws, cond_map, '', 's', prescribed_bc=bc, tolerance=1e-5, matrix_free=False)
         # np.testing.assert_array_almost_equal(keff, [0.0009825604753153855, -0.006340682953106483, 0.07495772275364905], decimal=4)
+
+    def test_matrix_free_jacobi_matches_assembled_diagonal(self):
+        # under 's' the matvec folds each mirrored boundary neighbor onto the
+        # diagonal; the Jacobi vector must carry the same folds and the operator
+        # action must match the assembled operator. The partial prescribed mode
+        # keeps the x-face folds nonzero (direction mode zeroes those rows)
+        cond_map = puma.IsotropicConductivityMap()
+        cond_map.add_material((1, 1), 10.0)
+        cond_map.add_material((2, 2), 1.0)
+
+        def staged(direction, side_bc, matrix_free):
+            ws = puma.Workspace.from_shape_value((5, 4, 6), 1)
+            ws[2:, :, :] = 2
+            bc = None
+            if direction == '':
+                bc = puma.IsotropicConductivityBC(ws)
+                bc.dirichlet[0, 0, 0] = 1.0
+                bc.dirichlet[0, 3, 4] = 0.5
+                bc.dirichlet[-1, 1, 2] = 0.0
+                bc.dirichlet[2, 2, 3] = 0.75
+            s = IsotropicConductivity(ws, cond_map, direction, side_bc, bc, 1e-4,
+                                      1000, 'bicgstab', False, matrix_free)
+            s.error_check()
+            s.initialize()
+            s.assemble_bvector()
+            s.assemble_Amatrix()
+            return s
+
+        for direction, side_bc in (('x', 's'), ('x', 'p'), ('', 's'), ('', 'p')):
+            with self.subTest(direction=direction, side_bc=side_bc):
+                mf = staged(direction, side_bc, True)
+                asm = staged(direction, side_bc, False)
+                v = np.random.default_rng(59).standard_normal(asm.Amat.shape[0])
+                np.testing.assert_allclose(mf.Amat @ v, asm.Amat @ v, rtol=1e-12,
+                                           atol=1e-12 * np.abs(asm.Amat @ v).max())
+                d_ref = asm.Amat.diagonal()
+                np.testing.assert_allclose(1.0 / mf.kf_inonzero, d_ref, rtol=1e-12,
+                                           atol=1e-12 * np.abs(d_ref).max())
 
 
 class TestFiniteVolumeAnisotropicTC(unittest.TestCase):
@@ -732,6 +771,48 @@ class TestFiniteElementAnisotropicTC(unittest.TestCase):
                                    atol=1e-11 * np.abs(asm.T).max())
         np.testing.assert_allclose(mf.q, asm.q, rtol=1e-11,
                                    atol=1e-11 * np.abs(asm.q).max())
+
+    def test_matrix_free_diagonal_thin_periodic_axes(self):
+        # one-voxel periodic axes alias local slots onto shared global DOFs;
+        # the operator diagonal must match the assembled diagonal, which also
+        # receives the aliased local couplings
+        oriented_map = puma.AnisotropicConductivityMap()
+        oriented_map.add_material_to_orient((1, 1), 12.0, 0.7)
+        oriented_map.add_material((2, 2), 5, 3, 2, 1, 0.5, 0.2)
+        plain_map = puma.AnisotropicConductivityMap()
+        plain_map.add_material((1, 1), 10, 10, 10, 0, 0, 0)
+        plain_map.add_material((2, 2), 5, 3, 2, 1, 0.5, 0.2)
+
+        def staged(ws, cmap, matrix_free):
+            s = ConductivityFE(ws, cmap, 'x', 1e-8, 1000, 'cg', False, matrix_free)
+            s.error_check()
+            s.batch_elems = 7
+            s.initialize()
+            s.compute_rhs()
+            s.assemble_Amatrix()
+            return s
+
+        for shape in [(1, 6, 5), (6, 1, 5), (6, 5, 1), (1, 1, 6)]:
+            for oriented in (False, True):
+                with self.subTest(shape=shape, oriented=oriented):
+                    seed = shape[0] * 100 + shape[1] * 10 + shape[2] + (10000 if oriented else 0)
+                    ws = puma.Workspace.from_shape_value(shape, 1)
+                    ax = int(np.argmax(shape))
+                    half = [slice(None)] * 3
+                    half[ax] = slice(shape[ax] // 2, None)
+                    ws[tuple(half)] = 2
+                    if oriented:
+                        v = np.random.default_rng(seed).normal(size=shape + (3,))
+                        ws.orientation = v / np.linalg.norm(v, axis=3, keepdims=True)
+                    cmap = oriented_map if oriented else plain_map
+                    mf = staged(ws, cmap, True)
+                    asm = staged(ws, cmap, False)
+                    v = np.random.default_rng(seed + 1).standard_normal(asm.Amat.shape[0])
+                    np.testing.assert_allclose(mf.Amat @ v, asm.Amat @ v, rtol=1e-12,
+                                               atol=1e-12 * np.abs(asm.Amat @ v).max())
+                    d_ref = asm.Amat.diagonal()
+                    np.testing.assert_allclose(mf.Adiag, d_ref, rtol=1e-12,
+                                               atol=1e-12 * np.abs(d_ref).max())
 
     def test_homoiso_x(self):
         keff, T, q = puma.compute_thermal_conductivity(self.ws_homoiso, self.cond_map_homoiso, 'x', solver_type='direct', method='fe')

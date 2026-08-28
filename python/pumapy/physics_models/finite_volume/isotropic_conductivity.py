@@ -266,12 +266,11 @@ class IsotropicConductivity(PropertySolver):
                 self.kf_i[self.prescribed_bc != np.inf] = 1
             if self.domain_bc_check == 1:
                 self.kf_i[[0,X-1],:,:] = 1
+            # separate Jacobi diagonal: under 's' the matvec folds each mirrored
+            # boundary neighbor onto the diagonal, so the preconditioner
+            # accumulates those folds; the operator arrays stay untouched
+            diag = np.copy(self.kf_i)
             self.kf_i = self.kf_i.flatten('F')
-
-            self.kf_inonzero = np.copy(self.kf_i)
-            self.kf_inonzero[self.kf_i == 0] = 1
-            self.kf_inonzero[:] = 1./self.kf_inonzero[:]
-            self.kf_inonzero = self.kf_inonzero.flatten('F')
 
             self.kf_ixm = (roll_xm * self.cond / (roll_xm + self.cond))
             np.nan_to_num(self.kf_ixm, copy=False, nan=0.0)
@@ -279,6 +278,8 @@ class IsotropicConductivity(PropertySolver):
                 self.kf_ixm[self.prescribed_bc != np.inf] = 0
             if self.domain_bc_check == 1:
                 self.kf_ixm[[0, X - 1], :, :] = 0
+            if self.side_bc == 's':
+                diag[0, :, :] += self.kf_ixm[0, :, :]
             self.kf_ixm = self.kf_ixm.flatten('F')
 
             self.kf_ixp = (roll_xp * self.cond / (roll_xp + self.cond))
@@ -287,6 +288,8 @@ class IsotropicConductivity(PropertySolver):
                 self.kf_ixp[self.prescribed_bc != np.inf] = 0
             if self.domain_bc_check == 1:
                 self.kf_ixp[[0, X - 1], :, :] = 0
+            if self.side_bc == 's':
+                diag[-1, :, :] += self.kf_ixp[-1, :, :]
             self.kf_ixp = self.kf_ixp.flatten('F')
 
             self.kf_iym = (roll_ym * self.cond / (roll_ym + self.cond))
@@ -295,6 +298,8 @@ class IsotropicConductivity(PropertySolver):
                 self.kf_iym[self.prescribed_bc != np.inf] = 0
             if self.domain_bc_check == 1:
                 self.kf_iym[[0, X - 1], :, :] = 0
+            if self.side_bc == 's':
+                diag[:, 0, :] += self.kf_iym[:, 0, :]
             self.kf_iym = self.kf_iym.flatten('F')
 
             self.kf_iyp = (roll_yp * self.cond / (roll_yp + self.cond))
@@ -303,6 +308,8 @@ class IsotropicConductivity(PropertySolver):
                 self.kf_iyp[self.prescribed_bc != np.inf] = 0
             if self.domain_bc_check == 1:
                 self.kf_iyp[[0, X - 1], :, :] = 0
+            if self.side_bc == 's':
+                diag[:, -1, :] += self.kf_iyp[:, -1, :]
             self.kf_iyp = self.kf_iyp.flatten('F')
 
             self.kf_izm = (roll_zm * self.cond / (roll_zm + self.cond))
@@ -311,6 +318,8 @@ class IsotropicConductivity(PropertySolver):
                 self.kf_izm[self.prescribed_bc != np.inf] = 0
             if self.domain_bc_check == 1:
                 self.kf_izm[[0, X - 1], :, :] = 0
+            if self.side_bc == 's':
+                diag[:, :, 0] += self.kf_izm[:, :, 0]
             self.kf_izm = self.kf_izm.flatten('F')
 
             self.kf_izp = (roll_zp * self.cond / (roll_zp + self.cond))
@@ -319,7 +328,12 @@ class IsotropicConductivity(PropertySolver):
                 self.kf_izp[self.prescribed_bc != np.inf] = 0
             if self.domain_bc_check == 1:
                 self.kf_izp[[0, X - 1], :, :] = 0
+            if self.side_bc == 's':
+                diag[:, :, -1] += self.kf_izp[:, :, -1]
             self.kf_izp = self.kf_izp.flatten('F')
+
+            diag[diag == 0] = 1
+            self.kf_inonzero = (1. / diag).flatten('F')
 
     def assemble_Amatrix(self):
         if not self.matrix_free or self.solver_type == "direct":
