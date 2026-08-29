@@ -46,20 +46,21 @@ class GeneratorSphere:
         self._center = center
         self._diameter = diameter
 
-        self._size_padded = (self._size[0]+diameter, self._size[1]+diameter, self._size[2]+diameter)
-        self._start = int(0.5 * diameter)
-        self._endX = size[0] + self._start
-        self._endY = size[1] + self._start
-        self._endZ = size[2] + self._start
-
         # size of the created sphere block
         self._spheresize = int(self._diameter+4)
         if self._spheresize % 2 == 0:
-            self._size_m = self._spheresize / 2
-            self._size_p = self._spheresize / 2
+            self._size_m = self._spheresize // 2
+            self._size_p = self._spheresize // 2
         else:
-            self._size_m = int(self._spheresize / 2.)+1
-            self._size_p = int(self._spheresize / 2.)
+            self._size_m = self._spheresize // 2 + 1
+            self._size_p = self._spheresize // 2
+
+        # pad by the stamp reach so every in-domain center fits the sphere block
+        self._start = self._size_m
+        self._size_padded = (size[0] + 2*self._start, size[1] + 2*self._start, size[2] + 2*self._start)
+        self._endX = size[0] + self._start
+        self._endY = size[1] + self._start
+        self._endZ = size[2] + self._start
 
     def generate(self):
         t = Timer()

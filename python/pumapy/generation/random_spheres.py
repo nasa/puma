@@ -48,22 +48,24 @@ class GeneratorSpheres:
         self._allow_intersect = allow_intersect
         self._segmented = segmented
 
-        self._size_padded = (self._size[0]+4*diameter, self._size[1]+4*diameter, self._size[2]+4*diameter)
-        self._start = 2 * diameter
-        self._endX = size[0] + self._start
-        self._endY = size[1] + self._start
-        self._endZ = size[2] + self._start
-
         self._placed_sphere_list = [(-1e6, -1e6, -1e6)]
 
         # size of the created sphere block
         self._spheresize = int(self._diameter+4)
         if self._spheresize % 2 == 0:
-            self._size_m = self._spheresize / 2
-            self._size_p = self._spheresize / 2
+            self._size_m = self._spheresize // 2
+            self._size_p = self._spheresize // 2
         else:
-            self._size_m = int(self._spheresize / 2.)+1
-            self._size_p = int(self._spheresize / 2.)
+            self._size_m = self._spheresize // 2 + 1
+            self._size_p = self._spheresize // 2
+
+        # integer sampling margin covering both the center reach and the stamp reach
+        self._sampling_margin = max(int(np.ceil(self._diameter)), self._size_m)
+        self._start = 2 * self._sampling_margin
+        self._size_padded = (self._size[0] + 2*self._start, self._size[1] + 2*self._start, self._size[2] + 2*self._start)
+        self._endX = size[0] + self._start
+        self._endY = size[1] + self._start
+        self._endZ = size[2] + self._start
 
     def generate(self):
         self._workspace.resize_new_matrix(self._size_padded)
@@ -91,9 +93,9 @@ class GeneratorSpheres:
         sphere_count = 1
 
         while current_porosity > self._porosity:
-            x = np.random.randint(self._size[0] + 2 * self._diameter) + self._diameter
-            y = np.random.randint(self._size[1] + 2 * self._diameter) + self._diameter
-            z = np.random.randint(self._size[2] + 2 * self._diameter) + self._diameter
+            x = np.random.randint(self._size[0] + 2 * self._sampling_margin) + self._sampling_margin
+            y = np.random.randint(self._size[1] + 2 * self._sampling_margin) + self._sampling_margin
+            z = np.random.randint(self._size[2] + 2 * self._sampling_margin) + self._sampling_margin
             xm = int(x - self._size_m)
             xp = int(x + self._size_p)
             ym = int(y - self._size_m)

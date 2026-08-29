@@ -140,7 +140,7 @@ class GeneratorPits:
                 break
 
         # Put the updated matrix back into the workspace removing the buffer
-        self._workspace.matrix = mat_copy[buflength:new_x_length-buflength,buflength:new_y_length-buflength,buflength:new_z_length-buflength]
+        self._workspace.matrix = mat_copy[buflength:new_x_length-buflength,buflength:new_y_length-buflength,buflength:new_z_length-buflength].astype(np.uint16)
 
         print("\nPits generated in: " + str(t.elapsed()) + " seconds")
 
@@ -176,5 +176,5 @@ class GeneratorPits:
             raise Exception("Error, invalid mean_radius, must be >0")
         if self._deviation_radius < 0 or self._deviation_radius >= self._mean_radius:
             raise Exception("Error, invalid deviation_radius, must be > 0 and < mean_radius")
-        if self._volume_fraction_removed > compute_volume_fraction(self._workspace, (self._surface_threshold,int(1e5))):
+        if self._volume_fraction_removed > compute_volume_fraction(self._workspace, (self._surface_threshold, 65535)):
             raise Exception("Error, volume fraction to be removed is larger that solid volume fraction")

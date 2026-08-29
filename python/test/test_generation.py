@@ -28,6 +28,20 @@ class TestSphere(unittest.TestCase):
         np.testing.assert_equal(ws.matrix.shape, (100, 100, 100))
         np.testing.assert_almost_equal(ws.porosity(cutoff=(0, 127)), analytical_porosity, 4)
 
+    def test_sphere_near_faces_and_float_diameter(self):
+        # every documented-valid center must generate, including centers
+        # within the stamp reach of a face, for both diameter parities
+        for diameter, center in [(20, (0, 25, 25)), (20, (49, 25, 25)), (21, (0, 25, 25)),
+                                 (20, (25, 0, 25)), (20, (25, 25, 49))]:
+            ws = puma.generate_sphere((50, 50, 50), center, diameter, segmented=True)
+            np.testing.assert_equal(ws.matrix.shape, (50, 50, 50))
+            self.assertGreater(np.count_nonzero(ws.matrix), 100)
+
+        ws = puma.generate_sphere((50, 50, 50), (25, 25, 25), 10.0, segmented=True)
+        np.testing.assert_equal(ws.matrix.shape, (50, 50, 50))
+        analytical = 4. / 3. * np.pi * 5. ** 3
+        self.assertLess(abs(np.count_nonzero(ws.matrix) - analytical) / analytical, 0.1)
+
 
 class TestRandomSpheres(unittest.TestCase):
 
@@ -46,6 +60,23 @@ class TestRandomSpheres(unittest.TestCase):
                                           allow_intersect=False, segmented=False)
         np.testing.assert_equal(ws.matrix.shape, (50, 50, 50))
         self.assertLess(abs(ws.porosity(cutoff=(0, 127)) - 0.8), 0.001)
+
+
+class TestPitting(unittest.TestCase):
+
+    def test_pitting_smoke(self):
+        # half-void block: pits must remove material and hand back a
+        # uint16 contiguous matrix of the original shape
+        import random
+        ws = puma.Workspace.from_shape_value((30, 30, 30), 255)
+        ws.matrix[:15] = 0
+        void_before = ws.porosity(cutoff=(0, 127))
+        random.seed(0)
+        puma.experimental.generate_pitting(ws, 128, 4, 3, 0.005)
+        np.testing.assert_equal(ws.matrix.shape, (30, 30, 30))
+        self.assertGreater(ws.porosity(cutoff=(0, 127)), void_before)
+        self.assertEqual(ws.matrix.dtype, np.uint16)
+        self.assertTrue(ws.matrix.flags['C_CONTIGUOUS'])
 
 
 class TestRandomFibers(unittest.TestCase):
