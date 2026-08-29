@@ -328,7 +328,8 @@ def generate_random_fibers_helper(shape, radius, nfibers, porosity, angle_type, 
                                  allow_intersect=allow_intersect,
                                  angle_type=angle_type, variation=variation, direction=direction, length=length, existing_img=img)
 
-            fiber_count = np.unique(img[img > 0]).shape[0]
+            # resume above the highest label so IDs of fully overwritten fibers stay retired
+            fiber_count = int(img.max())
 
             if i != max_iter - 1:  # update target for next iteration
                 porosity = np.sum(img == 0) / img.size
@@ -383,7 +384,7 @@ def _generate_fibers(shape, radius, nfibers, n_fibers_total, fiber_count, ids_or
         raise Exception('direction must be either x, y, or z')
 
     n = 0  # current iteration number of fibers
-    L = min(H, R)
+    L = min(H, R)  # sampling-frame padding, shared by the acceptance window and write offsets
 
     if not allow_intersect:
         mask = np.ones(shape, dtype=bool)
@@ -443,10 +444,10 @@ def _generate_fibers(shape, radius, nfibers, n_fibers_total, fiber_count, ids_or
 
         x0 = np.around(x0).astype(int)
         x1 = np.around(x1).astype(int)
-        L = np.amax(np.absolute([[x1[0] - x0[0]], [x1[1] - x0[1]], [x1[2] - x0[2]]])) + 1
-        crds = [np.rint(np.linspace(x0[0], x1[0], L)).astype(int),
-                np.rint(np.linspace(x0[1], x1[1], L)).astype(int),
-                np.rint(np.linspace(x0[2], x1[2], L)).astype(int)]
+        n_pts = np.amax(np.absolute([[x1[0] - x0[0]], [x1[1] - x0[1]], [x1[2] - x0[2]]])) + 1
+        crds = [np.rint(np.linspace(x0[0], x1[0], n_pts)).astype(int),
+                np.rint(np.linspace(x0[1], x1[1], n_pts)).astype(int),
+                np.rint(np.linspace(x0[2], x1[2], n_pts)).astype(int)]
 
         lower = ~np.any(np.vstack(crds).T < [L, L, L], axis=1)
         upper = ~np.any(np.vstack(crds).T >= shape + L, axis=1)

@@ -144,6 +144,21 @@ class TestRandomFibers(unittest.TestCase):
 
         self.assertTrue(abs(puma.compute_volume_fraction(ws, (0, 0)) - porosity) < 1e-2, 3)
 
+    def test_fibers_porosity_labels_never_reused(self):
+        # a fully overwritten fiber must not free its ID for the next pass:
+        # with unique labels the printed counter is strictly increasing
+        import io
+        import re
+        from contextlib import redirect_stdout
+        puma.set_random_seed(2)
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            puma.generate_random_fibers_isotropic(shape=(30, 30, 30), radius=3, porosity=0.2,
+                                                  length=6, max_iter=5, allow_intersect=True, segmented=True)
+        counts = [int(m) for m in re.findall(r"Fibers created: (\d+)", buf.getvalue())]
+        self.assertGreater(len(counts), 10)
+        self.assertTrue(all(b > a for a, b in zip(counts, counts[1:])))
+
 
 class TestTPMS(unittest.TestCase):
 
