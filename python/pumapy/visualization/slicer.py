@@ -126,19 +126,17 @@ class IndexTracker:
         if slice_direction == 'x':
             img = np.swapaxes(img, 0, 2)
             img = np.swapaxes(img, 0, 1)
-            slices, rows, cols = img.shape
             axis_labels = ('y', 'z')
         elif slice_direction == 'y':
             img = np.swapaxes(img, 1, 2)
             img = np.swapaxes(img, 1, 0)
-            rows, slices, cols = img.shape
             axis_labels = ('z', 'x')
         else:
-            rows, cols, slices = img.shape
             axis_labels = ('x', 'y')
 
         img = np.rot90(img, axes=(1, 0))
         img = np.flip(img, axis=1)
+        rows, cols, slices = img.shape
         return img, axis_labels, slices, rows, cols
 
     @staticmethod

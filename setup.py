@@ -1,5 +1,4 @@
-from setuptools import setup, Command, find_packages
-from distutils.extension import Extension
+from setuptools import setup, Command, find_packages, Extension
 import numpy as np
 from Cython.Build import cythonize
 import os

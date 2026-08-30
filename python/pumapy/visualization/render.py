@@ -402,7 +402,7 @@ class Renderer:
 
         elif self.filter_type == "contour":
             tri_mesh = generate_isosurface(self.array, self.cutoff, flag_gaussian=True)
-            tri_mesh.verts += self.origin
+            tri_mesh.verts = tri_mesh.verts * self.voxel_length + self.origin
             tri_mesh.create_mesh()
             self.filter = tri_mesh.mesh
 

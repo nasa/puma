@@ -715,6 +715,11 @@ class Elasticity(PropertySolver):
                                    shape=(3 * self.len_xyz, 1)).tocsr()
             del I_b, V_b
 
+        if not np.isfinite(self.Amat.data).all() or not np.isfinite(self.bvec.data).all():
+            raise Exception("MPSA assembly produced non-finite coefficients: the stiffness "
+                            "contrast is too extreme for the transmissibility computation "
+                            "(raise the smallest phase moduli).")
+
         scale = max(float(np.abs(np.asarray(v)).max()) for v in self.mat_elast.values())
         if self.direction == '':
             pres = np.concatenate([np.asarray(f, dtype=float).ravel() for f in

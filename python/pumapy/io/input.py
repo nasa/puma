@@ -243,11 +243,11 @@ def import_weave_vtu(filename, from_texgen_gui=False):
     """
 
     if not path.exists(filename):
-        filename = glob(filename + '*.vtu')
-        if len(filename) == 0:
+        matches = glob(filename + '*.vtu')
+        if len(matches) == 0:
             raise Exception("File " + filename + " not found.")
         else:
-            filename = filename[0]
+            filename = matches[0]
     print("Importing " + filename + " ... ", end='')
 
     reader = vtkXMLUnstructuredGridReader()
