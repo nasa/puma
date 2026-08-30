@@ -17,7 +17,7 @@ if not os.path.exists(export_path):
 
 # We generate the TPMS structure. There are three different equations that can be used in the TPMS generator:
 # Equation 0: grayscale value = q + sin(wx)*sin(wy)*sin(wz) + sin(wx)*cos(wy)*cos(wz) + cos(wx)*sin(wy)*cos(wz) + cos(wx)*cos(wy)*sin(wz)
-# Equation 1: grayscale value = q + cos(wx)*sin(wy) + cos(wy)*sin(wz) + cos(wi)*cos(wz)
+# Equation 1: grayscale value = q + cos(wx)*sin(wy) + cos(wy)*sin(wz) + cos(wz)*sin(wx)
 # Equation 2: grayscale value = q + cos(wx) + cos(wy) + cos(wz)
 # 
 # The values of w and q can either be provided as single values, or as a tuple. If a tuple is used, then the first and

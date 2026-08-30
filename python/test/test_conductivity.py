@@ -181,37 +181,41 @@ class TestFiniteVolumeIsotropicTC(unittest.TestCase):
                     self.assertGreater(abs(mean_q), 1e-8)
                 np.testing.assert_allclose(keff[t], mean_q * dims[a], rtol=1e-10)
 
-    # def test_artfib50_prescribed_bc(self):
-    #     ws = puma.import_vti("testdata/artifib.vtk")
-    #     cond_map = puma.IsotropicConductivityMap()
-    #     cond_map.add_material((0, 128), 0.0257)
-    #     cond_map.add_material((129, 255), 10)
+    def test_prescribed_bc_solve_values(self):
+        # value-pinned prescribed-mode ('' direction, 's' sides) solves on a
+        # two-phase block; reference values come from the direct solver
+        ws = puma.Workspace.from_shape_value((14, 14, 14), 1)
+        ws[4:10, 3:8, 5:12] = 2
+        cond_map = puma.IsotropicConductivityMap()
+        cond_map.add_material((1, 1), 1)
+        cond_map.add_material((2, 2), 10)
 
-        # bc = puma.IsotropicConductivityBC(ws)
-        # bc.dirichlet[0] = 0
-        # bc.dirichlet[-1] = 1
-        # keff, T, q = puma.compute_thermal_conductivity(ws, cond_map, 'x', 'p', tolerance=1e-5, matrix_free=False)
-        # puma.plot_conductivity_fields(ws, T, q)
-        # keff, T, q = puma.compute_thermal_conductivity(ws, cond_map, '', 'p', prescribed_bc=bc, tolerance=1e-5, matrix_free=False)
-        # puma.plot_conductivity_fields(ws, T, q)
-        # print(keff)
-        # np.testing.assert_array_almost_equal(keff, [0.08925413601635017, 0.0007061955182692809, 0.0034755766404363747], decimal=4)
+        bc = puma.IsotropicConductivityBC(ws)
+        bc.dirichlet[0] = 0
+        bc.dirichlet[-1] = 1
+        keff, T, _ = puma.compute_thermal_conductivity(
+            ws.copy(), cond_map, '', 's', prescribed_bc=bc, solver_type='direct', display_iter=False)
+        np.testing.assert_allclose(keff[0], 1.2100635831646225, rtol=1e-7)
+        np.testing.assert_allclose(keff[1:], 0.0, atol=1e-12)
+        prescribed = np.isfinite(bc.dirichlet)
+        np.testing.assert_allclose(np.asarray(T)[prescribed], bc.dirichlet[prescribed], rtol=0, atol=1e-12)
+        self.assertGreaterEqual(float(np.min(T)), 0.0)
+        self.assertLessEqual(float(np.max(T)), 1.0)
 
-        # bc = puma.IsotropicConductivityBC(ws)
-        # bc.dirichlet[:, 0] = 0
-        # bc.dirichlet[:, -1] = 1
-        # keff, T, q = puma.compute_thermal_conductivity(ws, cond_map, 'y', 'p', prescribed_bc=bc, tolerance=1e-5, matrix_free=False)
-        # puma.plot_conductivity_fields(ws, T, q)
-        # keff, T, q = puma.compute_thermal_conductivity(ws, cond_map, '', 'p', prescribed_bc=bc, tolerance=1e-5, matrix_free=False)
-        # print(keff)
-
-        # puma.plot_conductivity_fields(ws, T, q)
-        # np.testing.assert_array_almost_equal(keff, [0.0001529471806702979, 0.1507727041868121, 0.0011563593733770895], decimal=4)
-        # bc = puma.IsotropicConductivityBC(ws)
-        # bc.dirichlet[:, :, 0] = 0
-        # bc.dirichlet[:, :, -1] = 1
-        # keff, _, _ = puma.compute_thermal_conductivity(ws, cond_map, '', 's', prescribed_bc=bc, tolerance=1e-5, matrix_free=False)
-        # np.testing.assert_array_almost_equal(keff, [0.0009825604753153855, -0.006340682953106483, 0.07495772275364905], decimal=4)
+        # partial faces drive a genuine transverse response
+        bc = puma.IsotropicConductivityBC(ws)
+        bc.dirichlet[0, :7] = 0
+        bc.dirichlet[-1, 7:] = 1
+        keff_direct, T, _ = puma.compute_thermal_conductivity(
+            ws.copy(), cond_map, '', 's', prescribed_bc=bc, solver_type='direct', display_iter=False)
+        np.testing.assert_allclose(
+            keff_direct, [0.8084342503993767, 0.3418012523632241, -0.003211887316846945], rtol=1e-7)
+        prescribed = np.isfinite(bc.dirichlet)
+        np.testing.assert_allclose(np.asarray(T)[prescribed], bc.dirichlet[prescribed], rtol=0, atol=1e-12)
+        keff_iter, T, _ = puma.compute_thermal_conductivity(
+            ws.copy(), cond_map, '', 's', prescribed_bc=bc, solver_type='bicgstab', tolerance=1e-9, display_iter=False)
+        np.testing.assert_allclose(keff_iter, keff_direct, rtol=1e-5, atol=1e-12)
+        np.testing.assert_allclose(np.asarray(T)[prescribed], bc.dirichlet[prescribed], rtol=0, atol=1e-12)
 
     def test_matrix_free_jacobi_matches_assembled_diagonal(self):
         # under 's' the matvec folds each mirrored boundary neighbor onto the
@@ -1309,6 +1313,8 @@ class TestIterativeTolerance(unittest.TestCase):
 
     def test_fv_iso_bicgstab_respects_tolerance(self):
         """FV isotropic BiCGSTAB with tol=1e-9 should match direct to better than 1e-8."""
+        # the affine-periodic residual understates the keff error by about a
+        # decade on this fixture, so the request sits a decade below the acceptance
         ws = puma.Workspace.from_shape_value((15, 15, 15), 1)
         ws[7:, :, :] = 2
         cond_map = puma.IsotropicConductivityMap()
