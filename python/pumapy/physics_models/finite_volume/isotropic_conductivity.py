@@ -60,7 +60,7 @@ class IsotropicConductivity(PropertySolver):
 
     def compute(self):
         t = Timer()
-        estimate_max_memory("isotropic_conductivity", self.ws.get_shape(), self.solver_type)
+        estimate_max_memory("isotropic_conductivity", self.ws.get_shape(), self.solver_type, mf=self.matrix_free)
         self.initialize()
         self.assemble_bvector()  # needs to be first because of prescribed_bc
         self.assemble_Amatrix()

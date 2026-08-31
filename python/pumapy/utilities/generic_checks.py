@@ -117,18 +117,27 @@ def validate_material_coverage(workspace_matrix, map_ranges, map_name):
 
 def estimate_max_memory(material_property, workspace_shape, solver_type='iterative', need_to_orient=False,
                         mf=True, perm_fluid_vf=1.):
-    """ Compute an estimate of the extra maximum memory required to run a specified material property on a domain
+    """ Estimate the extra peak memory required to run a material property
+        simulation on a domain: the maximum over the run's phases (assembly,
+        sparse conversion, solve, recovery) for the selected route, above the
+        memory in use before the call. Sparse finite-volume buffers are
+        counted with every stencil entry nonzero, so strongly diagonal media
+        can peak below the estimate. For 'direct' the estimate covers
+        assembly only: the factorization fill-in is geometry-dependent and
+        comes on top.
 
         :param material_property: property to estimate, options:
-            'anisotropic_conductivity', 'isotropic_conductivity', 'tortuosity', 'elasticity', 'permeability'
+            'anisotropic_conductivity', 'isotropic_conductivity', 'tortuosity', 'elasticity',
+            'conductivity_fe', 'elasticity_fe', 'permeability'
         :type material_property: string
         :param workspace_shape: size of the domain to compute
         :type workspace_shape: (int, int, int)
-        :param solver_type: type of solver, options: 'direct', 'iterative'
+        :param solver_type: solver, options: 'cg', 'bicgstab', 'minres', 'gmres', 'direct'
+            (any other value is sized like 'bicgstab')
         :type solver_type: string
         :param need_to_orient: domain with orientation (needed for anisotropic conductivity and elasticity)
         :type need_to_orient: bool
-        :param mf: using matrix-free construction of the system (needed for FE methods)
+        :param mf: using matrix-free construction of the system (FE and isotropic FV methods)
         :type mf: bool
         :return: number of Bytes
         :rtype: int
@@ -150,103 +159,108 @@ def estimate_max_memory(material_property, workspace_shape, solver_type='iterati
         s = round(size_bytes / p, 2)
         return "%s %s" % (s, size_name[i])
 
-    # sizes in bytes
-    float_size = np.zeros(1, dtype=float).itemsize
-    uint32_size = np.zeros(1, dtype=np.uint32).itemsize
-    uint16_size = np.zeros(1, dtype=np.uint16).itemsize
-
     len_x, len_y, len_z = workspace_shape
-    total_bytes = 0
+    N = len_x * len_y * len_z
+    direct = solver_type == 'direct'
+    # workspace vectors each Krylov solver keeps alive (solution and rhs
+    # copies included); unknown names get the bicgstab count
+    kry = 0 if direct else {'cg': 5, 'bicgstab': 8, 'minres': 10, 'gmres': 26}.get(solver_type, 8)
+    phases = {}
 
-    # General idea: peak memory should be reached at Amat sparse matrix creation
-    if material_property in ["anisotropic_conductivity", "elasticity"]:
+    # Constants below are bytes per voxel (or per entry) of the arrays each
+    # phase holds simultaneously, including the library transients: bincount
+    # casts non-native index arrays to int64 (8 B per index entry), COO
+    # construction copies uint32 indices to int32, and COO->CSR/CSC
+    # conversion holds the triplets, the raw compressed copy and the
+    # duplicate-summed canonical matrix at once.
 
-        # because of the use of padded domains
-        len_x += 2
-        len_y += 2
-        len_z += 2
-
-        if material_property == "anisotropic_conductivity":
-            values_in_Amat_rows = 27  # 3**3 cube stencil (center + 26 neighbors) for MPFA
-            dof = 1.  # degrees of freedom
+    if material_property in ("conductivity_fe", "elasticity_fe"):
+        dof = 1 if material_property == "conductivity_fe" else 3
+        slots = 8 * dof                    # element DOF slots
+        ent = slots * slots                # raw triplet entries per element
+        canon = 27 * dof * dof * N         # canonical node-stencil entries
+        # workspace copy + DOF table + material map + rhs (+ orientation copies)
+        base = (10 + 4 * slots + 8 * dof) * N + (48 * N if need_to_orient else 0)
+        oriented_mf = need_to_orient and mf and not direct
+        field = (72 if dof == 1 else 288) * N if oriented_mf else 0
+        assembled = (not mf) or direct
+        phases['rhs'] = base + field + (0 if need_to_orient else 16 * slots * N)
+        if assembled:
+            phases['assemble'] = base + field + 28 * ent * N + 12 * canon
+            amat = 12 * canon
+            spmv = 16 * dof * N
         else:
-            values_in_Amat_rows = 81  # 27 stencil x 3 DOF for elasticity MPSA
-            dof = 3.
+            phases['assemble'] = base + field + (4 * slots + 8 * dof + 16 * slots) * N
+            amat = (4 * slots + 8 * dof) * N
+            spmv = ((16 if need_to_orient else 24) * slots + 8 * dof) * N
+        if not direct:
+            phases['solve'] = base + field + amat + 16 * dof * N + (kry + 1) * 8 * dof * N + spmv
+        out_fields = 56 * N if dof == 1 else 120 * N
+        phases['recovery'] = base + field + amat + out_fields + 8 * dof * N
 
-        len_xyz = len_x * len_y * len_z
+    elif material_property in ("anisotropic_conductivity", "elasticity"):
+        dof = 1 if material_property == "anisotropic_conductivity" else 3
+        sten = 27 * dof * dof              # triplet entries per voxel
+        # the solve frame puts the loading axis first; the per-layer
+        # interaction-volume machinery spans the two remaining axes
+        b, c = sorted((len_x, len_y, len_z))[1:]
+        A = (b + 1) * (c + 1)
+        Np = (len_x + 2) * (len_y + 2) * (len_z + 2)
+        base = 2 * N + 4 * Np + (24 * N + 24 * Np if need_to_orient else 0) \
+            + (8 * dof * N if not direct else 0)
+        # two rolling transmissibility layers plus the batched-solve copies
+        if dof == 1:
+            layer = 4248 * A + 96 * (b + 2) * (c + 2)
+            layer_tr = 2016 * A + 216 * b * c
+        else:
+            layer = 35352 * A + 336 * (b + 2) * (c + 2)
+            layer_tr = 24480 * A + 1944 * b * c
+        tri = (16 * sten + 8 * dof) * N
+        phases['assembly'] = base + tri + layer + layer_tr
+        phases['compaction'] = base + tri + 9 * sten * N
+        phases['conversion'] = base + 36 * sten * N
+        amat = (12 * sten + 4 * dof) * N
+        if not direct:
+            phases['solve'] = base + amat + 16 * dof * N + (kry + 1) * 8 * dof * N + 16 * dof * N
+        out = 32 * N if dof == 1 else 72 * N
+        phases['recovery'] = base + out + layer + layer_tr + 8 * dof * N
 
-        # Amat size (V, I, J)
-        A_rows = dof * values_in_Amat_rows * len_xyz
-        total_bytes += 2 * (A_rows * float_size + 2 * A_rows * uint32_size)
-
-        # bvec size
-        bvec = dof * len_y * len_z * float_size + 2 * len_xyz * uint32_size
-        total_bytes += bvec
-
-        # ws_pad_size
-        total_bytes += len_xyz * uint16_size
-
-        # case dependent variables
-        if solver_type != "direct":
-            total_bytes += dof * len_xyz * float_size  # initial guess size
-
-        if need_to_orient:
-            total_bytes += 3 * len_xyz * float_size  # orient_pad_size
-
-    elif material_property in ["isotropic_conductivity", "tortuosity"]:
-
-        # Amat size (V, I, J). Interior voxels: 7-point stencil (center + 6 face
-        # neighbors). Domain boundary faces add 2 * len_y * len_z extra rows.
-        A_rows = (len_x - 2) * len_y * len_z * 7 + 2 * len_y * len_z
-        total_bytes += 2 * (A_rows * float_size + 2 * A_rows * uint32_size)
-
-        len_xyz = len_x * len_y * len_z
-
-        # bvec size
-        total_bytes += len_xyz * float_size
-
-        # ws_pad_size
-        total_bytes += len_xyz * uint16_size
-
-        if solver_type != "direct":
-            total_bytes += len_xyz * float_size  # initial guess size
+    elif material_property in ("isotropic_conductivity", "tortuosity"):
+        base = 10 * N                      # workspace copy + conductivity field
+        guess = 0 if direct else 8 * N
+        if material_property == "tortuosity":
+            phases['classifier'] = 7 * N   # percolation labeling before the solve
+        if mf and not direct:
+            phases['assemble'] = base + guess + 72 * N
+            phases['solve'] = base + guess + 64 * N + (kry + 1) * 8 * N + 32 * N
+            phases['recovery'] = base + 64 * N + 48 * N
+        else:
+            phases['assemble'] = base + guess + 284 * N
+            phases['solve'] = base + guess + 84 * N + 16 * N + (kry + 1) * 8 * N + 16 * N
+            phases['recovery'] = base + 84 * N + 40 * N
 
     elif material_property == "permeability":
-
-        n_elems = len_x * len_y * len_z
-        n_dofs = n_elems * 4 * perm_fluid_vf
-        n_nodes = (len_x + 1) * (len_y + 1) * (len_z + 1)
-
-        if mf == False or solver_type == 'direct':
-            total_bytes += (16 * n_elems + 64 * n_nodes + 2 * 64 * n_dofs + 18 * 64 * n_elems) / 8
+        nf = perm_fluid_vf * N             # fluid elements
+        ndof_red = 4.0 * nf                # reduced velocity + pressure unknowns
+        base = 50 * N + 224 * nf           # connectivity, DOF tables, preconditioner
+        phases['initialize'] = base + 64 * N
+        if mf and not direct:
+            phases['solve'] = base + 32 * N + (kry + 1) * 8 * ndof_red + 550 * nf
         else:
-            total_bytes += (16 * n_elems + 64 * n_nodes + 5 * 64 * n_dofs) / 8
+            ent = 1024 * nf                # raw triplet entries (K, G, G^T, P blocks)
+            phases['assemble'] = base + 28 * ent
+            # the system reduction slices run as extractor-matrix products
+            phases['reduce'] = base + 41 * ent
+            phases['solve'] = base + 12 * ent + 32 * N + (kry + 1) * 8 * ndof_red
 
-    elif material_property in ["elasticity_fe", "conductivity_fe"]:
+    # interpreter and allocator pool floor
+    total_bytes = math.ceil(max(phases.values())) + 16 * 1024 ** 2
 
-        n_elems = len_x * len_y * len_z
-        if material_property == "elasticity_fe":
-            n_dofs = n_elems * 3
-        else:
-            n_dofs = n_elems
-        n_nodes = (len_x + 1) * (len_y + 1) * (len_z + 1)
-
-        # oriented matrix-free operators retain the per-element tensor field
-        # (elasticity 36 float64 = 288 B/element, conductivity 9 = 72)
-        if mf == False or solver_type == 'direct':
-            total_bytes += (16 * n_elems + 64 * n_nodes + 2 * 64 * n_dofs + 18 * 64 * n_elems) / 8
-        else:
-            total_bytes += (16 * n_elems + 64 * n_nodes + 5 * 64 * n_dofs) / 8
-            if need_to_orient:
-                total_bytes += (36 if material_property == "elasticity_fe" else 9) * 8 * n_elems
-
-    # elif material_property == "orientation":
-    #     pass
-    #
-    # elif material_property == "radiation":
-    #     pass
-
-    print(f"Approximate memory requirement for simulation: {convert_bytes_size(int(round(total_bytes)))}")
+    est_str = convert_bytes_size(total_bytes)
+    if direct:
+        est_str += (" (assembly only: the direct-solver factorization is not included"
+                    " and can need many times more)")
+    print("Approximate memory requirement for simulation: {0}".format(est_str))
     return total_bytes
 
 
