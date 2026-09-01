@@ -225,28 +225,30 @@ class Permeability(PropertySolver):
     def compute_effective_coefficient(self, d):
         inds = np.arange(1, self.nels + 1)
 
+        # the internal node numbering is mirrored relative to the workspace
+        # axes: the sign maps below convert the solution into the workspace frame
         if d == "d":  # if direct solver, then x_full contains the 3 solutions
-            self.keff[0, 0] = np.sum(self.x_full[inds * 3 - 3, 1])
-            self.keff[1, 0] = np.sum(self.x_full[inds * 3 - 2, 1])
-            self.keff[2, 0] = np.sum(self.x_full[inds * 3 - 1, 1])
-            self.keff[0, 1] = np.sum(self.x_full[inds * 3 - 3, 0])
-            self.keff[1, 1] = np.sum(self.x_full[inds * 3 - 2, 0])
-            self.keff[2, 1] = np.sum(self.x_full[inds * 3 - 1, 0])
-            self.keff[0, 2] = np.sum(self.x_full[inds * 3 - 3, 2])
-            self.keff[1, 2] = np.sum(self.x_full[inds * 3 - 2, 2])
-            self.keff[2, 2] = np.sum(self.x_full[inds * 3 - 1, 2])
+            self.keff[0, 0] =   np.sum(self.x_full[inds * 3 - 3, 1])
+            self.keff[1, 0] = - np.sum(self.x_full[inds * 3 - 2, 1])
+            self.keff[2, 0] =   np.sum(self.x_full[inds * 3 - 1, 1])
+            self.keff[0, 1] = - np.sum(self.x_full[inds * 3 - 3, 0])
+            self.keff[1, 1] =   np.sum(self.x_full[inds * 3 - 2, 0])
+            self.keff[2, 1] = - np.sum(self.x_full[inds * 3 - 1, 0])
+            self.keff[0, 2] =   np.sum(self.x_full[inds * 3 - 3, 2])
+            self.keff[1, 2] = - np.sum(self.x_full[inds * 3 - 2, 2])
+            self.keff[2, 2] =   np.sum(self.x_full[inds * 3 - 1, 2])
             if self.output_fields:
                 self.ux = np.zeros((self.len_x, self.len_y, self.len_z, 3))
                 self.uy = np.zeros((self.len_x, self.len_y, self.len_z, 3))
                 self.uz = np.zeros((self.len_x, self.len_y, self.len_z, 3))
                 self.ux[:, :, :, 0] =   np.reshape(self.x_full[inds * 3 - 3, 1], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
                 self.ux[:, :, :, 1] = - np.reshape(self.x_full[inds * 3 - 2, 1], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
-                self.ux[:, :, :, 2] = - np.reshape(self.x_full[inds * 3 - 1, 1], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
+                self.ux[:, :, :, 2] =   np.reshape(self.x_full[inds * 3 - 1, 1], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
                 self.uy[:, :, :, 0] = - np.reshape(self.x_full[inds * 3 - 3, 0], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
                 self.uy[:, :, :, 1] =   np.reshape(self.x_full[inds * 3 - 2, 0], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
-                self.uy[:, :, :, 2] =   np.reshape(self.x_full[inds * 3 - 1, 0], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
-                self.uz[:, :, :, 0] = - np.reshape(self.x_full[inds * 3 - 3, 2], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
-                self.uz[:, :, :, 1] =   np.reshape(self.x_full[inds * 3 - 2, 2], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
+                self.uy[:, :, :, 2] = - np.reshape(self.x_full[inds * 3 - 1, 0], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
+                self.uz[:, :, :, 0] =   np.reshape(self.x_full[inds * 3 - 3, 2], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
+                self.uz[:, :, :, 1] = - np.reshape(self.x_full[inds * 3 - 2, 2], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
                 self.uz[:, :, :, 2] =   np.reshape(self.x_full[inds * 3 - 1, 2], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
                 self.ux = self.ux.swapaxes(0, 1)
                 self.uy = self.uy.swapaxes(0, 1)
@@ -254,15 +256,15 @@ class Permeability(PropertySolver):
         else:
             if d == "x":
                 self.keff[0, 0] =   np.sum(self.x_full[inds * 3 - 2])
-                self.keff[1, 0] =   np.sum(self.x_full[inds * 3 - 3])
+                self.keff[1, 0] = - np.sum(self.x_full[inds * 3 - 3])
                 self.keff[2, 0] = - np.sum(self.x_full[inds * 3 - 1])
             elif d == "y":
-                self.keff[0, 1] =   np.sum(self.x_full[inds * 3 - 2])
+                self.keff[0, 1] = - np.sum(self.x_full[inds * 3 - 2])
                 self.keff[1, 1] =   np.sum(self.x_full[inds * 3 - 3])
-                self.keff[2, 1] = - np.sum(self.x_full[inds * 3 - 1])
+                self.keff[2, 1] =   np.sum(self.x_full[inds * 3 - 1])
             else:
                 self.keff[0, 2] = - np.sum(self.x_full[inds * 3 - 2])
-                self.keff[1, 2] = - np.sum(self.x_full[inds * 3 - 3])
+                self.keff[1, 2] =   np.sum(self.x_full[inds * 3 - 3])
                 self.keff[2, 2] =   np.sum(self.x_full[inds * 3 - 1])
 
             if self.output_fields:

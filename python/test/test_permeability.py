@@ -22,9 +22,11 @@ class TestPermeability(unittest.TestCase):
         img[x_ind, y_ind, z_ind] = 1
         cls.ws_chpack = puma.Workspace.from_array(img)
         cls.ws_chpack.voxel_length = 1
-        cls.chpack_answer = [[4.9411414203460416e-2, 7.462712349605227e-4, -7.378822815421923e-4],
-                             [7.462712340730787e-4, 4.883088136351361e-2, 4.261275259422935e-4],
-                             [-7.378822797071263e-4, 4.261275259549431e-4, 4.80840762490999e-2]]
+        # chpack's tensor converted to the workspace frame (chpack reports in
+        # its image frame: the couplings involving y change sign)
+        cls.chpack_answer = [[4.9411414203460416e-2, -7.462712349605227e-4, -7.378822815421923e-4],
+                             [-7.462712340730787e-4, 4.883088136351361e-2, -4.261275259422935e-4],
+                             [-7.378822797071263e-4, -4.261275259549431e-4, 4.80840762490999e-2]]
 
     def test_analytical_direct(self):
         keff, (u_x, u_y, u_z) = puma.compute_permeability(self.ws_an, (1, 1), solver_type='direct')
@@ -102,9 +104,9 @@ class TestPermeability(unittest.TestCase):
         np.testing.assert_equal(u_x.shape[:3], ws.get_shape())
         np.testing.assert_equal(u_y.shape[:3], ws.get_shape())
         np.testing.assert_equal(u_z.shape[:3], ws.get_shape())
-        np.testing.assert_almost_equal(np.abs(np.sum(u_x, axis=(0, 1, 2)) / (ws.get_size())), np.abs(keff[:, 0]))
-        np.testing.assert_almost_equal(np.abs(np.sum(u_y, axis=(0, 1, 2)) / (ws.get_size())), np.abs(keff[:, 1]))
-        np.testing.assert_almost_equal(np.abs(np.sum(u_z, axis=(0, 1, 2)) / (ws.get_size())), np.abs(keff[:, 2]))
+        np.testing.assert_almost_equal(np.sum(u_x, axis=(0, 1, 2)) / (ws.get_size()), keff[:, 0])
+        np.testing.assert_almost_equal(np.sum(u_y, axis=(0, 1, 2)) / (ws.get_size()), keff[:, 1])
+        np.testing.assert_almost_equal(np.sum(u_z, axis=(0, 1, 2)) / (ws.get_size()), keff[:, 2])
 
 if __name__ == '__main__':
     unittest.main()
