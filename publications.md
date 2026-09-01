@@ -1,6 +1,12 @@
 # Publications
 
-The following is a chronological list of publications and presentations about the PuMA software and its capabilities:
+The following is a list, from newest to oldest, of publications and presentations about the PuMA software and its capabilities:
+
+
+- Ferguson, J.C., Semeraro, F., Borner, A., Panerai, F., Thornton, J.M., Fraile Izquierdo, S., Quintart, A. and Mansour, N.N., 2024.
+  Recent Developments to the Porous Microstructure Analysis (PuMA) Software.
+  NASA Technical Reports Server, presentation.
+  [link to presentation](https://ntrs.nasa.gov/citations/20240008003)
 
 
 - Semeraro, F., Ferguson, J.C., Thornton, J.M., Panerai, F., Borner, A., Mansour, N.N., Meurisse, J.B. and Fraile Izquierdo, S., 2023. 
@@ -30,7 +36,7 @@ The following is a chronological list of publications and presentations about th
 - Ferguson, J.C., Semeraro, F., Thornton, J.M., Panerai, F., Borner, A. and Mansour, N.N., 2021. 
   Update 3.0 to “PuMA: The Porous Microstructure Analysis software”,(PII: S2352711018300281).  
   SoftwareX, 15, p.100775.
-  [link to paper](https://www.sciencedirect.com/science/article/abs/pii/S092702562030447X)
+  [link to paper](https://www.sciencedirect.com/science/article/pii/S235271102100090X)
   
 
 - Semeraro, F., Ferguson, J.C., Acin, M., Panerai, F. and Mansour, N.N., 2021. 

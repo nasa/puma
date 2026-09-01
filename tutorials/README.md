@@ -10,7 +10,7 @@ There are three ways to run the pumapy tutorials:
 
 ### Run online in Binder
 You can run the Jupyter notebook tutorials online on Binder using the link below.  
-[![Binder](https://mybinder.org/badge_logo.svg)](https://mybinder.org/v2/gl/jcfergus%2Fpuma-dev/main)
+[![Binder](https://mybinder.org/badge_logo.svg)](https://mybinder.org/v2/gh/nasa/puma/main)
 
 
 ### Run Jupyter Notebooks locally
@@ -28,7 +28,7 @@ To follow the tutorial, open a terminal, navigate into the puma/tutorials/python
     jupyter lab
     
 If you installed the software using conda, then you will have to download the jupyter notebook files
-(contained in the puma/tutorials/python/jupyter_notebooks folder) from the puma gitlab or puma github. 
+(contained in the puma/tutorials/python/jupyter_notebooks folder) from the puma github repository. 
 
 
 ### Run Python Scripts locally
