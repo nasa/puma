@@ -92,8 +92,9 @@ A few practical notes:
 
 To install PuMA, a conda distribution must be installed on your machine. 
 To test whether conda is installed, run `conda` from a terminal to see if the command is recognized. 
-If not, conda can be installed by following the instructions 
-[here](https://docs.anaconda.com/anaconda/install/index.html). It is also highly recommended to have the latest version 
+If not, we recommend [Miniforge](https://github.com/conda-forge/miniforge), a minimal conda distribution that uses only
+the conda-forge channel (where PuMA is hosted); any other conda distribution works too.
+It is also highly recommended to have the latest version
 of conda (update by running `conda update -n base conda`) and to clean old tarballs to avoid using old cached
 solutions of the environment (run `conda clean --all`).
 
@@ -107,8 +108,19 @@ the following commands in a terminal:
 conda create -n puma conda-forge::puma
 ```
 
+Note: with Miniconda or Anaconda, if your access to Anaconda's `defaults` channel is restricted (the case at NASA and
+other government agencies), add `--override-channels` so that every package resolves from conda-forge:
+
+```bash
+conda create -n puma -c conda-forge --override-channels puma
+```
+
+Alternatively, make conda-forge the only configured channel (`conda config --add channels conda-forge`, then
+`conda config --remove channels defaults` if `defaults` is still listed), which also covers the build-from-source installer.
+
 On **UNIX** (i.e. Mac or Linux), the conda command installs the PuMA C++ library, pumapy python package and GUI. 
-On **Windows**, only the pumapy python package is available.
+On **Windows**, the same conda command installs only the pumapy python package; the C++ library, the GUI and TexGen
+require UNIX (or WSL on Windows).
 
 Note: TexGen (C++ library to create artificial weaves) is only installed on UNIX, because it needs more 
 advanced compilation. A friendly warning will appear when TexGen is not installed and pumapy is imported. 
@@ -129,6 +141,8 @@ Changes to the local python files will therefore take immediate effect.
 ### Build from source (UNIX-only)
 
 This is the recommended installation for developers that need to make modifications to the C++ part of PuMA.
+The installer supports x86_64 and arm64/aarch64 machines, requires `curl`, and creates the environment with
+python 3.12 (the newest version with the Qt 5 stack needed by the GUI).
 The installation is broken into two sections:
 
 1. Installation of basic dependencies that may be missing from your system

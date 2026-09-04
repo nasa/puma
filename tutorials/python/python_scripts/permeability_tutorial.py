@@ -152,7 +152,7 @@ puma.render_orientation(u_z2, add_to_plot=p, scale_factor=1e12, plot_directly=Fa
 puma.render_volume(ws2, cutoff=(1, ws2.max()), cmap='jet', add_to_plot=p, plot_directly=False, notebook=notebook)
 p.show()
 
-pv.set_jupyter_backend('ipyvtklink')  # to set pyvista plots back to interactive
+pv.set_jupyter_backend('trame')  # to set pyvista plots back to interactive
 
 # usually pyvista plots are interactive, but this multi-plot is too heavy
 pv.set_jupyter_backend('static')
@@ -186,5 +186,5 @@ puma.render_orientation(u_z2, add_to_plot=p, scale_factor=1e12, plot_directly=Fa
 puma.render_volume(ws2, cutoff=(1, ws2.max()), cmap='jet', add_to_plot=p, plot_directly=False, notebook=notebook)
 p.show()
 
-pv.set_jupyter_backend('ipyvtklink')  # to set pyvista plots back to interactive
+pv.set_jupyter_backend('trame')  # to set pyvista plots back to interactive
 

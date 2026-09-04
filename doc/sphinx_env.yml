@@ -1,7 +1,6 @@
 name: sphinx_rtd
 channels:
   - conda-forge
-  - defaults
 dependencies:
   - pip
   - sphinx
