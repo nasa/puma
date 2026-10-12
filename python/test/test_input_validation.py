@@ -5,7 +5,9 @@ import pumapy as puma
 from pumapy.physics_models.finite_volume.mpfa_conductivity import AnisotropicConductivity
 from pumapy.physics_models.finite_volume.mpsa_elasticity import Elasticity
 from pumapy.physics_models.finite_element.fe_permeability import Permeability
+from pumapy.physics_models.utils.linear_solvers import PropertySolver
 from pumapy.utilities.generic_checks import check_ws_cutoff
+from scipy.sparse import csc_matrix
 
 
 class TestPropertyMapValidation(unittest.TestCase):
@@ -306,6 +308,18 @@ class TestSolverSelection(unittest.TestCase):
         solver.solver_type = 'cg'
         with self.assertRaises(ValueError):
             solver.solve()
+
+    def test_non_finite_solution_raises(self):
+        # a singular direct solve and a NaN iterative solve must raise, not return NaN
+        cases = (('direct', [[1., 1.], [1., 1.]], [1., 2.]),
+                 ('cg', [[2., np.nan], [np.nan, 2.]], [1., 1.]))
+        for solver_type, A, b in cases:
+            with self.subTest(solver_type=solver_type):
+                solver = PropertySolver(puma.Workspace.from_shape((2, 1, 1)), solver_type, ['direct', 'cg'],
+                                        1e-8, 50, False)
+                solver.Amat, solver.bvec = csc_matrix(A), np.array(b)
+                with self.assertRaisesRegex(Exception, 'non-finite'):
+                    solver.solve()
 
 
 if __name__ == '__main__':

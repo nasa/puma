@@ -3,6 +3,7 @@ from pumapy.utilities.logger import print_warning
 from scipy.sparse.linalg import bicgstab, spsolve, cg, gmres, minres
 import inspect
 import sys
+import warnings
 
 
 class PropertySolver:
@@ -50,8 +51,12 @@ class PropertySolver:
                 self.callback = SolverDisplay()
 
         info = 0
+        solver_warnings = []
         if (self.solver_type == 'direct') and self.solver_type in self.allowed_solvers:
-            self.x = spsolve(self.Amat, self.bvec)
+            # spsolve only warns on a singular factorization: keep the message for the check below
+            with warnings.catch_warnings(record=True) as solver_warnings:
+                warnings.simplefilter('always')
+                self.x = spsolve(self.Amat, self.bvec)
             if not isinstance(self.x, np.ndarray):
                 self.x = self.x.toarray()
         else:  # in order to use UMFPACK in spsolve, bvec needs to be a sparse matrix
@@ -101,6 +106,15 @@ class PropertySolver:
         elif self.solver_type == 'bicgstab' and self.solver_type in self.allowed_solvers:
             self.x, info = bicgstab(self.Amat, self.bvec, x0=self.initial_guess, M=self.M,
                                     rtol=self.tolerance, maxiter=self.maxiter, callback=self.callback)
+
+        if not np.all(np.isfinite(self.x)):
+            causes = "".join(" ({0})".format(w.message) for w in solver_warnings)
+            alts = ", ".join("'{0}'".format(s) for s in self.allowed_solvers if s != self.solver_type)
+            raise Exception("The {0} solve returned non-finite values (NaN or Inf){1}: the system is singular or "
+                            "ill-posed for this solver. Check the material properties{2}.".format(
+                                self.solver_type, causes, ", or try solver_type " + alts if alts else ""))
+        for w in solver_warnings:
+            warnings.warn_explicit(w.message, w.category, w.filename, w.lineno)
 
         if info > 0:
             raise Exception("Convergence to tolerance not achieved.")
