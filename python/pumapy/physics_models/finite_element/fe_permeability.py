@@ -162,6 +162,8 @@ class Permeability(PropertySolver):
 
             # Reducing system of equations
             self.Amat = self.Amat[self.reduce][:, self.reduce]
+            if self.preconditioner and self.solver_type != 'direct':
+                self.M = diags(1. / self.Amat.diagonal(), 0).tocsr()
 
         else:  # matrix-free mat-vec function
             y = np.zeros(self.reduce.shape[0], dtype=float)
@@ -241,15 +243,18 @@ class Permeability(PropertySolver):
                 self.ux = np.zeros((self.len_x, self.len_y, self.len_z, 3))
                 self.uy = np.zeros((self.len_x, self.len_y, self.len_z, 3))
                 self.uz = np.zeros((self.len_x, self.len_y, self.len_z, 3))
-                self.ux[:, :, :, 0] =   np.reshape(self.x_full[inds * 3 - 3, 1], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
-                self.ux[:, :, :, 1] = - np.reshape(self.x_full[inds * 3 - 2, 1], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
-                self.ux[:, :, :, 2] =   np.reshape(self.x_full[inds * 3 - 1, 1], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
-                self.uy[:, :, :, 0] = - np.reshape(self.x_full[inds * 3 - 3, 0], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
-                self.uy[:, :, :, 1] =   np.reshape(self.x_full[inds * 3 - 2, 0], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
-                self.uy[:, :, :, 2] = - np.reshape(self.x_full[inds * 3 - 1, 0], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
-                self.uz[:, :, :, 0] =   np.reshape(self.x_full[inds * 3 - 3, 2], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
-                self.uz[:, :, :, 1] = - np.reshape(self.x_full[inds * 3 - 2, 2], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
-                self.uz[:, :, :, 2] =   np.reshape(self.x_full[inds * 3 - 1, 2], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
+                u = self.element_velocity(self.x_full[:, 1])
+                self.ux[:, :, :, 0] =   np.reshape(u[0], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
+                self.ux[:, :, :, 1] = - np.reshape(u[1], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
+                self.ux[:, :, :, 2] =   np.reshape(u[2], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
+                u = self.element_velocity(self.x_full[:, 0])
+                self.uy[:, :, :, 0] = - np.reshape(u[0], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
+                self.uy[:, :, :, 1] =   np.reshape(u[1], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
+                self.uy[:, :, :, 2] = - np.reshape(u[2], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
+                u = self.element_velocity(self.x_full[:, 2])
+                self.uz[:, :, :, 0] =   np.reshape(u[0], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
+                self.uz[:, :, :, 1] = - np.reshape(u[1], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
+                self.uz[:, :, :, 2] =   np.reshape(u[2], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
                 self.ux = self.ux.swapaxes(0, 1)
                 self.uy = self.uy.swapaxes(0, 1)
                 self.uz = self.uz.swapaxes(0, 1)
@@ -268,30 +273,32 @@ class Permeability(PropertySolver):
                 self.keff[2, 2] =   np.sum(self.x_full[inds * 3 - 1])
 
             if self.output_fields:
+                if not self.matrix_free:
+                    u = self.element_velocity(self.x_full)
                 if d == "x":
                     if not self.matrix_free:
                         self.ux = np.zeros((self.len_x, self.len_y, self.len_z, 3))
-                        self.ux[:, :, :, 0] =   np.reshape(self.x_full[inds * 3 - 2], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
-                        self.ux[:, :, :, 1] = - np.reshape(self.x_full[inds * 3 - 3], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
-                        self.ux[:, :, :, 2] = - np.reshape(self.x_full[inds * 3 - 1], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
+                        self.ux[:, :, :, 0] =   np.reshape(u[1], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
+                        self.ux[:, :, :, 1] = - np.reshape(u[0], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
+                        self.ux[:, :, :, 2] = - np.reshape(u[2], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
                     else:
                         self.ux = self.reconstruct_velocity()
                         self.ux[:, :, :, [1, 2]] = - self.ux[:, :, :, [1, 2]]
                 elif d == "y":
                     if not self.matrix_free:
                         self.uy = np.zeros((self.len_x, self.len_y, self.len_z, 3))
-                        self.uy[:, :, :, 0] = - np.reshape(self.x_full[inds * 3 - 2], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
-                        self.uy[:, :, :, 1] =   np.reshape(self.x_full[inds * 3 - 3], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
-                        self.uy[:, :, :, 2] =   np.reshape(self.x_full[inds * 3 - 1], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
+                        self.uy[:, :, :, 0] = - np.reshape(u[1], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
+                        self.uy[:, :, :, 1] =   np.reshape(u[0], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
+                        self.uy[:, :, :, 2] =   np.reshape(u[2], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
                     else:
                         self.uy = self.reconstruct_velocity()
                         self.uy[:, :, :, 0] = - self.uy[:, :, :, 0]
                 else:
                     if not self.matrix_free:
                         self.uz = np.zeros((self.len_x, self.len_y, self.len_z, 3))
-                        self.uz[:, :, :, 0] = - np.reshape(self.x_full[inds * 3 - 2], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
-                        self.uz[:, :, :, 1] =   np.reshape(self.x_full[inds * 3 - 3], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
-                        self.uz[:, :, :, 2] =   np.reshape(self.x_full[inds * 3 - 1], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
+                        self.uz[:, :, :, 0] = - np.reshape(u[1], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
+                        self.uz[:, :, :, 1] =   np.reshape(u[0], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
+                        self.uz[:, :, :, 2] =   np.reshape(u[2], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
                     else:
                         self.uz = self.reconstruct_velocity()
                         self.uz[:, :, :, 0] = - self.uz[:, :, :, 0]
@@ -306,6 +313,16 @@ class Permeability(PropertySolver):
                            np.reshape(u_full[0], (self.len_y, self.len_x, self.len_z), order='F'),
                            np.reshape(u_full[2], (self.len_y, self.len_x, self.len_z), order='F')), axis=3)
         return u_full * self.voxlength **2
+
+    def element_velocity(self, x):
+        # element-mean velocity (the SN weights reconstruct_velocity applies) of a
+        # nodal solution in the assembled DOF numbering; zero in solid elements
+        u = np.zeros((3, self.nels))
+        fluid = np.flatnonzero(self.ws.matrix.ravel(order='F') == 0)
+        for c in range(3):
+            rows = 3 * np.arange(8) + c
+            u[c, fluid] = self.SN[c, rows] @ x[self.mgdlF[rows]]
+        return u
 
     def generate_mf_inds_and_preconditioner(self):
 
@@ -413,7 +430,7 @@ class Permeability(PropertySolver):
         self.el_dof_v = self.el_dof_v.reshape(24, self.v_fluid.shape[0]).astype(np.uint32)
         self.only_fluid = np.repeat(v_nodes_n >= dofs, 3, axis=0).astype(bool)
 
-        if self.preconditioner:
+        if self.preconditioner and self.matrix_free:
             self.M = np.zeros(self.reduce.shape[0])
             inds = np.arange(8)
             np.add.at(self.M, 3 * v_nodes_n + dofs[inds] - 1, -np.expand_dims(self.p[inds, inds], axis=1))

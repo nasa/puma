@@ -99,6 +99,20 @@ class TestPermeability(unittest.TestCase):
         np.testing.assert_array_almost_equal(keff, self.chpack_answer, decimal=6)
         self.check_velocity_fields(self.ws_chpack, keff, u_x, u_y, u_z)
 
+    def test_velocity_fields_route_independent(self):
+        # every route returns element-mean velocities: the direct and assembled
+        # fields equal the matrix-free ones (field means alone cannot tell
+        # element means from corner samples)
+        rng = np.random.RandomState(5)
+        ws = puma.Workspace.from_array((rng.rand(10, 8, 7) < 0.3).astype(np.uint16))
+        ws.voxel_length = 1.0
+        _, ref = puma.compute_permeability(ws, (1, 1), solver_type='minres', tol=1e-12, display_iter=False)
+        scale = max(np.abs(u).max() for u in ref)
+        for opts in (dict(solver_type='direct'), dict(solver_type='minres', tol=1e-12, matrix_free=False)):
+            _, fields = puma.compute_permeability(ws, (1, 1), display_iter=False, **opts)
+            for u, u_ref in zip(fields, ref):
+                np.testing.assert_allclose(u, u_ref, rtol=0, atol=1e-8 * scale)
+
     @staticmethod
     def check_velocity_fields(ws, keff, u_x, u_y, u_z):
         np.testing.assert_equal(u_x.shape[:3], ws.get_shape())
