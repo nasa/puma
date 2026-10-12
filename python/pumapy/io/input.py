@@ -13,6 +13,7 @@ import numpy as np
 import pickle
 import struct
 from pumapy.utilities.workspace import Workspace
+from pumapy.utilities.logger import Logger
 from os import path
 from glob import glob
 from vtkmodules.util.numpy_support import vtk_to_numpy
@@ -108,6 +109,13 @@ def import_bin(filename, trusted=False):
     pumapy_file = open(filename, 'rb')
     ws = pickle.load(pumapy_file)
     pumapy_file.close()
+    # files from 3.2.x and earlier store voxel_length as a plain attribute
+    if 'voxel_length' in ws.__dict__:
+        ws.voxel_length = ws.__dict__.pop('voxel_length')
+    # the pickled logger points at the exporting session's log file: continue its text in this session
+    log = Logger()
+    log.log = getattr(ws.log, 'log', "")
+    ws.log = log
     print("Done")
     io_logs(ws, filename)
     return ws
