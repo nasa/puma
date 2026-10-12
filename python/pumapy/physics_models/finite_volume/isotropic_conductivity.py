@@ -116,7 +116,8 @@ class IsotropicConductivity(PropertySolver):
             dirichlet = self.prescribed_bc.dirichlet
             np.copyto(bsq, dirichlet, where=dirichlet != np.inf)
 
-            self.prescribed_bc = self.prescribed_bc.dirichlet  # because of cython, cannot pass object
+            # array for cython; a copy keeps the zero-conductivity pins below out of the caller's BC
+            self.prescribed_bc = dirichlet.copy()
             self.bc_check = 1
             self.domain_bc_check = 0
 
