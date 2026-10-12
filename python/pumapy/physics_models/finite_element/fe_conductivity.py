@@ -13,6 +13,7 @@ from pumapy.utilities.generic_checks import (estimate_max_memory, validate_and_n
 from pumapy.physics_models.utils.property_maps import AnisotropicConductivityMap, IsotropicConductivityMap
 from pumapy.physics_models.utils.local_tensors import orient_conductivity_tensor
 from scipy.sparse import coo_matrix, diags
+from scipy.sparse.csgraph import connected_components
 from scipy.sparse.linalg import LinearOperator
 import numpy as np
 
@@ -291,8 +292,21 @@ class ConductivityFE(PropertySolver):
             del I, J
             self.Amat = Amat_coo.tocsc()
             del Amat_coo, V
+            if self.solver_type == 'direct':
+                self._pin_component_gauges()
 
         print("Done")
+
+    def _pin_component_gauges(self):
+        # one constant null mode per connected component of the coupling graph:
+        # pin one temperature in each (keff and the flux are gauge invariant)
+        _, labels = connected_components(abs(self.Amat) > 0, directed=False)
+        pinned = np.zeros(self.nElems, dtype=bool)
+        pinned[np.unique(labels, return_index=True)[1]] = True
+        A = self.Amat
+        A.data[np.repeat(pinned, np.diff(A.indptr)) | pinned[A.indices]] = 0.0
+        self.Amat = (A + diags(pinned.astype(float))).tocsc()
+        self.bvec[pinned] = 0.0
 
     def compute_effective_coefficient(self):
         print("Computing heat fluxes ... ", flush=True, end='')
@@ -448,6 +462,16 @@ class ConductivityFE(PropertySolver):
                 validate_and_normalize_orientation(
                     self.ws, low, high,
                     "The Workspace needs an orientation in order to align the conductivities.")
+
+        # eigenvalues at or below the map's PSD threshold leave null modes the gauge cannot remove
+        if self.solver_type == 'direct':
+            for k in self.mat_cond.values():
+                ev = (np.array([k[0], k[1], k[1]], dtype=float) if len(k) == 2
+                      else np.linalg.eigvalsh(self.create_k(k)))
+                if ev.max() > 0 and ev.min() <= 10.0 * np.finfo(float).eps * 3 * float(np.abs(ev).max()):
+                    raise Exception("solver_type='direct' cannot solve a medium with the singular or numerically "
+                                    "near-singular conductivity tensor {0}. Use an iterative solver_type such as "
+                                    "'cg'.".format(tuple(k)))
 
         # direction checks
         if self.direction.lower() in ['x', 'y', 'z']:

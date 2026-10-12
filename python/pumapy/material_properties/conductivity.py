@@ -74,8 +74,8 @@ def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', pr
         between methods (FE zero-mean nodal, finite volume pinned-cell
         cell-centered), so compare fields up to an additive constant;
         fluxes are gauge invariant. Values in zero-conductivity cells are
-        nonphysical, and exact zero conductivities can make the FE 'direct'
-        solve singular.
+        nonphysical. The FE 'direct' solve rejects singular or numerically
+        near-singular conductivity tensors; use 'cg' for those.
 
         :Example:
         >>> import pumapy as puma
@@ -205,8 +205,9 @@ def compute_electrical_conductivity(workspace, cond_map, direction, side_bc='p',
         Gauges and sample points differ between methods (FE zero-mean nodal,
         finite volume pinned-cell cell-centered), so compare fields up to an
         additive constant; fluxes are gauge invariant. Values in
-        zero-conductivity cells are nonphysical, and exact zero
-        conductivities can make the FE 'direct' solve singular.
+        zero-conductivity cells are nonphysical. The FE 'direct' solve
+        rejects singular or numerically near-singular conductivity tensors;
+        use 'cg' for those.
     """
     return compute_thermal_conductivity(workspace, cond_map, direction, side_bc, prescribed_bc, tolerance, maxiter,
                                         solver_type, display_iter, method, matrix_free)

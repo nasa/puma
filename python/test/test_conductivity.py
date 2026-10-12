@@ -1099,6 +1099,41 @@ class TestFiniteElementAnisotropicTC(unittest.TestCase):
         self.assertLess(
             np.linalg.norm(Ke_xy - P @ Ke @ P.T) / np.linalg.norm(Ke), 1e-12)
 
+    def test_direct_gauge_matches_cg(self):
+        # singular pivoting (seeded draw), an isolated zero-conductivity node and
+        # two disconnected conducting slabs: the direct route must match cg
+        rng = np.random.default_rng(7)
+        for _ in range(128):
+            seeded = (rng.random((6, 5, 4)) < 0.5).astype(np.uint16) + 1
+        block = np.ones((6, 5, 4), dtype=np.uint16)
+        block[2:4, 1:3, 1:3] = 2
+        planes = np.ones((6, 5, 4), dtype=np.uint16)
+        planes[[1, 4]] = 2
+        for name, matrix, k2 in (('seeded', seeded, 1.0), ('zero block', block, 0.0), ('two slabs', planes, 0.0)):
+            ws = puma.Workspace.from_array(matrix)
+            cond_map = puma.IsotropicConductivityMap()
+            cond_map.add_material((1, 1), 10.0 if name == 'seeded' else 1.0)
+            cond_map.add_material((2, 2), k2)
+            for direction in ('x', 'y'):
+                with self.subTest(case=name, direction=direction):
+                    k_direct = puma.compute_thermal_conductivity(ws, cond_map, direction, 'p', method='fe',
+                                                                 solver_type='direct', display_iter=False)[0]
+                    k_cg = puma.compute_thermal_conductivity(ws, cond_map, direction, 'p', method='fe',
+                                                             solver_type='cg', tolerance=1e-12,
+                                                             display_iter=False)[0]
+                    np.testing.assert_allclose(k_direct, k_cg, rtol=0, atol=1e-9)
+
+        # a singular tensor leaves modes no gauge fixes: rejected, cg solves it
+        ws = puma.Workspace.from_shape_value((3, 3, 3), 1)
+        cond_map = puma.AnisotropicConductivityMap()
+        cond_map.add_material((1, 1), 1.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+        with self.assertRaisesRegex(Exception, 'near-singular conductivity tensor'):
+            puma.compute_thermal_conductivity(ws, cond_map, 'x', 'p', method='fe', solver_type='direct',
+                                              display_iter=False)
+        k_cg = puma.compute_thermal_conductivity(ws, cond_map, 'x', 'p', method='fe', solver_type='cg',
+                                                 tolerance=1e-12, display_iter=False)[0]
+        np.testing.assert_allclose(k_cg, [1.0, 0.0, 0.0], rtol=0, atol=1e-9)
+
 
 class TestCrossSolverConsistency(unittest.TestCase):
 
