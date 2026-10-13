@@ -59,7 +59,7 @@ class PropertySolver:
                 self.x = spsolve(self.Amat, self.bvec)
             if not isinstance(self.x, np.ndarray):
                 self.x = self.x.toarray()
-        else:  # in order to use UMFPACK in spsolve, bvec needs to be a sparse matrix
+        else:  # the iterative solvers take a dense right-hand side
             if not isinstance(self.bvec, np.ndarray):
                 self.bvec = np.asarray(self.bvec.todense()).ravel()
             # Near-zero RHS (assembly noise) has trivial solution x=0; solvers

@@ -19,7 +19,6 @@ class TestOrientationST(unittest.TestCase):
         puma.compute_orientation_st(ws1, (128, 255), 0.7, 1.1, edt=True)
         ws2 = puma.import_vti(os.path.join(test_dir, "testdata", "artifib_orient.vtk"))
         error, mean, std = puma.compute_angular_differences(ws1.matrix, ws1.orientation, ws2.orientation, (128, 255))
-        print(mean, std)
         self.assertTrue(mean < 6 and std < 10)
 
     def test_segmented_beam(self):

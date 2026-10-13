@@ -16,7 +16,6 @@ class IsotropicConductivity(PropertySolver):
                  display_iter, matrix_free):
         allowed_solvers = ['bicgstab', 'direct', 'gmres', 'cg']
         super().__init__(workspace, solver_type, allowed_solvers, tolerance, maxiter, display_iter)
-        self._bc_func = None
         self.cond = np.zeros([1, 1, 1])
 
         self.matrix_free = matrix_free
@@ -47,7 +46,6 @@ class IsotropicConductivity(PropertySolver):
         self.kf_izm = None
         self.kf_izp = None
 
-        self.n_iter = 0
         self.Amat = None
         self.M = None
         self.bvec = np.zeros(1)
@@ -470,7 +468,7 @@ class IsotropicConductivity(PropertySolver):
         for i in range(self.cond_map.get_size()):
             low, high, cond = self.cond_map.get_material(i)
             self.ws.log.log_line("  - Material " + str(i) + "[" + str(low) + "," + str(high) + "," + str(cond) + "]")
-            self.ws.log.log_line("Solver Type: " + str(self.solver_type))
+        self.ws.log.log_line("Solver Type: " + str(self.solver_type))
         self.ws.log.log_line("Solver Tolerance: " + str(self.tolerance))
         self.ws.log.log_line("Max Iterations: " + str(self.maxiter))
         self.ws.log.write_log()

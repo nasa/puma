@@ -114,9 +114,8 @@ class TestAxialRadiation(unittest.TestCase):
         np.testing.assert_approx_equal(betas[1], betas[2], 2)
 
     def test_void_cutoff_above_old_sentinel(self):
-        # The pre-PR-12 axial path used a 1e4 sentinel during binarization;
-        # cutoffs above 1e4 silently broke. The new mask-based binarization
-        # must run cleanly with void_cutoff=(10000, 20000).
+        # void cutoffs above 1e4 (a value the binarization once used as a
+        # sentinel) must run cleanly
         ws = puma.Workspace.from_shape_value((20, 20, 20), 5000)
         ws.matrix[:, :, :8] = 15000
         beta, beta_std, _ = puma.experimental.compute_radiation_axial(

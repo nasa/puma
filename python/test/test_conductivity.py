@@ -612,19 +612,16 @@ class TestFiniteVolumeAnisotropicTC(unittest.TestCase):
         bc.xfaces[0] = 0
         bc.xfaces[1] = 1
         keff, T, q = puma.compute_thermal_conductivity(ws, cond_map, '', 's', tolerance=1e-5, prescribed_bc=bc)
-        # puma.plot_conductivity_fields(ws, T, q)
         np.testing.assert_array_almost_equal(keff, [0.07767445171786223, 0.002448479117568439, 0.0018053341521411682], decimal=3)
         bc = puma.AnisotropicConductivityBC(ws)
         bc.yfaces[0] = 0
         bc.yfaces[1] = 1
         keff, T, q = puma.compute_thermal_conductivity(ws, cond_map, '', 's', tolerance=1e-5, prescribed_bc=bc)
-        # puma.plot_conductivity_fields(ws, T, q)
         np.testing.assert_array_almost_equal(keff, [0.0014768125157730088, 0.11544951596118441, 0.005445057150388472], decimal=3)
         bc = puma.AnisotropicConductivityBC(ws)
         bc.zfaces[0] = 0
         bc.zfaces[1] = 1
         keff, T, q = puma.compute_thermal_conductivity(ws, cond_map, '', 's', tolerance=1e-5, prescribed_bc=bc)
-        # puma.plot_conductivity_fields(ws, T, q)
         np.testing.assert_array_almost_equal(keff, [0.0005223896313985933, -0.0035969230081973644, 0.06535489986832677], decimal=3)
 
     def test_mpfa_transverse_offset_indexing(self):
@@ -1023,7 +1020,7 @@ class TestFiniteElementAnisotropicTC(unittest.TestCase):
                 shape[axis] = n
                 np.testing.assert_allclose(T, np.broadcast_to(nodal.reshape(shape), (n, n, n)), atol=1e-12)
 
-    def test_artfib50_orient_prescribed_bc(self):
+    def test_artfib50_orient_directions(self):
         ws = puma.import_vti(os.path.join(test_dir, "testdata", "artifib.vtk"))
         ws.orientation = puma.import_vti(os.path.join(test_dir, "testdata", "artifib_orient.vtk"), import_ws=False)["PuMA_Vec3"]
 

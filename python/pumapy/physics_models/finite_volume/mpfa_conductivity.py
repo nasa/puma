@@ -34,7 +34,7 @@ class AnisotropicConductivity(PropertySolver):
 
         self.dirichlet_bc = dirichlet_bc
 
-        self.need_to_orient = False  # changes if (E_axial, E_radial, nu_poissrat_12, nu_poissrat_23, G12) detected
+        self.need_to_orient = False  # changes if an oriented (k_axial, k_radial) material is detected
         self.T = None
         self.q = None
         self.keff = None
@@ -127,7 +127,7 @@ class AnisotropicConductivity(PropertySolver):
 
         pad_domain_cy(self.ws_pad, self.orient_pad, self.need_to_orient, self.len_x, self.len_y, self.len_z, self.side_bc)
 
-        if self.solver_type != 'direct' and self.solver_type != 'spsolve':
+        if self.solver_type != 'direct':
             if self.direction != '' and self.side_bc == 'p':
                 # the affine-periodic drive solves for the fluctuation, whose
                 # natural start is zero

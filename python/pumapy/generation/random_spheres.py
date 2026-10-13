@@ -141,8 +141,7 @@ class GeneratorSpheres:
                 if self._segmented:
                     mask = self._workspace.matrix[self._start:self._endX, self._start:self._endY, self._start:self._endZ] == 0
                 else:
-                    mask = ((self._workspace.matrix[self._start:self._endX, self._start:self._endY, self._start:self._endZ] >= 0) *
-                            self._workspace.matrix[self._start:self._endX, self._start:self._endY, self._start:self._endZ] <= 127)
+                    mask = self._workspace.matrix[self._start:self._endX, self._start:self._endY, self._start:self._endZ] <= 127
                 current_porosity = np.sum(mask) / float(self._size[0] * self._size[1] * self._size[2])
 
                 current_volume = self._size[0] * self._size[1] * self._size[2] * (1 - current_porosity)

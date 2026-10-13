@@ -642,7 +642,7 @@ class Workspace:
                             or keep its original size (reshape=False)
             :type reshape: bool
             :param boundary_mode: specifying what to do with the boundaries.
-                Options: ‘reflect’, ‘constant’, ‘nearest’, ‘mirror’, ‘wrap’
+                Options: 'reflect', 'constant', 'nearest', 'mirror', 'wrap'
             :type boundary_mode: string
             :param apply_to_orientation: specify whether to apply rotation to the orientation, if present
             :type apply_to_orientation: bool

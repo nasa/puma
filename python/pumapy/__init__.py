@@ -12,7 +12,7 @@ Root directory for the pumapy package.
 Please refer to this publication for a detailed software architecture explanation:
 
 @article{ferguson2021update,
-  title={Update 3.0 to “puma: The porous microstructure analysis software”,(pii: s2352711018300281)},
+  title={Update 3.0 to "puma: The porous microstructure analysis software",(pii: s2352711018300281)},
   author={Ferguson, Joseph C and Semeraro, Federico and Thornton, John M and Panerai, Francesco and Borner, Arnaud and Mansour, Nagi N},
   journal={SoftwareX},
   volume={15},

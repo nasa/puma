@@ -102,21 +102,21 @@ class GeneratorTPMS:
         if not (isinstance(self._size, tuple) and len(self._size) == 3):
             raise Exception("Error, invalid size, must be tuple of size 3")
         if self._size[0] <= 0:
-            raise Exception("Error, invalid size, must be >= 0")
+            raise Exception("Error, invalid size, must be > 0")
         if self._size[1] <= 0:
-            raise Exception("Error, invalid size, must be >= 0")
+            raise Exception("Error, invalid size, must be > 0")
         if self._size[2] <= 0:
-            raise Exception("Error, invalid size, must be >= 0")
+            raise Exception("Error, invalid size, must be > 0")
         if self._wmin <= 0:
-            raise Exception("Error, invalid w, must be >= 0")
+            raise Exception("Error, invalid w, must be > 0")
         if self._wmax <= 0:
-            raise Exception("Error, invalid w, must be >= 0")
+            raise Exception("Error, invalid w, must be > 0")
         if self._wmax < self._wmin:
             raise Exception("Error, invalid w, w[1] cannot be < w[0]")
         if self._qmin <= 0:
-            raise Exception("Error, invalid q, must be >= 0")
+            raise Exception("Error, invalid q, must be > 0")
         if self._qmax <= 0:
-            raise Exception("Error, invalid q, must be >= 0")
+            raise Exception("Error, invalid q, must be > 0")
         if self._qmax < self._qmin:
             raise Exception("Error, invalid q, q[1] cannot be < q[0]")
         if self._equation != 0 and self._equation != 1 and self._equation != 2:

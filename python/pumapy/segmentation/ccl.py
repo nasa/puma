@@ -81,8 +81,6 @@ def fill_closed_pores(workspace, solid_cutoff, fill_value, return_pores=False):
     """
 
     pores = identify_porespace(workspace, solid_cutoff)
-    if isinstance(pores, bool):
-        return False
 
     ws = workspace.copy()
     ws.binarize_range(solid_cutoff)

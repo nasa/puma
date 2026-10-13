@@ -71,7 +71,7 @@ class ConductivityFE(PropertySolver):
         self.voxlength = self.ws.voxel_length
         self.len_x, self.len_y, self.len_z = self.ws.matrix.shape
         self.mat_cond = dict()
-        self.need_to_orient = False  # changes if (E_axial, E_radial, nu_poissrat_12, nu_poissrat_23, G12) detected
+        self.need_to_orient = False  # changes if an oriented (k_axial, k_radial) material is detected
         self.batch_elems = 65536  # element batch for the chunked builders; tests shrink it to cross chunk boundaries
 
         if self.direction == 'x':
@@ -98,7 +98,8 @@ class ConductivityFE(PropertySolver):
             if dmax > 0:
                 d[np.abs(d) < 1e-12 * dmax] = dmax
                 self.M = diags(1. / d, 0).tocsr()
-        print("Time to assemble matrices: ", t.elapsed()); t.reset()
+        print("Time to assemble matrices: ", t.elapsed())
+        t.reset()
         super().solve()
         print("Time to solve: ", t.elapsed())
         self.compute_effective_coefficient()
@@ -117,7 +118,8 @@ class ConductivityFE(PropertySolver):
         # remap segmented domain and property map to start from 0
         if not self.need_to_orient:
             keys, props = self.mat_cond.keys(), self.mat_cond.values()
-            del self.mat_cond; self.mat_cond = dict()
+            del self.mat_cond
+            self.mat_cond = dict()
             counter = 0
             for key, prop in sorted(zip(keys, props)):
                 self.mat_cond[counter] = prop

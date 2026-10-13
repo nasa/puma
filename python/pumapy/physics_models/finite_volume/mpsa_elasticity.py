@@ -191,7 +191,7 @@ class Elasticity(PropertySolver):
                 clamped_o = self.orient_pad[np.ix_(icl, jcl, kcl)]
                 self.orient_pad[self._presc_shell] = clamped_o[self._presc_shell]
 
-        if self.solver_type != 'direct' and self.solver_type != 'spsolve':
+        if self.solver_type != 'direct':
             if self.direction != '' and self.side_bc == 'p':
                 # the affine-periodic drive solves for the fluctuation, whose
                 # natural start is zero

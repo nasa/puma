@@ -181,11 +181,8 @@ class TestFiniteVolumeElasticity(unittest.TestCase):
         bc.xfaces[1, :, :, [1, 2]] = 0
 
         ws[:, :int(Y/2)] = 2
-        # ws.show_matrix()
 
-        u, s, t = puma.experimental.compute_stress_analysis(ws, elast_map, bc, side_bc='p', solver_type='direct')
-        # puma.Workspace.show_orientation(u, 5)
-        # puma.plot_elasticity_fields(ws, u, s, t)
+        u, _, _ = puma.experimental.compute_stress_analysis(ws, elast_map, bc, side_bc='p', solver_type='direct')
 
         np.testing.assert_array_almost_equal(u[:int(X / 2), :, :, 0], -u[int(X / 2):, :, :, 0][::-1], decimal=4)
         np.testing.assert_array_almost_equal(u[:int(X / 2), :, :, 1],  u[int(X / 2):, :, :, 1][::-1], decimal=4)
@@ -205,10 +202,8 @@ class TestFiniteVolumeElasticity(unittest.TestCase):
 
         ws = puma.Workspace.from_array(np.ones((X, Y, Z)))
         ws[:int(X/2)] = 2
-        # ws.show_matrix()
 
         u, _, _ = puma.experimental.compute_stress_analysis(ws, elast_map, bc, side_bc='p', solver_type='direct')
-        # puma.Workspace.show_orientation(u, 5)
 
         np.testing.assert_array_almost_equal(u[:, :int(Y / 2), :, 0],  u[:, int(Y / 2):, :, 0][:, ::-1], decimal=4)
         np.testing.assert_array_almost_equal(u[:, :int(Y / 2), :, 1], -u[:, int(Y / 2):, :, 1][:, ::-1], decimal=4)
@@ -218,11 +213,11 @@ class TestFiniteVolumeElasticity(unittest.TestCase):
         bc = puma.experimental.ElasticityBC(ws)
         bc.zfaces[0, :, :, 2] = -1
         bc.zfaces[1, :, :, 2] = 1
-        bc.zfaces[0, :, :, [1, 2]] = 0
-        bc.zfaces[1, :, :, [1, 2]] = 0
+        bc.zfaces[0, :, :, [0, 1]] = 0
+        bc.zfaces[1, :, :, [0, 1]] = 0
 
         u, _, _ = puma.experimental.compute_stress_analysis(ws, elast_map, bc, side_bc='p', solver_type='direct')
-        # puma.Workspace.show_orientation(u, 5)
+        self.assertGreater(np.max(np.abs(u[..., 2])), 1e-3)
 
         np.testing.assert_array_almost_equal(u[:, :, :int(Z / 2), 0],  u[:, :, int(Z / 2):, 0][:, :, ::-1], decimal=4)
         np.testing.assert_array_almost_equal(u[:, :, :int(Z / 2), 1],  u[:, :, int(Z / 2):, 1][:, :, ::-1], decimal=4)

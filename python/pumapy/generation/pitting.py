@@ -173,8 +173,8 @@ class GeneratorPits:
         if self._volume_fraction_removed < 0 or self._volume_fraction_removed > 1:
             raise Exception("Error, invalid volume_fraction, must be between 0 and 1 (likely << 1)")
         if self._mean_radius < 0:
-            raise Exception("Error, invalid mean_radius, must be >0")
+            raise Exception("Error, invalid mean_radius, must be >= 0")
         if self._deviation_radius < 0 or self._deviation_radius >= self._mean_radius:
-            raise Exception("Error, invalid deviation_radius, must be > 0 and < mean_radius")
+            raise Exception("Error, invalid deviation_radius, must be >= 0 and < mean_radius")
         if self._volume_fraction_removed > compute_volume_fraction(self._workspace, (self._surface_threshold, 65535)):
             raise Exception("Error, volume fraction to be removed is larger that solid volume fraction")

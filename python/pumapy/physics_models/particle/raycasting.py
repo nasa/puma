@@ -1,7 +1,5 @@
 import sys
-import os
 import numpy as np
-import itertools
 
 
 class RayCasting:
@@ -19,7 +17,6 @@ class RayCasting:
         self.X = None
         self.Y = None
         self.Z = None
-        self.counter = itertools.count()
 
     def generate_spherical_walkers(self):
         # spherical_walkers arranged as:
@@ -45,7 +42,7 @@ class RayCasting:
             sys.stdout.write("\rShooting particles from sources ... {:.1f}% "
                              .format(max(i, 1) / max((self.source_locations.shape[0] - 1), 1) * 100))
             self.__reset_walkers(i)
-            self.__execute_walks(i)
+            self.__execute_walks()
             self.rays_distances[i * self.particles_number:(i + 1) * self.particles_number] = self.spherical_walkers[:, 13:]
         print("Done")
 
@@ -56,7 +53,7 @@ class RayCasting:
         self.spherical_walkers[:, 9:12] = np.zeros((self.particles_number, 3))  # intersection, distance
         self.spherical_walkers[:, 13:] = np.zeros((self.particles_number, 3))
 
-    def __execute_walks(self, source_number):
+    def __execute_walks(self):
 
         # valid particles
         valid_mask = np.ones(self.spherical_walkers.shape[0], dtype=bool)
@@ -114,18 +111,6 @@ class RayCasting:
 
             # valid particles: not collided i.e. 10=0 and travelled distance (11) less than 2x diagonal
             valid_mask = (self.spherical_walkers[:, 10] == 0) & (self.spherical_walkers[:, 11] < max_distance_void)
-
-            # if self.exportparticles_filepathname != '':
-            #     mask_wallcollisions = self.spherical_walkers[:, 10] != 2
-            #     if self.spherical_walkers[mask_wallcollisions].shape[0] != 0:
-            #         from pyevtk.hl import pointsToVTK
-            #         pointsToVTK(self.exportparticles_filepathname + "" + str(source_number) + "" + str(next(self.counter)),
-            #                     self.spherical_walkers[mask_wallcollisions, 6].copy(),
-            #                     self.spherical_walkers[mask_wallcollisions, 7].copy(),
-            #                     self.spherical_walkers[mask_wallcollisions, 8].copy(),
-            #                     data={"collision": self.spherical_walkers[mask_wallcollisions, 10].copy(),
-            #                           "distance": self.spherical_walkers[mask_wallcollisions, 11].copy(),
-            #                           "id": self.spherical_walkers[mask_wallcollisions, 12].copy()})
 
     def __next_face_intersected(self, valid_mask):
         # dir=0,1,2; vox=3,4,5; pos=6,7,8; face_intersected=9; intersection=10, distance=11

@@ -349,7 +349,7 @@ def export_sparta_implicit_surfaces(filename, ws):
     if filename_split[0] != '' and not path.exists(path.split(filename)[0]):
         raise Exception("Directory " + filename_split[0] + " not found.")
     if not isinstance(ws, Workspace):
-        raise Exception("Data to export to bin needs to be a pumapy.Workspace")
+        raise Exception("Data to export to SPARTA implicit surfaces needs to be a pumapy.Workspace")
 
     print("Exporting " + filename + " ... ", end='')
     # need to set boundary values equal to zero, using temporary matrix

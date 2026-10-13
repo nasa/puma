@@ -312,7 +312,7 @@ def import_weave_vtu(filename, from_texgen_gui=False):
             orientation = vtk_to_numpy(vtkobject.GetCellData().GetArray(5))
         else:
             # MODIFIED TEXGEN wrapped in PuMA
-            # Number Of Arrays: 6
+            # Number Of Arrays: 2
             # Array 0 name = YarnIndex  <-- transferring to ws
             # Array 1 name = Orientation  <-- depends on export_orientation in export_weave_vtu
             orientation = vtk_to_numpy(vtkobject.GetCellData().GetArray(1))

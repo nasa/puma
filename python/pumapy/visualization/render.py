@@ -348,7 +348,6 @@ class Renderer:
             elif self.filter_type == "warp":
                 self.array = workspace.matrix
                 self.orientation = workspace.orientation
-                # self.scale_factor *= self.voxel_length
             else:
                 self.array = workspace.matrix
 

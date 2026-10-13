@@ -48,7 +48,6 @@ class Permeability(PropertySolver):
         self.len_x, self.len_y, self.len_z = self.ws.matrix.shape
         self.nel = self.len_x * self.len_y
         self.nels = self.nel * self.len_z
-        self.nnP2 = (self.len_x + 1) * (self.len_y + 1)
 
         # calculate_element_matrices
         self.k = np.zeros((24, 24), dtype=float)
@@ -80,7 +79,8 @@ class Permeability(PropertySolver):
         self.create_element_matrices()
         self.initialize()
         self.assemble_Amatrix()
-        print(f"Time to setup system: {t.elapsed()}"); t.reset()
+        print(f"Time to setup system: {t.elapsed()}")
+        t.reset()
         self.solve()
         print(f"Time to solve: {t.elapsed()}\n")
         self.solve_time = t.elapsed()
@@ -213,7 +213,7 @@ class Permeability(PropertySolver):
         else:
             self.x_full = np.zeros((4 * self.nels, 3), dtype=float)
 
-        for j, d in enumerate(self.direction):
+        for d in self.direction:
             if self.solver_type != "direct":
                 print(f"Running {d} direction")
             self.assemble_bvector(d)
