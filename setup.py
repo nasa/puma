@@ -56,6 +56,7 @@ setup(
         "numpy >=1.23",
         "scikit-image >=0.17",  # in order to have marching_cubes in the API
         "scipy >=1.14",
+        "tifffile",
         "matplotlib",
         "pyvista >=0.40",  # in order to have pv.ImageData
     ],

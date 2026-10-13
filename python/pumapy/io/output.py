@@ -3,14 +3,14 @@
 PuMA's canonical layout is (x, y, z) (see `pumapy.Workspace` docstring).
 Exporters here transpose into the destination format on the way out:
 
-- TIFF: write as (z, y, x) for skimage (transpose ``(2, 1, 0)``).
+- TIFF: write as (z, y, x) grayscale pages with tifffile (transpose ``(2, 1, 0)``).
 - VTI: write in (x, y, z) directly with ``order='F'``.
 - CHFEM RAW: each z-slice is written as ``slice.T`` so CHFEM's
   "left to right (x), top to bottom (y), near to far (z)" voxel
   ordering matches PuMA's.
 """
 import numpy as np
-from skimage.io import imsave
+import tifffile
 import pickle
 from os import path
 import json
@@ -146,10 +146,11 @@ def export_3Dtiff(filename, ws_or_nparray, to8bit=True):
         data = data.astype(np.uint16)
 
     print("Exporting " + filename + " ... ", end='')
+    # explicit grayscale: axes of size 3 or 4 must not be written as RGB(A) samples
     if data.ndim == 2:
-        imsave(filename, data.transpose((1, 0)), check_contrast=False)
+        tifffile.imwrite(filename, data.transpose((1, 0)), photometric='minisblack')
     else:
-        imsave(filename, data.transpose((2, 1, 0)), check_contrast=False)
+        tifffile.imwrite(filename, data.transpose((2, 1, 0)), photometric='minisblack')
     print("Done")
 
 

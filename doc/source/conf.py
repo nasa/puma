@@ -79,7 +79,7 @@ MOCK_MODULES = ['TexGen.Core', 'dolfin', 'matplotlib', 'pyvista',
                 'vtkmodules', 'vtkmodules.util', 'vtkmodules.util.numpy_support', 'vtkmodules.vtkIOXML', 'vtkmodules.vtkIOLegacy',
                 'skimage', 'skimage.transform', 'skimage.filters', 'skimage.morphology', 'skimage.segmentation', 'skimage.io',  
                 'scipy', 'scipy.ndimage', 'scipy.sparse', 'scipy.sparse.linalg', 
-                'scipy.spatial', 'scipy.spatial.transform', 'scipy.optimize']
+                'scipy.spatial', 'scipy.spatial.transform', 'scipy.optimize', 'tifffile']
 
 for module_name in MOCK_MODULES:
     sys.modules[module_name] = mock.Mock()

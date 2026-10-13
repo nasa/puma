@@ -8,6 +8,7 @@ dependencies:
   - numpy
   - scikit-image
   - scipy>=1.14
+  - tifffile
   - matplotlib 
   - pyvista
 

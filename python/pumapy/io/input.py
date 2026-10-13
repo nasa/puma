@@ -3,12 +3,12 @@
 All importers return arrays in PuMA's canonical (x, y, z) layout (see
 `pumapy.Workspace` docstring). Source-format transposes happen here:
 
-- TIFF: skimage reads as (z, y, x); we transpose to (x, y, z).
+- TIFF: tifffile reads pages as (z, y, x); we transpose to (x, y, z).
 - VTI/VTK: native (x, y, z); reshaped with ``order='F'``.
 - CHFEM binary: stored as (z, x, y) and rotated back to (x, y, z) by
   ``rotate_domain=True`` in the field importers.
 """
-from skimage.io import imread
+import tifffile
 import numpy as np
 import pickle
 import struct
@@ -35,8 +35,18 @@ def _require_file(filename):
         raise Exception("File " + filename + " not found.")
 
 
+# single-sample interpretations read as scalar data (palette images hold label indices)
+_SCALAR_PHOTOMETRIC = (tifffile.PHOTOMETRIC.MINISWHITE, tifffile.PHOTOMETRIC.MINISBLACK, tifffile.PHOTOMETRIC.PALETTE)
+
+
 def import_3Dtiff(filename, voxel_length=1e-6, import_ws=True):
     """ Function to io 3D tiff
+
+        Reads one grayscale or palette (label index) image with its stored values: a 2-D page, or a page stack
+        whose page axis maps to PuMA's z whatever the file's metadata calls it (slices, channels or frames; no
+        channel or time point is selected). Raises for color or alpha samples, several images in one file, more
+        than three dimensions, and values that are not whole numbers in 0-65535 (e.g. the fractional
+        floating-point values of a stack normalized to [0, 1]: rescale it first).
 
         :param filename: filepath and name
         :type filename: string
@@ -58,7 +68,29 @@ def import_3Dtiff(filename, voxel_length=1e-6, import_ws=True):
 
     _require_file(filename)
 
-    nparray = imread(filename).astype(np.uint16)
+    with tifffile.TiffFile(filename) as tif:
+        if len(tif.series) > 1:
+            raise Exception("{0} holds {1} images (TIFF series): import_3Dtiff reads files with one image or "
+                            "page stack.".format(filename, len(tif.series)))
+        page = tif.series[0].keyframe
+        if page.samplesperpixel > 1 or page.photometric not in _SCALAR_PHOTOMETRIC:
+            raise Exception("{0} has {1} samples per pixel (photometric {2}): import_3Dtiff reads single-channel "
+                            "grayscale or palette images only.".format(
+                                filename, page.samplesperpixel, getattr(page.photometric, 'name', page.photometric)))
+        nparray = tif.series[0].asarray()
+    if nparray.ndim > 3:
+        raise Exception("{0} holds a {1}-D image: import_3Dtiff reads 2-D images and 3-D stacks only.".format(
+            filename, nparray.ndim))
+
+    with np.errstate(invalid='ignore'):
+        converted = nparray.astype(np.uint16)
+    # compared slice by slice to avoid a full-size temporary
+    if not np.can_cast(nparray.dtype, np.uint16) and \
+            not all(np.array_equal(c, a) for c, a in zip(converted, nparray)):
+        raise Exception("{0} stores {1} values in [{2}, {3}] that are not all whole numbers in 0-65535 (a workspace "
+                        "holds unsigned 16-bit integers): rescale or convert the data first.".format(
+                            filename, nparray.dtype, np.nanmin(nparray), np.nanmax(nparray)))
+    nparray = converted
 
     if nparray.ndim == 2:
         nparray = nparray[:, :, np.newaxis]

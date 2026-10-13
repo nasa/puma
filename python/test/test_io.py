@@ -3,6 +3,7 @@ import unittest
 import numpy as np
 import pumapy as puma
 import os
+import tifffile
 from vtkmodules.vtkCommonDataModel import vtkImageData
 from vtkmodules.vtkIOXML import vtkXMLImageDataWriter
 from vtkmodules.util.numpy_support import numpy_to_vtk
@@ -142,6 +143,44 @@ class TestImportExport3Dtiff(unittest.TestCase):
         nparray2[-1, -1, -1] = 3
         nparray2[-1, 0, 0] = 4
         np.testing.assert_equal(nparray, nparray2)
+
+    def test_3Dtiff_thin_domains_roundtrip(self):
+        # axes of size 3 or 4 must stay grayscale pages, never RGB(A) samples
+        cases = [(np.arange(360).reshape(3, 12, 10) % 200, True), (np.arange(360).reshape(10, 12, 3) % 200, True),
+                 (np.arange(480).reshape(10, 12, 4) % 200, True), (np.arange(30).reshape(3, 10), True),
+                 (np.arange(360).reshape(10, 12, 3) * 150, False)]
+        with tempfile.TemporaryDirectory() as tmp:
+            for k, (data, to8bit) in enumerate(cases):
+                data = data.astype(np.uint16)
+                expected = data if data.ndim == 3 else data[:, :, np.newaxis]
+                f = os.path.join(tmp, "thin{}.tif".format(k))
+                puma.export_3Dtiff(f, data, to8bit=to8bit)
+                with tifffile.TiffFile(f) as tif:
+                    self.assertEqual((tif.pages[0].photometric, tif.pages[0].samplesperpixel, len(tif.pages)),
+                                     (tifffile.PHOTOMETRIC.MINISBLACK, 1, expected.shape[2]))
+                np.testing.assert_equal(puma.import_3Dtiff(f, import_ws=False), expected)
+
+    def test_import_3Dtiff_rejects_inexact_input(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            f = os.path.join(tmp, "in.tif")
+            for data, kwargs, message in [(np.full((2, 5, 6), 0.25, dtype=np.float32), {}, "0-65535"),
+                                          (np.full((2, 5, 6), 70000, dtype=np.int32), {}, "0-65535"),
+                                          (np.zeros((5, 6, 3), dtype=np.uint8), {"photometric": "rgb"}, "samples")]:
+                tifffile.imwrite(f, data, **kwargs)
+                with self.assertRaisesRegex(Exception, message):
+                    puma.import_3Dtiff(f)
+            with tifffile.TiffWriter(f) as tw:
+                tw.write(np.zeros((2, 5, 6), dtype=np.uint8))
+                tw.write(np.zeros((2, 5, 6), dtype=np.uint8))
+            with self.assertRaisesRegex(Exception, "2 images"):
+                puma.import_3Dtiff(f)
+            labels = np.arange(60, dtype=np.float32).reshape(2, 5, 6)
+            tifffile.imwrite(f, labels)
+            np.testing.assert_equal(puma.import_3Dtiff(f, import_ws=False), labels.transpose(2, 1, 0))
+
+    def test_import_3Dtiff_reads_every_page(self):
+        ws = puma.import_3Dtiff(puma.path_to_example_file("200_fiberform_segmented.tif"))
+        self.assertEqual(ws.get_shape(), (200, 200, 200))
 
 
 class TestImportExportbin(unittest.TestCase):
