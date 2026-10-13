@@ -40,7 +40,8 @@ def generate_random_fibers_isotropic(shape, radius, nfibers=None, porosity=None,
         :param allow_intersect: allow intersection betweem the fibers
         :type allow_intersect: bool
         :param segmented: return a domain that is already segmented (i.e. each fiber with unique ID) or
-            with grayscales 0-255 with threshold=128 for the input diameter
+            with grayscales 0-255 with threshold=128 for the input diameter (radii below 4 are not
+            blurred and give only 0 and 255)
         :type segmented: bool
         :return: random fibers domain
         :rtype: Workspace
@@ -98,7 +99,8 @@ def generate_random_fibers_transverseisotropic(shape, radius, nfibers=None, poro
         :param allow_intersect: allow intersection betweem the fibers
         :type allow_intersect: bool
         :param segmented: return a domain that is already segmented (i.e. each fiber with unique ID) or
-            with grayscales 0-255 with threshold=128 for the input diameter
+            with grayscales 0-255 with threshold=128 for the input diameter (radii below 4 are not
+            blurred and give only 0 and 255)
         :type segmented: bool
         :return: random fibers domain
         :rtype: Workspace
@@ -156,7 +158,8 @@ def generate_random_fibers_1D(shape, radius, nfibers=None, porosity=None, direct
         :param allow_intersect: allow intersection betweem the fibers
         :type allow_intersect: bool
         :param segmented: return a domain that is already segmented (i.e. each fiber with unique ID) or
-            with grayscales 0-255 with threshold=128 for the input diameter
+            with grayscales 0-255 with threshold=128 for the input diameter (radii below 4 are not
+            blurred and give only 0 and 255)
         :type segmented: bool
         :return: random fibers domain
         :rtype: Workspace
@@ -222,7 +225,8 @@ def generate_random_fibers(shape, radius, nfibers=None, porosity=None, phi=90., 
         :param allow_intersect: allow intersection betweem the fibers
         :type allow_intersect: bool
         :param segmented: return a domain that is already segmented (i.e. each fiber with unique ID) or
-            with grayscales 0-255 with threshold=128 for the input diameter
+            with grayscales 0-255 with threshold=128 for the input diameter (radii below 4 are not
+            blurred and give only 0 and 255)
         :type segmented: bool
         :return: random fibers domain
         :rtype: Workspace
@@ -350,7 +354,9 @@ def generate_random_fibers_helper(shape, radius, nfibers, porosity, angle_type, 
     if not segmented:  # add grayscale gradients with Gaussian
         ws.binarize(1)
         ws.matrix *= 255
-        filter_gaussian(ws, sigma=int(round((radius//2-1))))
+        sigma = int(round(radius // 2 - 1))
+        if sigma > 0:
+            filter_gaussian(ws, sigma=sigma)
         porosity = ws.porosity(cutoff=(0, 127))
     else:
         porosity = ws.porosity()
