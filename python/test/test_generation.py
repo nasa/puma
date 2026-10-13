@@ -46,9 +46,9 @@ class TestSphere(unittest.TestCase):
 class TestRandomSpheres(unittest.TestCase):
 
     def test_random_spheres(self):
-        ws = puma.generate_random_spheres(shape=(200, 200, 200), diameter=4, porosity=0.75,
+        ws = puma.generate_random_spheres(shape=(100, 100, 100), diameter=4, porosity=0.75,
                                           allow_intersect=True, segmented=True)
-        np.testing.assert_equal(ws.matrix.shape, (200, 200, 200))
+        np.testing.assert_equal(ws.matrix.shape, (100, 100, 100))
         self.assertLess(abs(ws.porosity() - 0.75), 0.001)
 
         ws = puma.generate_random_spheres(shape=(100, 100, 100), diameter=8, porosity=0.8,

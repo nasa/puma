@@ -93,6 +93,9 @@ class GeneratorSpheres:
         sphere_count = 1
 
         while current_porosity > self._porosity:
+            if self._segmented and sphere_count > np.iinfo(np.uint16).max:
+                raise Exception("Segmented spheres are labeled as uint16 (at most 65535 spheres) and this domain "
+                                "needs more: increase the diameter or use segmented=False.")
             x = np.random.randint(self._size[0] + 2 * self._sampling_margin) + self._sampling_margin
             y = np.random.randint(self._size[1] + 2 * self._sampling_margin) + self._sampling_margin
             z = np.random.randint(self._size[2] + 2 * self._sampling_margin) + self._sampling_margin

@@ -360,6 +360,13 @@ def generate_random_fibers_helper(shape, radius, nfibers, porosity, angle_type, 
     return ws
 
 
+def _next_fiber_id(fiber_count):
+    if fiber_count >= np.iinfo(np.uint16).max:
+        raise Exception("Fibers are labeled as uint16 (at most 65535 fibers) and this domain needs more: "
+                        "use fewer, longer or thicker fibers, or a higher porosity.")
+    return fiber_count + 1
+
+
 def _generate_fibers(shape, radius, nfibers, n_fibers_total, fiber_count, ids_orient_dict, allow_intersect,
                      angle_type, variation, direction, length=None, existing_img=None):
     """ Generates random fibers given nfibers"""
@@ -457,14 +464,14 @@ def _generate_fibers(shape, radius, nfibers, n_fibers_total, fiber_count, ids_or
                 mask[crds[0][valid] - L, crds[1][valid] - L, crds[2][valid] - L] = 0
                 mask = edt(mask) < radius
                 if existing_img[mask].max() == 0:
-                    fiber_count += 1
+                    fiber_count = _next_fiber_id(fiber_count)
                     existing_img[mask] = fiber_count
                     ids_orient_dict[fiber_count] = unit_vector
                     n += 1
                     attempt_num = 0
                 mask.fill(1)
             else:
-                fiber_count += 1
+                fiber_count = _next_fiber_id(fiber_count)
                 ids_orient_dict[fiber_count] = unit_vector
                 im[crds[0][valid] - L, crds[1][valid] - L, crds[2][valid] - L] = fiber_count
                 n += 1
