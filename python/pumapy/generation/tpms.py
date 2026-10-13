@@ -77,10 +77,14 @@ class GeneratorTPMS:
     def generate(self):
         t = Timer()
         self._workspace.resize_new_matrix(self._size)
-        self._workspace.matrix = generate(self._workspace.matrix.astype(float), self._size[0], self._size[1],
-                                          self._size[2], self._wmin, self._wmax, self._qmin, self._qmax, self._equation)
-        self._workspace.matrix = (255. * (self._workspace.matrix - np.min(self._workspace.matrix)) /
-                                  np.ptp(self._workspace.matrix)).astype(np.uint16)
+        field = generate(self._workspace.matrix.astype(float), self._size[0], self._size[1], self._size[2],
+                         self._wmin, self._wmax, self._qmin, self._qmax, self._equation)
+        field_range = np.ptp(field)
+        if not np.isfinite(field_range) or field_range == 0:
+            raise Exception("The TPMS field is uniform after clipping to [0.8, 1.2] for w = ({0}, {1}), "
+                            "q = ({2}, {3}) and equation {4}: choose q (or w) so that the field crosses that "
+                            "band.".format(self._wmin, self._wmax, self._qmin, self._qmax, self._equation))
+        self._workspace.matrix = (255. * (field - np.min(field)) / field_range).astype(np.uint16)
         print("Generated in: " + str(t.elapsed()) + " seconds")
         return self._workspace
 

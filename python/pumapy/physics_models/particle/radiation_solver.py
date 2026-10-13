@@ -50,6 +50,9 @@ class SphericalRadiationSolver:
     def error_check(self):
         if not isinstance(self.workspace, Workspace):
             raise Exception("workspace must be a puma.Workspace.")
+        if self.boundary_behavior not in (0, 1):
+            raise Exception("boundary_behavior must be 0 (kill) or 1 (periodic), got {!r}.".format(
+                self.boundary_behavior))
         self.X = self.workspace.matrix.shape[0]
         self.Y = self.workspace.matrix.shape[1]
         self.Z = self.workspace.matrix.shape[2]
