@@ -29,7 +29,8 @@ def export_vti(filename, dict_data, voxel_length=None):
         :type filename: string
         :param dict_data: dictionary setup as {"name1": data1, "name2": data2 ...} containing either Workspaces or ndarrays
         :type dict_data: dict or Workspace or np.ndarray
-        :param voxel_length: with voxel length to give to Numpy arrays (if any)
+        :param voxel_length: spacing of the output grid; if None, the voxel length shared by the Workspaces in
+            dict_data (1 if it holds only ndarrays)
         :type voxel_length: float
 
         :Example:
@@ -59,11 +60,9 @@ def export_vti(filename, dict_data, voxel_length=None):
     else:
         raise Exception("Data to export to vti needs to be either a pumapy.Workspace or Numpy array or dictionary of them.")
 
-    grid = pv.ImageData()
-    dimensions = None
-
+    # validate all items first: one file holds one shape and one spacing
+    items, shapes = [], set()
     for name, data in dict_data.items():
-        
         mat, orient = None, None
         if not (isinstance(data, Workspace) or isinstance(data, np.ndarray)):
             raise Exception("Data to export to vti needs to be either a pumapy.Workspace or Numpy array")
@@ -71,9 +70,6 @@ def export_vti(filename, dict_data, voxel_length=None):
             mat = data.matrix
             if data.orientation.shape[:3] == data.matrix.shape:
                 orient = data.orientation
-            dimensions = mat.shape[:3]
-            if voxel_length is None: 
-                voxel_length = data.voxel_length
         else:
             if data.ndim == 2:
                 data = np.expand_dims(data, axis=2)
@@ -84,21 +80,28 @@ def export_vti(filename, dict_data, voxel_length=None):
                 orient = data
             else:
                 raise Exception("Numpy array has to be either 3D for scalars or 4D with shape[3]=3.")
+        items.append((name, mat, orient))
+        shapes.add((mat if mat is not None else orient).shape[:3])
+    if len(shapes) > 1:
+        raise Exception("All data exported to one vti must share one shape, got {0}.".format(sorted(shapes)))
+    if voxel_length is None:
+        lengths = {item.voxel_length for item in dict_data.values() if isinstance(item, Workspace)}
+        if len(lengths) > 1:
+            raise Exception("The Workspaces have different voxel lengths {0}: pass voxel_length to set the spacing "
+                            "explicitly.".format(sorted(lengths)))
+        voxel_length = lengths.pop() if lengths else 1.
 
-            dimensions = data.shape[:3]
-            if voxel_length is None:
-                voxel_length = 1.
-
-        grid.dimensions = np.array(dimensions) + 1
-        
+    grid = pv.ImageData()
+    grid.dimensions = np.array(shapes.pop()) + 1
+    grid.spacing = [voxel_length] * 3
+    for name, mat, orient in items:
         if mat is not None:
             grid.cell_data[name] = mat.flatten(order="F")
-        
         if orient is not None:
             grid.cell_data[name + "_orient"] = orient.reshape(-1, 3, order='F')
-
-    grid.spacing = [voxel_length] * 3
-    grid.save(filename)
+    # VTK reports write failures as error events, not return values
+    with pv.VtkErrorCatcher(raise_errors=True):
+        grid.save(filename)
 
     print("Done")
 
@@ -343,7 +346,7 @@ def export_sparta_implicit_surfaces(filename, ws):
     # error checks
     if not isinstance(filename, str):
         raise Exception("Filename has to be a string.")
-    if filename[-7:] != ".pumapy.isurf":
+    if filename[-13:] != ".pumapy.isurf":
         filename += '.pumapy.isurf'
     filename_split = path.split(filename)
     if filename_split[0] != '' and not path.exists(path.split(filename)[0]):
@@ -372,6 +375,9 @@ def export_sparta_implicit_surfaces(filename, ws):
                         temp[i, j, k] = 0
         xyz = struct.pack("3i", ws.len_x(), ws.len_y(), ws.len_z())
         temp = temp.transpose(2,1,0)
+    if temp.max() > 255:
+        raise Exception("SPARTA implicit surfaces store one byte per voxel: interior values must be in 0-255, got a "
+                        "maximum of {0}.".format(temp.max()))
     b = bytearray(temp)
     b = b[::2]
     f = open(filename, 'w+b')

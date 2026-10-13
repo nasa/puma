@@ -105,6 +105,33 @@ class TestImportExportVTKI(unittest.TestCase):
         np.testing.assert_equal(ws.matrix.shape, (n, n, n))
         np.testing.assert_equal(ws.matrix.ravel(order="F"), arr)
 
+    def test_io_vti_validation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(Exception, "one shape"):
+                puma.export_vti(os.path.join(tmp, "mismatch"), {"a": np.ones((3, 3, 3)), "b": np.ones((4, 4, 4))})
+            self.assertFalse(os.path.exists(os.path.join(tmp, "mismatch.vti")))
+
+            # anisotropic spacing, orientation stored before the scalar field
+            img = vtkImageData()
+            img.SetDimensions(4, 4, 4)
+            img.SetSpacing(1.0, 2.0, 3.0)
+            labels = np.arange(27, dtype=np.uint16)
+            orient = np.tile([0., 0., 1.], (27, 1))
+            for name, values in (("orient", orient), ("labels", labels)):
+                vtk_arr = numpy_to_vtk(values, deep=True)
+                vtk_arr.SetName(name)
+                img.GetCellData().AddArray(vtk_arr)
+            out = os.path.join(tmp, "aniso.vti")
+            writer = vtkXMLImageDataWriter()
+            writer.SetFileName(out)
+            writer.SetInputData(img)
+            writer.Write()
+            with self.assertRaisesRegex(Exception, "anisotropic"):
+                puma.import_vti(out)
+            ws = puma.import_vti(out, voxel_length=1e-6)
+            np.testing.assert_equal(ws.matrix.ravel(order="F"), labels)
+            np.testing.assert_equal(ws.orientation.reshape(-1, 3, order="F"), orient)
+
 
 class TestImportExport3Dtiff(unittest.TestCase):
 

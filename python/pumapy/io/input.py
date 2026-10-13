@@ -158,7 +158,7 @@ def import_vti(filename, voxel_length=None, import_ws=True):
 
         :param filename: filepath and name
         :type filename: string
-        :param voxel_length: voxel_length. If None, voxel_length from the vtk file is used
+        :param voxel_length: voxel_length. If None, the file's voxel spacing is used, which must be isotropic
         :type voxel_length: float
         :param import_ws: True returns a puma.Workspace (data of whole numbers in 0-65535), otherwise a dict of ndarrays
         :type import_ws: bool
@@ -175,13 +175,13 @@ def import_vti(filename, voxel_length=None, import_ws=True):
 
     _require_file(filename)
 
-    if filename[-4:] == ".vti":
+    if filename.lower().endswith(".vti"):
         reader = vtkXMLImageDataReader()
         reader.SetFileName(filename)
         reader.Update()
         vtkobject = reader.GetOutput()
 
-    elif filename[-4:] == ".vtk":
+    elif filename.lower().endswith(".vtk"):
         reader = vtkDataSetReader()
         reader.SetFileName(filename)
         reader.ReadAllScalarsOn()
@@ -203,37 +203,34 @@ def import_vti(filename, voxel_length=None, import_ws=True):
 
     if import_ws:
 
-        if vtkobject.GetCellData().GetNumberOfArrays() + vtkobject.GetPointData().GetNumberOfArrays() > 2:
-            raise Exception("More than two arrays in file detected: set the import_ws to False to import it.")
+        if voxel_length is None:
+            if not hasattr(vtkobject, "GetSpacing"):  # e.g. rectilinear grids
+                raise Exception("{0} has no uniform voxel spacing: pass voxel_length to set it.".format(filename))
+            spacing = vtkobject.GetSpacing()
+            if not np.allclose(spacing, spacing[0], rtol=1e-6, atol=0):
+                raise Exception("{0} has anisotropic voxel spacing {1}: a workspace holds one voxel length, pass "
+                                "voxel_length to set it explicitly.".format(filename, spacing))
+            voxel_length = spacing[0]
 
+        cells, points = vtkobject.GetCellData(), vtkobject.GetPointData()
+        if cells.GetNumberOfArrays() > 0 and points.GetNumberOfArrays() > 0:
+            raise Exception("{0} holds both cell and point arrays: set import_ws=False to import them.".format(
+                filename))
+        data = cells if cells.GetNumberOfArrays() > 0 else points
         # CellData has one fewer entry per axis than GetDimensions();
         # PointData has the same count as GetDimensions()
-        if vtkobject.GetCellData().GetNumberOfArrays() > 0:
-            if vtkobject.GetCellData().GetNumberOfArrays() == 1:  # if one array, could either be orientation or matrix
-                nparray = vtk_to_numpy(vtkobject.GetCellData().GetArray(0))
-                if nparray.ndim == 2:  # if orientation
-                    orientation = nparray.copy()
-                    nparray = None
-            else:
-                nparray = vtk_to_numpy(vtkobject.GetCellData().GetArray(0))
-                orientation = vtk_to_numpy(vtkobject.GetCellData().GetArray(1))
-            dshape = (shape[0] - 1, shape[1] - 1, shape[2] - 1)
+        dshape = tuple(s - 1 for s in shape) if data is cells else tuple(shape)
 
-        else:
-            if vtkobject.GetPointData().GetNumberOfArrays() == 1:  # if one array, could either be orientation or matrix
-                nparray = vtk_to_numpy(vtkobject.GetPointData().GetArray(0))
-                if nparray.ndim == 2:  # if orientation
-                    orientation = nparray.copy()
-                    nparray = None
-            else:
-                nparray = vtk_to_numpy(vtkobject.GetPointData().GetArray(0))
-                orientation = vtk_to_numpy(vtkobject.GetPointData().GetArray(1))
-            dshape = (shape[0], shape[1], shape[2])
-
-        if nparray is not None:
-            nparray = nparray.reshape(*dshape, order="F")
-        if orientation is not None:
-            orientation = orientation.reshape(*dshape, 3, order="F")
+        # at most one scalar field and one 3-component orientation field, in either order
+        arrays = [vtk_to_numpy(data.GetArray(i)) for i in range(data.GetNumberOfArrays())]
+        scalars = [a for a in arrays if a.ndim == 1]
+        vectors = [a for a in arrays if a.ndim == 2 and a.shape[1] == 3]
+        if len(scalars) > 1 or len(vectors) > 1 or len(scalars) + len(vectors) < len(arrays):
+            raise Exception("{0} holds arrays other than one scalar field and one 3-component orientation field: set "
+                            "import_ws=False to import them.".format(filename))
+        nparray = scalars[0].reshape(*dshape, order="F") if scalars else None
+        if vectors:
+            orientation = vectors[0].reshape(*dshape, 3, order="F")
         print("Done")
 
         if nparray is None:
@@ -242,10 +239,7 @@ def import_vti(filename, voxel_length=None, import_ws=True):
             ws = Workspace.from_array(nparray)
         if orientation is not None:
             ws.set_orientation(orientation)
-        if voxel_length is None:
-            ws.set_voxel_length(vtkobject.GetSpacing()[0])
-        else:
-            ws.set_voxel_length(voxel_length)
+        ws.set_voxel_length(voxel_length)
         io_logs(ws, filename)
         return ws
 
@@ -258,14 +252,14 @@ def import_vti(filename, voxel_length=None, import_ws=True):
             if tmp.ndim == 1:
                 tmp = tmp.reshape(*cell_shape, order="F")
             else:
-                tmp = tmp.reshape(*cell_shape, 3, order="F")
+                tmp = tmp.reshape(*cell_shape, tmp.shape[1], order="F")
             nparray_list[vtkobject.GetCellData().GetArrayName(i)] = tmp
         for i in range(vtkobject.GetPointData().GetNumberOfArrays()):
             tmp = vtk_to_numpy(vtkobject.GetPointData().GetArray(i))
             if tmp.ndim == 1:
                 tmp = tmp.reshape(*point_shape, order="F")
             else:
-                tmp = tmp.reshape(*point_shape, 3, order="F")
+                tmp = tmp.reshape(*point_shape, tmp.shape[1], order="F")
             nparray_list[vtkobject.GetPointData().GetArrayName(i)] = tmp
         print("Done")
         return nparray_list
@@ -463,7 +457,7 @@ def import_sparta_implicit_surfaces(filename, dimension=3, voxel_length=1e-6, im
         raise Exception("Dimension must be 2 or 3.")
     
     # read sparta binary file
-    f = open(filename, 'r+b')
+    f = open(filename, 'rb')
     b = bytearray(f.read())
     f.close()
     # 2D
