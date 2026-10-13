@@ -239,6 +239,26 @@ class TestUint16Overflow(unittest.TestCase):
         ws.set_material_id((0, 100), 65535)
         self.assertEqual(int(ws.matrix[0, 0, 0]), 65535)
 
+    def test_workspace_values_convert_exactly(self):
+        # values a uint16 workspace cannot hold raise instead of wrapping or truncating
+        for bad in (70000, -1, 1.7, np.nan, np.random.default_rng(0).random((2, 2, 2))):
+            with self.assertRaisesRegex(Exception, "0-65535"):
+                puma.Workspace.from_array(np.broadcast_to(bad, (2, 2, 2)).copy())
+        ws = puma.Workspace.from_shape_value((2, 2, 2), 5)
+        with self.assertRaisesRegex(Exception, "0-65535"):
+            ws.set_matrix(np.full((3, 3, 3), 1.7))
+        with self.assertRaisesRegex(Exception, "single number"):
+            ws.set_material_id((0, 10), np.ones((2, 1, 1, 1), dtype=np.uint16))
+        np.testing.assert_equal(ws.matrix, np.full((2, 2, 2), 5))
+        np.testing.assert_equal(puma.Workspace.from_array(np.full((2, 2, 2), 1.0)).matrix, 1)
+        np.testing.assert_equal(puma.Workspace.from_array(np.ones((2, 2, 2), dtype=bool)).matrix, 1)
+        ws.voxel_length = np.float32(0.5)
+        self.assertEqual(ws.voxel_length, 0.5)
+        for bad in (np.longdouble("1e400"), np.longdouble("1e-400")):
+            with self.assertRaisesRegex(Exception, "finite positive"):
+                ws.voxel_length = bad
+        self.assertEqual(ws.voxel_length, 0.5)
+
 
 class TestOrientationValidation(unittest.TestCase):
 

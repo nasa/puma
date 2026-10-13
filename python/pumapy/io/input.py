@@ -160,7 +160,7 @@ def import_vti(filename, voxel_length=None, import_ws=True):
         :type filename: string
         :param voxel_length: voxel_length. If None, voxel_length from the vtk file is used
         :type voxel_length: float
-        :param import_ws: True returns a puma.Workspace, otherwise a list of ndarrays
+        :param import_ws: True returns a puma.Workspace (data of whole numbers in 0-65535), otherwise a dict of ndarrays
         :type import_ws: bool
         :return: if import_ws is True, then it returns a Workspace.
             if import_ws is False, it returns a dictionary of ndarrays as {"name1": data1, "name2": data2 ...}

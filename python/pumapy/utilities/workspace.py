@@ -2,8 +2,32 @@ import pumapy
 from pumapy.utilities.logger import Logger, print_warning
 import skimage.transform as trans
 import numpy as np
+import numbers
+import warnings
 from copy import deepcopy
 from scipy.ndimage import rotate
+
+
+def _to_uint16(data, name, scalar=False):
+    # a workspace stores whole numbers in 0-65535; any other value needs an explicit conversion by the caller
+    data = np.asarray(data)
+    if scalar and data.ndim != 0:
+        raise Exception("{0} must be a single number, got an array of shape {1}".format(name, data.shape))
+    if np.can_cast(data.dtype, np.uint16):
+        return data.astype(np.uint16)
+    with np.errstate(invalid='ignore'):
+        converted = data.astype(np.uint16)
+    # compared slice by slice to avoid a full-size temporary
+    exact = np.array_equal(converted, data) if data.ndim == 0 else all(
+        np.array_equal(c, a) for c, a in zip(converted, data))
+    if not exact:
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore', RuntimeWarning)  # all-NaN input
+            low, high = np.nanmin(data), np.nanmax(data)
+        raise Exception("{0} must hold whole numbers in 0-65535 (uint16), got {1} values in [{2}, {3}]: convert "
+                        "explicitly first, e.g. with np.round, a threshold or a rescale.".format(
+                            name, data.dtype, low, high))
+    return converted
 
 
 class Workspace:
@@ -45,7 +69,8 @@ class Workspace:
             if 'shape' in kwargs:
                 if isinstance(kwargs['shape'], tuple) and len(kwargs['shape']) == 3:
                     if 'value' in kwargs:
-                        self.matrix = np.full(kwargs['shape'], kwargs['value'], dtype=np.uint16)
+                        self.matrix = np.full(kwargs['shape'], _to_uint16(kwargs['value'], "value", scalar=True),
+                                              dtype=np.uint16)
                     else:
                         self.matrix = np.zeros(kwargs['shape'], dtype=np.uint16)
                 else:
@@ -54,7 +79,7 @@ class Workspace:
             elif 'nparray' in kwargs:
                 if isinstance(kwargs['nparray'], np.ndarray):
                     if kwargs['nparray'].ndim == 3:
-                        self.matrix = kwargs['nparray'].copy().astype(np.uint16)
+                        self.matrix = _to_uint16(kwargs['nparray'], "nparray")
                     else:
                         raise Exception("Wrong nparray ndim, 3 dimensions required.")
                 else:
@@ -158,7 +183,7 @@ class Workspace:
     def from_array(cls, nparray):
         """ Generate workspace matrix from numpy array.
 
-            :param nparray: array of shape (X,Y,Z) to be assigned to the matrix variable. NB: array is turned into type uint16
+            :param nparray: array of shape (X,Y,Z) of whole numbers in 0-65535, stored as uint16 (other values raise)
             :type nparray: np.ndarray
             :return: new workspace
             :rtype: pumapy.Workspace
@@ -177,11 +202,12 @@ class Workspace:
 
     @voxel_length.setter
     def voxel_length(self, value):
-        if isinstance(value, bool) or (not isinstance(value, int) and not isinstance(value, float)):
-            raise Exception("Voxel_length needs to be an int or float, got " + str(type(value)))
-        if not np.isfinite(value) or value <= 0:
+        if isinstance(value, bool) or not isinstance(value, numbers.Real):
+            raise Exception("Voxel_length needs to be a real number, got " + str(type(value)))
+        length = float(value)  # checked after conversion: a longdouble can overflow or underflow
+        if not np.isfinite(length) or length <= 0:
             raise Exception("Voxel_length must be a finite positive number, got " + str(value))
-        self._voxel_length = float(value)
+        self._voxel_length = length
 
     def set_voxel_length(self, voxel_length):
         """ Set voxel size, which by default is set to 1e-6
@@ -202,7 +228,7 @@ class Workspace:
     def set_matrix(self, nparray):
         """ Set matrix with numpy array
 
-            :param nparray: array of shape (X,Y,Z) to be assigned to the matrix variable
+            :param nparray: array of shape (X,Y,Z) of whole numbers in 0-65535, stored as uint16 (other values raise)
             :type nparray: np.ndarray
             :return: None
 
@@ -210,12 +236,12 @@ class Workspace:
             >>> import pumapy as puma
             >>> ws = puma.Workspace()
             >>> nparray = np.random.randint(5, size=(10, 10, 10))
-            >>> ws.set_matrix(nparray)  # equivalent to ws.matrix = nparray.copy().astype(np.uint16)
+            >>> ws.set_matrix(nparray)  # copies nparray into the matrix as uint16
             >>> # puma.render_volume(ws, style='edges')  # to visualize it
         """
         if isinstance(nparray, np.ndarray):
             if nparray.ndim == 3:
-                self.matrix = nparray.copy().astype(np.uint16)
+                self.matrix = _to_uint16(nparray, "nparray")
             else:
                 raise Exception("Wrong nparray ndim, 3 dimensions required. Leaving matrix unchanged")
         else:
@@ -362,7 +388,7 @@ class Workspace:
             if value is None:
                 self.matrix = np.zeros(shape, dtype=np.uint16)
             else:
-                self.matrix = np.full(shape, value, dtype=np.uint16)
+                self.matrix = np.full(shape, _to_uint16(value, "value", scalar=True), dtype=np.uint16)
         else:
             raise Exception("Wrong shape, tuple with 3 dimensions required.")
 
@@ -464,8 +490,9 @@ class Workspace:
             >>> # puma.compare_slices(ws_fiberform, ws2)    # to visualize it, pay attention to the shape
         """
 
-        if isinstance(scale, bool) or (not isinstance(scale, int) and not isinstance(scale, float)):
-            raise Exception("scale needs to be an int or float, got " + str(type(scale)))
+        if isinstance(scale, bool) or not isinstance(scale, numbers.Real):
+            raise Exception("scale needs to be a real number, got " + str(type(scale)))
+        scale = float(scale)
         if not np.isfinite(scale) or scale <= 0:
             raise Exception("scale must be a finite positive number, got " + str(scale))
 
@@ -578,12 +605,9 @@ class Workspace:
             >>> ws2.set_material_id((100, 255), 1)  # this is why binarize and binarize_range should be preferred
             >>> # puma.compare_slices(ws_fiberform, ws2)  # to visualize it
         """
-        if value < 0:
-            raise Exception("Value ID can only be positive. Leaving matrix unchanged.")
-        if value > 65535:
-            raise Exception("Value ID cannot exceed 65535 (uint16 max). Leaving matrix unchanged.")
+        value = _to_uint16(value, "value", scalar=True)
 
-        self.matrix = np.where(np.logical_and(self.matrix >= cutoff[0], self.matrix <= cutoff[1]), np.uint16(value), self.matrix)
+        self.matrix = np.where(np.logical_and(self.matrix >= cutoff[0], self.matrix <= cutoff[1]), value, self.matrix)
 
         self.log.log_section("Set Material ID")
         self.log.log_line(str(cutoff) + " -> " + str(value))
