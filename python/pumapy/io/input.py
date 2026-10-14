@@ -58,6 +58,7 @@ def import_3Dtiff(filename, voxel_length=1e-6, import_ws=True):
         :rtype: pumapy.Workspace or np.ndarray
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws_tiff = puma.import_3Dtiff(puma.path_to_example_file("50_artfibers.tif"), 1.3e-6, import_ws=True)
         Importing ...
@@ -125,6 +126,7 @@ def import_bin(filename, trusted=False):
         :rtype: pumapy.Workspace
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws_binary = puma.import_bin(puma.path_to_example_file("fibers_with_orientation.pumapy"), trusted=True)
         Importing ...
@@ -171,6 +173,7 @@ def import_vti(filename, voxel_length=None, import_ws=True):
         :rtype: pumapy.Workspace or {str: np.ndarray}
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws_vtk = puma.import_vti(puma.path_to_example_file("fibers_with_orientation.vti"))
         Importing ...
@@ -450,6 +453,7 @@ def import_sparta_implicit_surfaces(filename, dimension=3, voxel_length=1e-6, im
         :rtype: pumapy.Workspace or np.ndarray
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws = puma.import_bin(puma.path_to_example_file("fibers_with_orientation.pumapy"), trusted=True)
         Importing ...

@@ -75,6 +75,7 @@ def compute_elasticity(workspace, elast_map, direction, side_bc='p', tolerance=1
         the solid).
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws = puma.Workspace.from_shape_value((10, 10, 10), 1)
         >>> ws[int(ws.matrix.shape[0] / 2):] = 2
@@ -167,6 +168,7 @@ def compute_stress_analysis(workspace, elast_map, prescribed_bc, side_bc='p', to
         :rtype: (numpy.ndarray, numpy.ndarray, numpy.ndarray)
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws = puma.Workspace.from_shape_value((20, 22, 22), 1)
         >>> ws[ws.matrix.shape[0]//2:] = 2
@@ -436,6 +438,7 @@ def remove_floating_components(workspace, void_id, direction):
         :raises ValueError: if no solid component spans the requested direction
 
         :Example:
+
         >>> import pumapy as puma
         >>> workspace = puma.import_3Dtiff(puma.path_to_example_file("100_fiberform.tif"))
         Importing ...

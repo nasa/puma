@@ -30,6 +30,7 @@ def generate_pitting(workspace, surface_threshold, mean_radius, deviation_radius
         :rtype: None
 
         :Example:
+
         >>> import pumapy as puma
         >>> shape = (200, 200, 200)  # size of the domain, in voxels.
         >>> w = 0.08  # TPMS parameters, see generate_tpms

@@ -44,6 +44,7 @@ def compute_continuum_tortuosity(workspace, cutoff, direction, side_bc='p',
         is exactly zero and the tortuosity infinite.
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws_fiberform = puma.import_3Dtiff(puma.path_to_example_file("200_fiberform.tif"), 1.3e-6)
         Importing ...

@@ -7,3 +7,7 @@ build:
 
 conda:
     environment: doc/sphinx_env.yml
+
+sphinx:
+  configuration: doc/source/conf.py
+  fail_on_warning: true

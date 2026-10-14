@@ -86,6 +86,7 @@ class IsotropicConductivityMap(MaterialPropertyMap):
         cannot overlap and must together cover every value in the workspace.
 
         :Example:
+
         >>> import pumapy as puma
         >>> cond_map = puma.IsotropicConductivityMap()
         >>> cond_map.add_material((0, 89), 0.0257)  # void
@@ -116,6 +117,7 @@ class AnisotropicConductivityMap(MaterialPropertyMap):
         use a small value such as 1e-5 instead.
 
         :Example:
+
         >>> import pumapy as puma
         >>> cond_map = puma.AnisotropicConductivityMap()
         >>> cond_map.add_isotropic_material((0, 89), 0.0257)
@@ -241,6 +243,7 @@ class ElasticityMap(MaterialPropertyMap):
         follow the same convention. Each matrix must be positive semi-definite in engineering units.
 
         :Example:
+
         >>> import pumapy as puma
         >>> elast_map = puma.experimental.ElasticityMap()
         >>> elast_map.add_isotropic_material((0, 0), 200, 0.25)

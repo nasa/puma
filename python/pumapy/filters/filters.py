@@ -25,6 +25,7 @@ def filter_median(ws, size):
     :type size: int
 
     :Example:
+
     >>> import pumapy as puma
     >>> ws = puma.import_3Dtiff(puma.path_to_example_file("100_fiberform.tif"), 1.3e-6)
     Importing .../100_fiberform.tif ... Done
@@ -53,6 +54,7 @@ def filter_gaussian(ws, sigma=1, apply_on_orientation=False):
     :type apply_on_orientation: bool
 
     :Example:
+
     >>> import pumapy as puma
     >>> ws = puma.import_3Dtiff(puma.path_to_example_file("100_fiberform.tif"), 1.3e-6)
     Importing .../100_fiberform.tif ... Done
@@ -95,6 +97,7 @@ def filter_edt(ws, cutoff):
         :type cutoff: (int, int)
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws = puma.generate_tpms((100, 100, 100), (0.02, 0.05), 0.201, 0)  # generate tpms material
         Generating TPMS...
@@ -120,6 +123,7 @@ def filter_mean(ws, size=5):
         :type size: int
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws = puma.import_3Dtiff(puma.path_to_example_file("100_fiberform.tif"), 1.3e-6)
         Importing .../100_fiberform.tif ... Done
@@ -149,6 +153,7 @@ def filter_erode(ws, cutoff, size=5):
         :type size: int
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws = puma.generate_tpms((100, 100, 100), (0.02, 0.05), 0.201, 0)  # generate tpms material
         Generating TPMS ...
@@ -180,6 +185,7 @@ def filter_dilate(ws, cutoff, size=5):
         :type size: int
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws = puma.generate_tpms((100, 100, 100), (0.02, 0.05), 0.201, 0)  # generate tpms material
         Generating TPMS ...
@@ -211,6 +217,7 @@ def filter_opening(ws, cutoff, size=5):
         :type size: int
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws = puma.import_3Dtiff(puma.path_to_example_file("100_fiberform.tif"), 1.3e-6)
         Importing .../100_fiberform.tif ... Done
@@ -244,6 +251,7 @@ def filter_closing(ws, cutoff, size=5):
         :type size: int
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws = puma.import_3Dtiff(puma.path_to_example_file("100_fiberform.tif"), 1.3e-6)
         Importing .../100_fiberform.tif ... Done

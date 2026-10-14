@@ -15,6 +15,7 @@ def compute_volume_fraction(workspace, cutoff, display=True):
         :rtype: float
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws = puma.import_3Dtiff(puma.path_to_example_file("100_fiberform.tif"), 1.3e-6) # import example file
         Importing ...

@@ -115,6 +115,7 @@ class Workspace:
             :rtype: pumapy.Workspace
 
             :Example:
+
             >>> import pumapy as puma
             >>> ws = puma.Workspace.from_shape((10, 11, 12))
             >>> # puma.render_volume(ws, style='edges')  # to visualize it
@@ -135,6 +136,7 @@ class Workspace:
             :rtype: pumapy.Workspace
 
             :Example:
+
             >>> import pumapy as puma
             >>> ws = puma.Workspace.from_shape_value((20, 31, 212), 1)
             >>> # puma.render_volume(ws, style='edges')  # to visualize it
@@ -153,6 +155,7 @@ class Workspace:
             :rtype: pumapy.Workspace
 
             :Example:
+
             >>> import pumapy as puma
             >>> ws = puma.Workspace.from_shape_vector((5, 6, 2), (0.4, 2, 5))
             >>> # puma.render_orientation(ws)  # to visualize it
@@ -173,6 +176,7 @@ class Workspace:
             :rtype: pumapy.Workspace
 
             :Example:
+
             >>> import pumapy as puma
             >>> ws = puma.Workspace.from_shape_value_vector((5, 6, 2), 1, (0.4, 2, 5))
             >>> # puma.render_orientation(ws)  # to visualize it
@@ -189,6 +193,7 @@ class Workspace:
             :rtype: pumapy.Workspace
 
             :Example:
+
             >>> import pumapy as puma
             >>> array = np.random.randint(5, size=(10, 10, 10))
             >>> ws = puma.Workspace.from_array(array)
@@ -217,6 +222,7 @@ class Workspace:
             :return: None
 
             :Example:
+
             >>> import pumapy as puma
             >>> array = np.random.randint(5, size=(10, 10, 10))
             >>> ws = puma.Workspace.from_array(array)
@@ -233,6 +239,7 @@ class Workspace:
             :return: None
 
             :Example:
+
             >>> import pumapy as puma
             >>> ws = puma.Workspace()
             >>> nparray = np.random.randint(5, size=(10, 10, 10))
@@ -255,6 +262,7 @@ class Workspace:
             :return: None
 
             :Example:
+
             >>> import pumapy as puma
             >>> ws = puma.Workspace()
             >>> ws.set_orientation(np.random.rand(10, 10, 10, 3))
@@ -379,6 +387,7 @@ class Workspace:
             :type value: int
 
             :Example:
+
             >>> import pumapy as puma
             >>> ws = puma.Workspace()
             >>> ws.resize_new_matrix((10, 10, 10), value=3)
@@ -401,6 +410,7 @@ class Workspace:
             :type orientation_value: (float, float, float)
 
             :Example:
+
             >>> import pumapy as puma
             >>> ws = puma.Workspace()
             >>> ws.resize_new_orientation((10, 10, 10), orientation_value=(1., 0., 0.))
@@ -423,6 +433,7 @@ class Workspace:
             :return: None
 
             :Example:
+
             >>> import pumapy as puma
             >>> ws = puma.Workspace.from_shape((10, 10, 10))
             >>> ws.create_orientation()
@@ -446,6 +457,7 @@ class Workspace:
             :return: None
 
             :Example:
+
             >>> import pumapy as puma
             >>> ws_fiberform = puma.import_3Dtiff(puma.path_to_example_file("200_fiberform.tif"), 1.3e-6)
             Importing ...
@@ -483,6 +495,7 @@ class Workspace:
             :return: None
 
             :Example:
+
             >>> import pumapy as puma
             >>> ws_fiberform = puma.import_3Dtiff(puma.path_to_example_file("200_fiberform.tif"), 1.3e-6)
             Importing ...
@@ -540,6 +553,7 @@ class Workspace:
             :return: None
 
             :Example:
+
             >>> import pumapy as puma
             >>> ws = puma.Workspace.from_shape_value((10, 10, 10), 5)
             >>> ws.set(matrix_value=4)
@@ -573,6 +587,7 @@ class Workspace:
             :return: None
 
             :Example:
+
             >>> import pumapy as puma
             >>> ws = puma.Workspace.from_shape_value_vector((10, 10, 10), 1, (0.4, 2, 5))
             >>> mask = np.random.randint(255, size=(10, 10, 10)) > 100
@@ -599,6 +614,7 @@ class Workspace:
             :return: None
 
             :Example:
+
             >>> import pumapy as puma
             >>> ws_fiberform = puma.import_3Dtiff(puma.path_to_example_file("200_fiberform.tif"), 1.3e-6)
             Importing ...
@@ -623,6 +639,7 @@ class Workspace:
             :return: None
 
             :Example:
+
             >>> import pumapy as puma
             >>> ws_fiberform = puma.import_3Dtiff(puma.path_to_example_file("200_fiberform.tif"), 1.3e-6)
             Importing ...
@@ -644,6 +661,7 @@ class Workspace:
             :return: None
 
             :Example:
+
             >>> import pumapy as puma
             >>> ws_fiberform = puma.import_3Dtiff(puma.path_to_example_file("200_fiberform.tif"), 1.3e-6)
             Importing ...
@@ -680,6 +698,7 @@ class Workspace:
             :return: None
 
             :Example:
+
             >>> import pumapy as puma
             >>> ws_fiberform = puma.import_3Dtiff(puma.path_to_example_file("200_fiberform.tif"), 1.3e-6)
             Importing ...
@@ -748,6 +767,7 @@ class Workspace:
             :rtype: float
 
             :Example:
+
             >>> import pumapy as puma
             >>> ws = puma.import_3Dtiff(puma.path_to_example_file("100_fiberform.tif"), 1.3e-6)
             Importing ...

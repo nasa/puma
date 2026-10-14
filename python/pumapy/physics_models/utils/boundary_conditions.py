@@ -16,6 +16,7 @@ class IsotropicConductivityBC:
         :vartype dirichlet: np.ndarray
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws = puma.Workspace.from_shape_value((10, 10, 10), 1)
         >>> bc = puma.IsotropicConductivityBC(ws)
@@ -47,6 +48,7 @@ class AnisotropicConductivityBC:
         :vartype zfaces: np.ndarray
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws = puma.Workspace.from_shape_value((10, 10, 10), 1)
         >>> bc = puma.AnisotropicConductivityBC(ws)
@@ -78,6 +80,7 @@ class ElasticityBC:
         :vartype zfaces: np.ndarray
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws = puma.Workspace.from_shape_value((10, 10, 10), 1)
         >>> bc = puma.experimental.ElasticityBC(ws)

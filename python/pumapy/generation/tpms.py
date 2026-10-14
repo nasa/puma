@@ -32,6 +32,7 @@ def generate_tpms(shape, w, q, equation=0, segmented=True):
         :rtype: Workspace
 
         :Example:
+
         >>> import pumapy as puma
         >>> shape = (200, 200, 200)  # size of the domain, in voxels.
         >>> w = 0.08  # value of w in the equations above

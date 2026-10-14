@@ -85,6 +85,7 @@ def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', pr
         for those.
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws_fiberform = puma.import_3Dtiff(puma.path_to_example_file("200_fiberform.tif"), 1.3e-6)
         Importing .../200_fiberform.tif ... Done

@@ -11,6 +11,7 @@ def path_to_example_file(example_filename):
         :rtype: str
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws_example = puma.import_3Dtiff(puma.path_to_example_file("200_fiberform.tif")) # import example file
         Importing ...

@@ -46,6 +46,7 @@ def generate_random_fibers_isotropic(shape, radius, nfibers=None, porosity=None,
         :rtype: Workspace
 
         :Example:
+
         >>> import pumapy as puma
         >>> # specify porosity
         >>> ws_fibers = puma.generate_random_fibers_isotropic(shape=(100, 100, 100), radius=4, porosity=0.8, length=200, allow_intersect=True, segmented=True)
@@ -104,6 +105,7 @@ def generate_random_fibers_transverseisotropic(shape, radius, nfibers=None, poro
         :rtype: Workspace
 
         :Example:
+
         >>> import pumapy as puma
         >>> # specify porosity
         >>> ws_fibers = puma.generate_random_fibers_transverseisotropic(shape=(100, 100, 100), radius=4, porosity=0.8, direction='x', variation=15, length=200, allow_intersect=True, segmented=True)
@@ -162,6 +164,7 @@ def generate_random_fibers_1D(shape, radius, nfibers=None, porosity=None, direct
         :rtype: Workspace
 
         :Example:
+
         >>> import pumapy as puma
         >>> # specify porosity
         >>> ws_fibers = puma.generate_random_fibers_1D(shape=(100, 100, 100), radius=4, porosity=0.8, direction='x', length=200, allow_intersect=True, segmented=True)

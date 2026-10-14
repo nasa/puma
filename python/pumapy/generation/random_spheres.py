@@ -23,6 +23,7 @@ def generate_random_spheres(shape, diameter, porosity, allow_intersect=True, seg
         :rtype: Workspace
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws_generated = puma.generate_random_spheres(shape=(100,100,100), diameter=10, porosity=0.8, allow_intersect=True, segmented=True)
         Approximately ... spheres to be generated...

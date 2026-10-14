@@ -276,6 +276,7 @@ def set_random_seed(seed):
         :type seed: int
 
         :Example:
+
         >>> import pumapy as puma
         >>> puma.set_random_seed(1)
         >>> ws = puma.generate_random_spheres((100, 100, 100), 20, 0.5, allow_intersect=True, segmented=False)

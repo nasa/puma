@@ -76,6 +76,7 @@ def compute_orientation_st(ws, cutoff, sigma=0.7, rho=1.4, edt=False):
         :rtype: bool
 
         :Example:
+
         >>> import pumapy as puma
         >>> import pyvista as pv
         >>> ws = puma.import_3Dtiff(puma.path_to_example_file("100_fiberform.tif"), 1.3e-6)  # import example file

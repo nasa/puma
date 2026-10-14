@@ -19,6 +19,7 @@ def generate_cylinder_square_array(size, porosity, segmented=True):
         :rtype: Workspace
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws = puma.generate_cylinder_square_array(100, 0.8, segmented=True)
         Generated in: ...

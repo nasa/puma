@@ -46,6 +46,7 @@ def render_volume(workspace, cutoff=None, solid_color=None, style='surface', ori
         :rtype: pyvista.Plotter or None
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws_volume = puma.import_3Dtiff(puma.path_to_example_file("200_fiberform.tif"), 1.3e-6)
         Importing ...
@@ -96,6 +97,7 @@ def render_contour(workspace, cutoff, solid_color=(255, 255, 255), style='surfac
         :rtype: pyvista.Plotter or None
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws_contour = puma.import_3Dtiff(puma.path_to_example_file("50_artfibers.tif"))
         Importing ...
@@ -152,6 +154,7 @@ def render_orientation(workspace, scale_factor=1., solid_color=None, style='surf
         :rtype: pyvista.Plotter or None
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws_orientation = puma.import_3Dtiff(puma.path_to_example_file("100_fiberform.tif"), 1.3e-6)
         Importing ...
@@ -208,6 +211,7 @@ def render_warp(workspace, scale_factor=1., color_by='magnitude', style='surface
         :rtype: pyvista.Plotter or None
 
         :Example:
+
         >>> import pumapy as puma
         >>> import numpy as np
         >>> ws = puma.generate_cylinder_square_array(10, 0.44)
@@ -274,6 +278,7 @@ def render_contour_multiphase(workspace, cutoffs, solid_colors=None, style='surf
         :rtype: pyvista.Plotter or None
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws_multiphase = puma.import_3Dtiff(puma.path_to_example_file("100_fiberform.tif"), 1.3e-6)
         Importing ...

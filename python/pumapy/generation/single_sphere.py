@@ -20,6 +20,7 @@ def generate_sphere(shape, center, diameter, segmented=True):
         :rtype: Workspace
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws = puma.generate_sphere((100, 100, 100), (50, 50, 50), 80)
         Generated in...

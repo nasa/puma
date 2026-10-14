@@ -70,6 +70,7 @@ def compute_radiation(workspace, void_cutoff, sources_number, particles_number,
         axis-aligned ray), so the two betas are not directly interchangeable.
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws_fiberform = puma.import_3Dtiff(puma.path_to_example_file("200_fiberform.tif"), 0.65e-6)
         Importing ...
@@ -135,6 +136,7 @@ def compute_radiation_axial(workspace, void_cutoff, direction, sources_number,
         :rtype: (float, float, numpy.ndarray)
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws = puma.Workspace.from_shape((10, 10, 10))
         >>> ws[5, :, :] = 1  # a solid plane that every ray along x hits

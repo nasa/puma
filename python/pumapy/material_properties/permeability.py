@@ -56,6 +56,7 @@ def compute_permeability(workspace, solid_cutoff, direction='xyz', tol=1e-8, max
         :rtype: numpy.ndarray, (numpy.ndarray, numpy.ndarray, numpy.ndarray)
 
         :Example:
+
         >>> import pumapy as puma
         >>> import pyvista as pv
         >>> ws = puma.generate_random_fibers_transverseisotropic(shape=(50, 50, 50), radius=2, porosity=0.7, direction='x', variation=15, length=200, allow_intersect=True, segmented=True)

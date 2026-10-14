@@ -15,6 +15,7 @@ def compute_mean_intercept_length(workspace, void_cutoff):
         :rtype: (float, float, float)
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws = puma.import_3Dtiff(puma.path_to_example_file("200_fiberform.tif"), 1.3e-6)
         Importing ...
