@@ -7,18 +7,28 @@ import numpy as np
 def generate_tpms(shape, w, q, equation=0, segmented=True):
     """ Generation of triply periodic minimal surface material
 
+        The field f + q, evaluated at the voxel indices (x, y, z), is clipped to [0.8, 1.2] and rescaled to
+        grayscales 0-255, where f is:
+
+        - equation 0, Schwarz D (diamond): sin(wx) sin(wy) sin(wz) + sin(wx) cos(wy) cos(wz) +
+          cos(wx) sin(wy) cos(wz) + cos(wx) cos(wy) sin(wz)
+        - equation 1, Schoen G (gyroid): cos(wx) sin(wy) + cos(wy) sin(wz) + cos(wz) sin(wx)
+        - equation 2, Schwarz P (primitive): cos(wx) + cos(wy) + cos(wz)
+
+        A q for which the field never crosses the clipping band raises.
+
         :param shape: shape of 3D domain (x,y,z)
         :type shape: (int, int, int)
-        :param w: w parameter for tpms
+        :param w: angular frequency in radians per voxel (> 0); a tuple (w0, w1) varies it linearly along z
         :type w: float or (float, float)
-        :param q: q parameter for tpms (float or tuple)
+        :param q: offset added to f (> 0); a tuple (q0, q1) varies it linearly along z
         :type q: float or (float, float)
-        :param equation: equation 0, 1, or 2 for tpms
+        :param equation: equation 0, 1, or 2 (see above)
         :type equation: int
         :param segmented: return a domain that is already segmented (i.e. 1 for solid and 0 for void) or
             with grayscales 0-255 with threshold=128 for the solid
         :type segmented: bool
-        :return: TPMS domain with grayscales from 0-255 with threshold=128 for the normal TPMS geometry
+        :return: TPMS domain, segmented or with grayscales 0-255 (threshold=128 for the solid)
         :rtype: Workspace
 
         :Example:
@@ -49,7 +59,7 @@ def generate_tpms(shape, w, q, equation=0, segmented=True):
     elif isinstance(q, float):
         _q = (q, q)
     else:
-        raise Exception("Invalid w, must be float or tuple")
+        raise Exception("Invalid q, must be float or tuple")
 
     generator = GeneratorTPMS(shape, _w, _q, equation)
 

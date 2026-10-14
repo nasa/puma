@@ -59,7 +59,8 @@ def compute_angular_differences(matrix, orientation1, orientation2, cutoff):
 
 
 def compute_orientation_st(ws, cutoff, sigma=0.7, rho=1.4, edt=False):
-    """ Compute orientation of the material by the structure tensor algorithm
+    """ Compute orientation of the material by the structure tensor algorithm. Sets ws.orientation to unit
+        vectors along the local fiber axis inside the cutoff range and to zero vectors elsewhere.
 
         :param ws: domain
         :type ws: pumapy.Workspace
@@ -71,7 +72,7 @@ def compute_orientation_st(ws, cutoff, sigma=0.7, rho=1.4, edt=False):
         :type rho: float
         :param edt: indicating if we need to apply Euclidean Distance Transform before computing ST
         :type edt: bool
-        :return: True if successful, False otherwise.
+        :return: True (errors raise)
         :rtype: bool
 
         :Example:

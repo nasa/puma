@@ -3,17 +3,18 @@
 This folder contains the unit-tests of the PuMApy functions. 
 
 # How to use
-Tests are written using the unittest package and can be run singularly as e.g.: 
+Tests are run with pytest (conftest.py limits the BLAS/OpenMP threads to one, which only applies under pytest).
+From the repository root, run a single test as e.g.:
 
-    python -m unittest test_workspace.TestWorkspace.test_WScreation
-    
+    python -m pytest python/test/test_workspace.py::TestWorkspace::test_WScreation
+
 or class-wise as e.g.:
 
-    python -m unittest test_workspace.TestWorkspace
+    python -m pytest python/test/test_workspace.py::TestWorkspace
 
-or in bulk as:
+or in bulk as (test_visualization.py needs a display):
 
-    python -m unittest
+    python -m pytest python/test/ --ignore=python/test/test_visualization.py
 
 
 ----------------- Disclaimer: -----------------

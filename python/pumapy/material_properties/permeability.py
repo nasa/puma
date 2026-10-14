@@ -15,9 +15,10 @@ def compute_permeability(workspace, solid_cutoff, direction='xyz', tol=1e-8, max
 
         Note: the FE permeability estimate carries first-order voxel-wall accuracy: narrow channels and throats
         are under-resolved (a 10-voxel channel measures ~17% below its analytical value) and literature
-        comparisons at moderate resolution sit in the few-percent range. A blocked direction has been observed
-        to retain ~2% of an open direction's permeability instead of zero. The pressure field is solved
-        internally but not returned.
+        comparisons at moderate resolution sit in the few-percent range. A blocked direction does not read zero:
+        leakage of order 0.1 voxel_length^2 (0.1 voxel^2) has been observed, independent of wall thickness and
+        domain size, so on tight media (k below about 1 voxel_length^2) a blocked direction can read comparable
+        to an open one. The pressure field is solved internally but not returned.
 
         :param workspace: domain
         :type workspace: pumapy.Workspace
@@ -48,8 +49,10 @@ def compute_permeability(workspace, solid_cutoff, direction='xyz', tol=1e-8, max
         :type precondition: bool
         :param output_fields: export velocity fields (True, default) or not (False, lower memory)
         :type output_fields: bool
-        :return: effective permeability (3x3 matrix) and, if output_fields=True, the normalized velocity field for the corresponding
-            direction (arranged as tuple of numpy.ndarrays, i.e. (ux, uy, uz). If output_fields=False, then (None, None, None) is output
+        :return: effective permeability (3x3 matrix) and, if output_fields=True, the element-centred (X, Y, Z, 3)
+            velocity field of each loaded direction for a unit pressure gradient and viscosity (in voxel_length^2,
+            so its domain mean is the matching keff column), arranged as the tuple (ux, uy, uz); unloaded
+            directions, or all three if output_fields=False, are None
         :rtype: numpy.ndarray, (numpy.ndarray, numpy.ndarray, numpy.ndarray)
 
         :Example:

@@ -139,7 +139,10 @@ def estimate_max_memory(material_property, workspace_shape, solver_type='iterati
         :type need_to_orient: bool
         :param mf: using matrix-free construction of the system (FE and isotropic FV methods)
         :type mf: bool
-        :return: number of Bytes
+        :param perm_fluid_vf: fluid (open) volume fraction assumed by the permeability estimate, which scales
+            almost linearly with it (the default 1 is the upper bound)
+        :type perm_fluid_vf: float
+        :return: number of Bytes (the printed estimate uses binary multiples: 1 KB = 1024 B, 1 MB = 1024^2 B, ...)
         :rtype: int
     """
 
@@ -265,7 +268,8 @@ def estimate_max_memory(material_property, workspace_shape, solver_type='iterati
 
 
 def set_random_seed(seed):
-    """ Set random seed for scipy and numpy to make results reproducible.
+    """ Set the seed of numpy's global random generator, used by the pumapy generators, to make results
+        reproducible (generate_pitting draws from Python's random module instead: seed it with random.seed).
         NB: if you want to generate the same material twice in the same process, you need to call it twice (see example)
 
         :param seed: random seed

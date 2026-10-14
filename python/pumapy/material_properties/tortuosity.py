@@ -33,8 +33,10 @@ def compute_continuum_tortuosity(workspace, cutoff, direction, side_bc='p',
         :type display_iter: bool
         :param matrix_free: if True, then use matrix-free method
         :type matrix_free: bool
-        :return: tortuosity, diffusivity, porosity, concentration field
-        :rtype: ((float, float, float), float, float, numpy.ndarray)
+        :return: tortuosity (only the entry of the loaded direction is a tortuosity: the other two are the
+            porosity divided by the signed cross fluxes of that load), effective diffusivity column normalized by
+            the void diffusivity, porosity, concentration field
+        :rtype: ((float, float, float), (float, float, float), float, numpy.ndarray)
 
         If the void phase does not percolate along the requested direction (a
         face-joining component under 's', a path winding around the periodic

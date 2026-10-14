@@ -11,9 +11,9 @@ def generate_sphere(shape, center, diameter, segmented=True):
         :type shape: (int, int, int)
         :param center: centerpoint of sphere (x,y,z)
         :type center: (int, int, int)
-        :param diameter: diameter of the random spheres in voxels
+        :param diameter: diameter of the sphere in voxels
         :type diameter: float
-        :param segmented: return a domain that is already segmented (i.e. each sphere with unique ID) or
+        :param segmented: return a domain that is already segmented (i.e. 1 for the sphere and 0 elsewhere) or
             with grayscales 0-255 with threshold=128 for the input diameter
         :type segmented: bool
         :return: domain with sphere with input diameter

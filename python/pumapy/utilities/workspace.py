@@ -39,7 +39,7 @@ class Workspace:
         ``orientation[x, y, z, c]`` where ``c`` selects the vector
         component in the same x/y/z order. All physics solvers and
         I/O importers conform to this; importers transpose external
-        formats (TIFF stores (z, y, x) per skimage) into this layout
+        formats (a TIFF page stack reads as (z, y, x)) into this layout
         before constructing the workspace.
     """
 
@@ -48,11 +48,11 @@ class Workspace:
 
             :param kwargs: keyword arguments
                 - No arguments --> zero matrix of shape (1,1,1)
-                - 'shape' argument --> then set all to zeros
-                - 'value' --> value set all to full of value
-                - 'nparray' --> set Workspace matrix as input array
-                - 'scalars' --> bool indicating if a Workspace contains scalars stored in matrix variable
-                - 'vectors' --> bool indicating if a Workspace contains vectors stored in orientation variable
+                - 'shape' --> zero matrix of that shape
+                - 'shape' and 'value' --> matrix of that shape filled with value
+                - 'nparray' --> matrix set from the 3D array
+                - 'shape' and 'vectors'=True --> also a zero orientation field of that shape
+                - 'shape', 'vectors'=True and 'vectorvalue' --> orientation filled with that vector
             :type kwargs: dict
         """
         self.log = Logger()
@@ -358,7 +358,7 @@ class Workspace:
         """ Return unique values and their counts in domain matrix variable
 
             :return: unique values and counts
-            :rtype: (np.ndarray, int)
+            :rtype: (np.ndarray, np.ndarray)
         """
         return np.unique(self.matrix, return_counts=True)
 
@@ -431,6 +431,7 @@ class Workspace:
 
     def resize(self, shape, segmented, anti_aliasing=True, interpolation_order=1):
         """ Resize both matrix and orientation (if present) by rescaling the content to specified size
+            (voxel_length is left unchanged)
 
             :param shape: shape of workspace to be resized
             :type shape: (int, int, int)
@@ -467,6 +468,7 @@ class Workspace:
 
     def rescale(self, scale, segmented, anti_aliasing=True, interpolation_order=1):
         """ Rescale both matrix and orientation (if present) by rescaling the content by a specified factor
+            (voxel_length is divided by the factor)
 
             :param scale: specifying the scaling factor
             :type scale: float
@@ -529,12 +531,12 @@ class Workspace:
         print("Rescaled workspace size: {}".format(self.get_shape()))
 
     def set(self, matrix_value=None, orientation_value=None):
-        """ Set all elements in matrix equal to value (and orientation to vectorvalue is passed)
+        """ Set all elements in matrix equal to matrix_value and/or the orientation to orientation_value
 
-            :param matrix_value: value to fill to the matrix variable. NB this value will be turned into np.uint16
+            :param matrix_value: integer in 0-65535 to fill the matrix variable with
             :type matrix_value: int
-            :param orientation_value: vector to fill to the orientation variable
-            :type orientation_value: ((float, float, float))
+            :param orientation_value: vector to fill the orientation variable with
+            :type orientation_value: (float, float, float)
             :return: None
 
             :Example:
@@ -657,6 +659,11 @@ class Workspace:
 
     def rotate(self, degrees, around_axis, reshape=True, boundary_mode='reflect', apply_to_orientation=True):
         """ Rotate domain by specified degrees
+
+            Positive degrees rotate right-handed (counterclockwise seen from the positive axis) about x and z, but
+            left-handed about y, following scipy.ndimage.rotate; orientation vectors are rotated with the geometry.
+            The matrix is resampled with cubic spline interpolation, so values can overshoot and segmented domains
+            gain intermediate labels (re-segment after rotating); the orientation is resampled with nearest neighbor.
 
             :param degrees: degrees to rotate domain
             :type degrees: float
@@ -783,7 +790,11 @@ class Workspace:
         print(']')
 
     def show_orientation(self, dec=1):
-        """ Print content of orientation domain's variable """
+        """ Print content of orientation domain's variable
+
+            :param dec: number of decimals printed per vector component
+            :type dec: int
+        """
         if isinstance(self, Workspace):
             dims = self.matrix.shape
         elif isinstance(self, np.ndarray):

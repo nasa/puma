@@ -40,7 +40,7 @@ _SCALAR_PHOTOMETRIC = (tifffile.PHOTOMETRIC.MINISWHITE, tifffile.PHOTOMETRIC.MIN
 
 
 def import_3Dtiff(filename, voxel_length=1e-6, import_ws=True):
-    """ Function to io 3D tiff
+    """ Import a 2D or 3D tiff image
 
         Reads one grayscale or palette (label index) image with its stored values: a 2-D page, or a page stack
         whose page axis maps to PuMA's z whatever the file's metadata calls it (slices, channels or frames; no
@@ -154,7 +154,11 @@ def import_bin(filename, trusted=False):
 
 
 def import_vti(filename, voxel_length=None, import_ws=True):
-    """ Function to import either legacy VTK file (.vtk) or vtkImageData (.vti)
+    """ Import either a legacy VTK file (.vtk) or a vtkImageData file (.vti)
+
+        With import_ws=True the file must hold at most one scalar array (the matrix, zero if absent) and at most
+        one 3-component array (the orientation), at least one of them, either as cell data or as point data but
+        not both; other layouts raise, import them with import_ws=False.
 
         :param filename: filepath and name
         :type filename: string
@@ -268,9 +272,14 @@ def import_vti(filename, voxel_length=None, import_ws=True):
 def import_weave_vtu(filename, from_texgen_gui=False):
     """ Import TexGen vtu weave in a Workspace
 
-        :param filename: file path and name
+        The grid shape is read from the file name, which must end in _<nx>_<ny>_<nz>.vtu as written by
+        export_weave_vtu. The workspace keeps the default voxel_length (the TexGen voxel size is not read):
+        set it after importing.
+
+        :param filename: file path and name (the .vtu extension can be omitted)
         :type filename: string
-        :param from_texgen_gui: voxel grid exported from the TexGen GUI (Windows) or from TexGen inside PuMA
+        :param from_texgen_gui: True for a voxel grid exported from the TexGen GUI (Windows), False for one
+            written by export_weave_vtu
         :type from_texgen_gui: bool
         :return: voxelized weave from TexGen
         :rtype: pumapy.Workspace
@@ -425,7 +434,7 @@ def import_stress_field_from_chfem(filename, domain_shape, rotate_domain=True):
 
 
 def import_sparta_implicit_surfaces(filename, dimension=3, voxel_length=1e-6, import_ws=True, extend_to_boundary=True):
-    """ Function to io sparta implicit surfaces
+    """ Import SPARTA implicit surfaces (.isurf, one byte per voxel)
 
         :param filename: filepath and name
         :type filename: string

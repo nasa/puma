@@ -22,7 +22,7 @@ def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', pr
 
         :param workspace: domain
         :type workspace: pumapy.Workspace
-        :param cond_map: local constituents themal conductivities
+        :param cond_map: local constituents thermal conductivities
         :type cond_map: IsotropicConductivityMap or AnisotropicConductivityMap
         :param direction: direction for solve ('x','y','z', or '' for prescribed_bc). If provided, prescribed_bc is ignored
         :type direction: string
@@ -59,7 +59,10 @@ def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', pr
         :param display_iter: display iterations and residual
         :type display_iter: bool
         :param method: whether to use finite volume solver ('fv', either isotropic solver if IsotropicConductivityMap
-            is passed, or mpfa if AnisotropicConductivityMap) or finite element Q1-Q1 EBE solver ('fe')
+            is passed, or mpfa if AnisotropicConductivityMap), mpfa for either map ('fv-mpfa') or finite element
+            Q1-Q1 EBE solver ('fe'). For large domains with anisotropic or oriented materials 'fe' (matrix-free by
+            default) is the low-memory choice: the estimated additional peak memory at 300^3 is 8.9 GB, against
+            25 GB for mpfa
         :type method: string
         :param matrix_free: if True, then use matrix-free method if possible (only available for fv isotropic solver or
             for fe solver when the solver type is not 'direct')
@@ -74,8 +77,12 @@ def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', pr
         between methods (FE zero-mean nodal, finite volume pinned-cell
         cell-centered), so compare fields up to an additive constant;
         fluxes are gauge invariant. Values in zero-conductivity cells are
-        nonphysical. The FE 'direct' solve rejects singular or numerically
-        near-singular conductivity tensors; use 'cg' for those.
+        nonphysical. With side_bc='s', the isotropic finite volume solver
+        returns zeros in the flux field on the two loaded boundary planes:
+        this limits the returned field only (keff is unaffected), so leave
+        those planes out of field averages. The FE 'direct' solve rejects
+        singular or numerically near-singular conductivity tensors; use 'cg'
+        for those.
 
         :Example:
         >>> import pumapy as puma
@@ -99,8 +106,8 @@ def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', pr
         >>> cond_map.add_material_to_orient((90, 255), 12., 0.7)
         >>> k_eff_z, T_z, q_z = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'z', 's')  # method='fe' for finite element
         Approximate memory requirement for simulation...
-        >>> # plot_conductivity_fields(ws, T_z, q_z)  # to visualize fields
-        >>> # export_conductivity_fields_vti("path/to/folder", ws, T_z, q_z)  # to export fields
+        >>> # puma.plot_conductivity_fields(ws_fiberform, T_z, q_z)  # to visualize fields
+        >>> # puma.export_conductivity_fields_vti("path/to/folder/fields", ws_fiberform, T_z, q_z)  # to export fields
     """
 
     if not isinstance(direction, str):
@@ -190,7 +197,10 @@ def compute_electrical_conductivity(workspace, cond_map, direction, side_bc='p',
         :param display_iter: display iterations and residual
         :type display_iter: bool
         :param method: whether to use finite volume solver ('fv', either isotropic solver if IsotropicConductivityMap
-            is passed, or mpfa if AnisotropicConductivityMap) or finite element Q1-Q1 EBE solver ('fe')
+            is passed, or mpfa if AnisotropicConductivityMap), mpfa for either map ('fv-mpfa') or finite element
+            Q1-Q1 EBE solver ('fe'). For large domains with anisotropic or oriented materials 'fe' (matrix-free by
+            default) is the low-memory choice: the estimated additional peak memory at 300^3 is 8.9 GB, against
+            25 GB for mpfa
         :type method: string
         :param matrix_free: if True, then use matrix-free method if possible (only available for fv isotropic solver or
             for fe solver when the solver type is not 'direct')
@@ -205,9 +215,12 @@ def compute_electrical_conductivity(workspace, cond_map, direction, side_bc='p',
         Gauges and sample points differ between methods (FE zero-mean nodal,
         finite volume pinned-cell cell-centered), so compare fields up to an
         additive constant; fluxes are gauge invariant. Values in
-        zero-conductivity cells are nonphysical. The FE 'direct' solve
-        rejects singular or numerically near-singular conductivity tensors;
-        use 'cg' for those.
+        zero-conductivity cells are nonphysical. With side_bc='s', the
+        isotropic finite volume solver returns zeros in the flux field on the
+        two loaded boundary planes: this limits the returned field only (keff
+        is unaffected), so leave those planes out of field averages. The FE
+        'direct' solve rejects singular or numerically near-singular
+        conductivity tensors; use 'cg' for those.
     """
     return compute_thermal_conductivity(workspace, cond_map, direction, side_bc, prescribed_bc, tolerance, maxiter,
                                         solver_type, display_iter, method, matrix_free)
@@ -216,7 +229,7 @@ def compute_electrical_conductivity(workspace, cond_map, direction, side_bc='p',
 def export_conductivity_fields_vti(filepath, workspace, T, q):
     """ Export conductivity fields, as output by the conductivity function
 
-        :param filepath:
+        :param filepath: path of the .vti file to write (the extension is added if missing)
         :type filepath: string
         :param workspace: domain
         :type workspace: puma.Workspace or numpy.ndarray
@@ -245,7 +258,7 @@ def plot_conductivity_fields(workspace, T, q, show_cbar=True, show_edges=False, 
         :type xy_view: bool
         :param rm_id: remove a phase of the material from thresholded mesh
         :type rm_id: float or None
-        :param notebook: plotting interactively in a jupyter notebook (overwrites show_grid to False)
+        :param notebook: plotting interactively in a jupyter notebook
         :type notebook: bool
     """
 

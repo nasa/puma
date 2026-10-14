@@ -26,18 +26,17 @@ def generate_random_fibers_isotropic(shape, radius, nfibers=None, porosity=None,
         :type nfibers: int or None
         :param porosity: the target value for the porosity of the generated mat. The function uses an
             algorithm for predicting the number of required number of cylinder, and refines this over a certain number of
-            fractional insertions (according to the 'iterations' input)
+            fractional insertions (according to the max_iter input)
         :type porosity: float
         :param length: the length of the cylinders to add.  If ``None`` (default) then the cylinders will extend beyond the
             domain in both directions so no ends will exist. If a scalar value is given it will be interpreted as the
             Euclidean distance between the two ends of the cylinder.  Note that one or both of the ends *may* still lie
             outside the domain, depending on the randomly chosen center point of the cylinder
         :type length: float
-        :param max_iter: the number of fractional fiber insertions used to target the requested porosity. By default a
-            value of 3 is used (and this is typically effective in getting very close to the targeted porosity),
-            but a greater number can be input to improve the achieved porosity
+        :param max_iter: the number of fractional fiber insertions used to target the requested porosity (default 5,
+            at least 3); a greater number can improve the achieved porosity
         :type max_iter: int
-        :param allow_intersect: allow intersection betweem the fibers
+        :param allow_intersect: allow intersection between the fibers
         :type allow_intersect: bool
         :param segmented: return a domain that is already segmented (i.e. each fiber with unique ID) or
             with grayscales 0-255 with threshold=128 for the input diameter (radii below 4 are not
@@ -80,10 +79,10 @@ def generate_random_fibers_transverseisotropic(shape, radius, nfibers=None, poro
         :type nfibers: int or None
         :param porosity: the target value for the porosity of the generated mat. The function uses an
             algorithm for predicting the number of required number of cylinder, and refines this over a certain number of
-            fractional insertions (according to the 'iterations' input)
+            fractional insertions (according to the max_iter input)
         :type porosity: float
         :param direction: Either 'x', 'y', or 'z'. The direction orthogonal to the plane of the fibers. Example: for fibers
-            oreinted in XY, put 'z'
+            oriented in XY, put 'z'
         :type direction: string
         :param variation: The angle variation in the orthogonal direction. 0 for no variation, 90 for full variation.
         :type variation: float
@@ -92,11 +91,10 @@ def generate_random_fibers_transverseisotropic(shape, radius, nfibers=None, poro
             Euclidean distance between the two ends of the cylinder.  Note that one or both of the ends *may* still lie
             outside the domain, depending on the randomly chosen center point of the cylinder
         :type length: float
-        :param max_iter: the number of fractional fiber insertions used to target the requested porosity. By default a
-            value of 3 is used (and this is typically effective in getting very close to the targeted porosity),
-            but a greater number can be input to improve the achieved porosity
+        :param max_iter: the number of fractional fiber insertions used to target the requested porosity (default 5,
+            at least 3); a greater number can improve the achieved porosity
         :type max_iter: int
-        :param allow_intersect: allow intersection betweem the fibers
+        :param allow_intersect: allow intersection between the fibers
         :type allow_intersect: bool
         :param segmented: return a domain that is already segmented (i.e. each fiber with unique ID) or
             with grayscales 0-255 with threshold=128 for the input diameter (radii below 4 are not
@@ -142,7 +140,7 @@ def generate_random_fibers_1D(shape, radius, nfibers=None, porosity=None, direct
         :type nfibers: int or None
         :param porosity: the target value for the porosity of the generated mat. The function uses an
             algorithm for predicting the number of required number of cylinder, and refines this over a certain number of
-            fractional insertions (according to the 'iterations' input)
+            fractional insertions (according to the max_iter input)
         :type porosity: float
         :param direction: Either 'x', 'y', or 'z'. The direction of the 1D fibers
         :type direction: string
@@ -151,11 +149,10 @@ def generate_random_fibers_1D(shape, radius, nfibers=None, porosity=None, direct
             Euclidean distance between the two ends of the cylinder.  Note that one or both of the ends *may* still lie
             outside the domain, depending on the randomly chosen center point of the cylinder
         :type length: float
-        :param max_iter: the number of fractional fiber insertions used to target the requested porosity. By default a
-            value of 3 is used (and this is typically effective in getting very close to the targeted porosity),
-            but a greater number can be input to improve the achieved porosity
+        :param max_iter: the number of fractional fiber insertions used to target the requested porosity (default 5,
+            at least 3); a greater number can improve the achieved porosity
         :type max_iter: int
-        :param allow_intersect: allow intersection betweem the fibers
+        :param allow_intersect: allow intersection between the fibers
         :type allow_intersect: bool
         :param segmented: return a domain that is already segmented (i.e. each fiber with unique ID) or
             with grayscales 0-255 with threshold=128 for the input diameter (radii below 4 are not
@@ -184,7 +181,7 @@ def generate_random_fibers_1D(shape, radius, nfibers=None, porosity=None, direct
         >>> # puma.render_volume(ws_fibers, cutoff=(1, ws_fibers.max()), cmap='jet')  # to visualize it
         >>> # puma.render_orientation(ws_fibers)
     """
-    angle_type = 2 # transverse isotropic
+    angle_type = 2 # 1D
     variation = 0 # arbitrary
     return generate_random_fibers_helper(shape, radius, nfibers, porosity, angle_type, variation, direction, length, max_iter,
                                          allow_intersect, segmented)
@@ -192,7 +189,12 @@ def generate_random_fibers_1D(shape, radius, nfibers=None, porosity=None, direct
 
 def generate_random_fibers(shape, radius, nfibers=None, porosity=None, phi=90., theta=90., length=None, max_iter=5,
                            allow_intersect=True, segmented=True):
-    """ Generates random fibers from number of fibers or porosity
+    """ Generates random fibers from number of fibers or porosity (deprecated: use generate_random_fibers_isotropic,
+        generate_random_fibers_transverseisotropic or generate_random_fibers_1D)
+
+        Only three (phi, theta) pairs are recognized: (90, 90) gives isotropic fibers, (90, t) with t != 0 gives
+        fibers in the XY plane with an angle variation of t (transverse isotropic, direction='z'), and (90, 0)
+        gives 1D fibers along z. Any other pair falls back to isotropic fibers, with a warning.
 
         :param shape: the shape of the workspace to generate in (Nx, Ny, Nz) where N is the number of voxels.
         :type shape: (int, int, int)
@@ -203,26 +205,21 @@ def generate_random_fibers(shape, radius, nfibers=None, porosity=None, phi=90., 
         :type nfibers: int or None
         :param porosity: the target value for the porosity of the generated mat. The function uses an
             algorithm for predicting the number of required number of cylinder, and refines this over a certain number of
-            fractional insertions (according to the 'iterations' input)
+            fractional insertions (according to the max_iter input)
         :type porosity: float
-        :param phi: a value between 0 and 90 that controls the amount that the fibers lie *out of* the XY plane,
-            with 0 meaning all fibers lie in the XY plane, and 90 meaning that cylinders are randomly oriented out of the
-            plane by as much as +/- 90 degrees
+        :param phi: out-of-plane angle selector (see above)
         :type phi: float
-        :param theta: a value between 0 and 90 that controls the amount of rotation *in the* XY plane,
-            with 0 meaning all fibers point in the X-direction, and 90 meaning they are randomly rotated about the
-            Z axis by as much as +/- 90 degrees
+        :param theta: in-plane angle selector (see above)
         :type theta: float
         :param length: the length of the cylinders to add.  If ``None`` (default) then the cylinders will extend beyond the
             domain in both directions so no ends will exist. If a scalar value is given it will be interpreted as the
             Euclidean distance between the two ends of the cylinder.  Note that one or both of the ends *may* still lie
             outside the domain, depending on the randomly chosen center point of the cylinder
         :type length: float
-        :param max_iter: the number of fractional fiber insertions used to target the requested porosity. By default a
-            value of 3 is used (and this is typically effective in getting very close to the targeted porosity),
-            but a greater number can be input to improve the achieved porosity
+        :param max_iter: the number of fractional fiber insertions used to target the requested porosity (default 5,
+            at least 3); a greater number can improve the achieved porosity
         :type max_iter: int
-        :param allow_intersect: allow intersection betweem the fibers
+        :param allow_intersect: allow intersection between the fibers
         :type allow_intersect: bool
         :param segmented: return a domain that is already segmented (i.e. each fiber with unique ID) or
             with grayscales 0-255 with threshold=128 for the input diameter (radii below 4 are not

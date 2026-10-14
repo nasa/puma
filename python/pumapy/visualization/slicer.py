@@ -19,8 +19,8 @@ def plot_slices(ws_nparray, slice_direction='z', crange=None, cmap='gray', index
         :type crange: (int, int) or None
         :param cmap: color map for the plot, 'gray' (default), 'jet' or refer to matplotlib for other colormaps
         :type cmap: string
-        :param index: specifying the slice index in which the plot will be opened
-        :type: int
+        :param index: 1-based index of the slice shown first
+        :type index: int
         :return: slicer object
         :rtype: PlotSlicer
 
@@ -40,7 +40,7 @@ def plot_slices(ws_nparray, slice_direction='z', crange=None, cmap='gray', index
 
 def compare_slices(ws_nparray1, ws_nparray2, slice_direction='z', crange1=None, cmap1='gray',
                    crange2=None, cmap2='gray', index=1):
-    """ Plot slices of domain along a specified direction (z default)
+    """ Plot slices of two domains side by side along a specified direction (z default)
 
         :param ws_nparray1: domain
         :type ws_nparray1: Workspace or np.ndarray
@@ -56,7 +56,7 @@ def compare_slices(ws_nparray1, ws_nparray2, slice_direction='z', crange1=None, 
         :type crange2: (int, int)
         :param cmap2: color map for plot 2, 'gray' (default), 'jet' or refer to matplotlib for other colormaps
         :type cmap2: string
-        :param index: specifying the slice index in which the plot will be opened
+        :param index: 1-based index of the slice shown first
         :type index: int
         :return: slicer object
         :rtype: CompareSlicer

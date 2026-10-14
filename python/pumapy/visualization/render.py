@@ -20,14 +20,14 @@ def render_volume(workspace, cutoff=None, solid_color=None, style='surface', ori
         :type solid_color: (int, int, int) or None
         :param style: specifying the representation style ('surface', 'edges', 'wireframe', 'points')
         :type style: string
-        :param origin: origin of the data as
+        :param origin: origin of the data (x, y, z)
         :type origin: (float, float, float)
-        :param window_size: with the popup window size
+        :param window_size: size of the pop-up window
         :type window_size: (int, int)
         :param opacity: opacity of volume
         :type opacity: float
         :param background: color of the background from (0., 0., 0.) (black) to (1., 1., 1.) (white)
-        :type: background: (float, float, float)
+        :type background: (float, float, float)
         :param show_grid: show the grid with the size of the sides
         :type show_grid: bool
         :param plot_directly: whether to return a Plotter object (to make further changes to it) or show the plot directly
@@ -42,7 +42,7 @@ def render_volume(workspace, cutoff=None, solid_color=None, style='surface', ori
         :type add_to_plot: pyvista.Plotter or None
         :param notebook: plotting interactively in a jupyter notebook (overwrites show_grid to False)
         :type notebook: bool
-        :return: None is plot_directly is True, otherwise a plotter object
+        :return: None if plot_directly is True, otherwise a plotter object
         :rtype: pyvista.Plotter or None
 
         :Example:
@@ -72,14 +72,14 @@ def render_contour(workspace, cutoff, solid_color=(255, 255, 255), style='surfac
         :type solid_color: (int, int, int)
         :param style: specifying the representation style ('surface', 'edges', 'wireframe', 'points')
         :type style: string
-        :param origin: origin of the data as
+        :param origin: origin of the data (x, y, z)
         :type origin: (float, float, float)
-        :param window_size: with the popup window size
+        :param window_size: size of the pop-up window
         :type window_size: (int, int)
         :param opacity: opacity of contour
         :type opacity: float
         :param background: color of the background from (0., 0., 0.) (black) to (1., 1., 1.) (white)
-        :type: background: (float, float, float)
+        :type background: (float, float, float)
         :param show_grid: show the grid with the size of the sides
         :type show_grid: bool
         :param plot_directly: whether to return a Plotter object (to make further changes to it) or show the plot directly
@@ -92,7 +92,7 @@ def render_contour(workspace, cutoff, solid_color=(255, 255, 255), style='surfac
         :type add_to_plot: pyvista.Plotter or None
         :param notebook: plotting interactively in a jupyter notebook (overwrites show_grid to False)
         :type notebook: bool
-        :return: None is plot_directly is True, otherwise a plotter object
+        :return: None if plot_directly is True, otherwise a plotter object
         :rtype: pyvista.Plotter or None
 
         :Example:
@@ -119,19 +119,19 @@ def render_orientation(workspace, scale_factor=1., solid_color=None, style='surf
         :type workspace: Workspace or np.ndarray
         :param scale_factor: scale the arrows by a factor
         :type scale_factor: float
-        :param solid_color: a solid color for the arrows. Deafult is None, which colors the vectors by their magnitude.
-                            To color white, input set solid_color=(255, 255, 255)
+        :param solid_color: a solid color for the arrows. Default is None, which colors the vectors by their magnitude.
+                            To color white, set solid_color=(255, 255, 255)
         :type solid_color: None or (int, int, int) or str
         :param style: specifying the representation style ('surface', 'edges', 'wireframe', 'points')
         :type style: string
-        :param origin: origin of the data as
+        :param origin: origin of the data (x, y, z)
         :type origin: (float, float, float)
-        :param window_size: with the popup window size
+        :param window_size: size of the pop-up window
         :type window_size: (int, int)
         :param opacity: opacity of arrows
         :type opacity: float
         :param background: color of the background from (0., 0., 0.) (black) to (1., 1., 1.) (white)
-        :type: background: (float, float, float)
+        :type background: (float, float, float)
         :param show_grid: show the grid with the size of the sides
         :type show_grid: bool
         :param cmap: matplotlib colormap to use (overwritten by solid_color if specified)
@@ -148,7 +148,7 @@ def render_orientation(workspace, scale_factor=1., solid_color=None, style='surf
         :type notebook: bool
         :param sampling: number of arrows to sample (None means plot an arrow at each voxel)
         :type sampling: int or None
-        :return: None is plot_directly is True, otherwise a plotter object
+        :return: None if plot_directly is True, otherwise a plotter object
         :rtype: pyvista.Plotter or None
 
         :Example:
@@ -170,7 +170,8 @@ def render_orientation(workspace, scale_factor=1., solid_color=None, style='surf
 def render_warp(workspace, scale_factor=1., color_by='magnitude', style='surface', origin=(0., 0., 0.),
                 window_size=(1920, 1200), opacity=1., background=(0.3, 0.3, 0.3), show_grid=True, cmap='jet',
                 plot_directly=True, show_axes=True, show_outline=True, add_to_plot=None, notebook=False):
-    """ Warp a domain by an orientation field
+    """ Warp a domain by an orientation field: each voxel center is displaced by its orientation vector
+        (e.g. a displacement field returned by compute_elasticity, assigned to ws.orientation)
 
         :param workspace: domain with both matrix and orientation defined
         :type workspace: Workspace
@@ -181,14 +182,14 @@ def render_warp(workspace, scale_factor=1., color_by='magnitude', style='surface
         :type color_by: str
         :param style: specifying the representation style ('surface', 'edges', 'wireframe', 'points')
         :type style: string
-        :param origin: origin of the data as
+        :param origin: origin of the data (x, y, z)
         :type origin: (float, float, float)
-        :param window_size: with the popup window size
+        :param window_size: size of the pop-up window
         :type window_size: (int, int)
-        :param opacity: opacity of arrows
+        :param opacity: opacity of the warped domain
         :type opacity: float
         :param background: color of the background from (0., 0., 0.) (black) to (1., 1., 1.) (white)
-        :type: background: (float, float, float)
+        :type background: (float, float, float)
         :param show_grid: show the grid with the size of the sides
         :type show_grid: bool
         :param cmap: matplotlib colormap to use
@@ -203,24 +204,22 @@ def render_warp(workspace, scale_factor=1., color_by='magnitude', style='surface
         :type add_to_plot: pyvista.Plotter or None
         :param notebook: plotting interactively in a jupyter notebook (overwrites show_grid to False)
         :type notebook: bool
-        :return: None is plot_directly is True, otherwise a plotter object
+        :return: None if plot_directly is True, otherwise a plotter object
         :rtype: pyvista.Plotter or None
 
         :Example:
         >>> import pumapy as puma
         >>> import numpy as np
-        >>> dim = 50
-        >>> ws = puma.generate_cylinder_square_array(dim, 0.44)
+        >>> ws = puma.generate_cylinder_square_array(10, 0.44)
         Generated in: ...
-        >>> ws.matrix = np.repeat(ws.matrix, 5, axis=2)
-        >>> #puma.render_volume(ws)  # to visualize it
+        >>> ws.matrix = np.repeat(ws.matrix, 3, axis=2)
         >>> mat_elast = puma.experimental.ElasticityMap()
         >>> mat_elast.add_isotropic_material((0, 0), 68.3, 0.3)
         >>> mat_elast.add_isotropic_material((1, 1), 379.3, 0.1)
-        >>> C = np.zeros((6, 6))
-        >>> C[:, 0], u, s, t = puma.experimental.compute_elasticity(ws, mat_elast, direction='x', side_bc='p', solver_type="bicgstab")
+        >>> C_x, u, s, t = puma.experimental.compute_elasticity(ws, mat_elast, direction='x', solver_type='direct')
         Approximate memory requirement for simulation: ...
-        >>> #puma.experimental.warp_elasticity_fields(ws, u, s, t, scale_factor=10, xy_view=True)  # to visualize it
+        >>> ws.orientation = u  # displacement field used as the warp
+        >>> # puma.render_warp(ws, scale_factor=10, color_by='matrix')  # to visualize it
     """
     if not isinstance(workspace, Workspace):
         raise Exception('Input is not a pumapy.Workspace.')
@@ -251,14 +250,14 @@ def render_contour_multiphase(workspace, cutoffs, solid_colors=None, style='surf
         :type solid_colors: tuple or None
         :param style: specifying the representation style ('surface', 'edges', 'wireframe', 'points')
         :type style: string
-        :param origin: origin of the data as
+        :param origin: origin of the data (x, y, z)
         :type origin: (float, float, float)
-        :param window_size: with the popup window size
+        :param window_size: size of the pop-up window
         :type window_size: (int, int)
         :param opacity: opacity of contour
         :type opacity: float
         :param background: color of the background from (0., 0., 0.) (black) to (1., 1., 1.) (white)
-        :type: background: (float, float, float)
+        :type background: (float, float, float)
         :param show_grid: show the grid with the size of the sides
         :type show_grid: bool
         :param plot_directly: whether to return a Plotter object (to make further changes to it) or show the plot directly
@@ -271,7 +270,7 @@ def render_contour_multiphase(workspace, cutoffs, solid_colors=None, style='surf
         :type add_to_plot: pyvista.Plotter or None
         :param notebook: plotting interactively in a jupyter notebook (overwrites show_grid to False)
         :type notebook: bool
-        :return: None is plot_directly is True, otherwise a plotter object
+        :return: None if plot_directly is True, otherwise a plotter object
         :rtype: pyvista.Plotter or None
 
         :Example:

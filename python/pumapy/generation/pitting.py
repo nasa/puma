@@ -3,21 +3,25 @@ from pumapy.utilities.timer import Timer
 from pumapy.material_properties.volume_fraction import compute_volume_fraction
 import numpy as np
 from pumapy.utilities.logger import print_warning
+import numbers
 import random
 import sys
 
 
 def generate_pitting(workspace, surface_threshold, mean_radius, deviation_radius, volume_fraction_removed, max_pits=10000):
-    """ Generation of pitting into existing workspace
+    """ Generation of pitting into existing workspace: spherical pits centered on random solid surface voxels
+        are set to 0. Pit positions and radii are drawn from Python's random module (seed it with random.seed
+        for reproducible pits).
 
-        :param workspace: pumapy workspace to add pitting to
+        :param workspace: pumapy workspace to add pitting to (modified in place)
         :type workspace: pumapy.Workspace
         :param surface_threshold: threshold value at which the solid starts. Void phase is contained in (0,surface_threshold-1)
         :type surface_threshold: int
-        :param mean_radius: mean radius of the pits
-        :type mean_radius: float
-        :param deviation_radius: deviation in the radius of the pits (plus or minus)
-        :type deviation_radius: float
+        :param mean_radius: mean radius of the pits, in voxels
+        :type mean_radius: int
+        :param deviation_radius: each pit radius is drawn uniformly from the integers within mean_radius +/-
+            deviation_radius (0 <= deviation_radius < mean_radius)
+        :type deviation_radius: int
         :param volume_fraction_removed: volume fraction to be removed by pits
         :type volume_fraction_removed: float
         :param max_pits: maximum number of pits. To ensure while(true) condition doesn't occur if specified volume_fraction can't be reached
@@ -28,8 +32,8 @@ def generate_pitting(workspace, surface_threshold, mean_radius, deviation_radius
         :Example:
         >>> import pumapy as puma
         >>> shape = (200, 200, 200)  # size of the domain, in voxels.
-        >>> w = 0.08  # value of w in the equations above
-        >>> q = 0.2  # value of q in the equations above
+        >>> w = 0.08  # TPMS parameters, see generate_tpms
+        >>> q = 0.2
         >>> ws_eq0 = puma.generate_tpms(shape, w, q, equation=0, segmented=False)
         Generating TPMS ...
         >>> surface_threshold = 128 # threshold value at which the solid starts. Void phase is contained in (0,surface_threshold-1)
@@ -162,10 +166,12 @@ class GeneratorPits:
             raise Exception("Error, workspace must be passed")
         if not (isinstance(self._surface_threshold, float) or isinstance(self._surface_threshold, int)):
             raise Exception("Error, surface_threshold must be a float/int")
-        if not (isinstance(self._mean_radius, float) or isinstance(self._mean_radius, int)):
-            raise Exception("Error, mean_radius must be a float/int")
-        if not (isinstance(self._deviation_radius, float) or isinstance(self._deviation_radius, int)):
-            raise Exception("Error, deviation_radius must be a float/int")
+        if not isinstance(self._mean_radius, numbers.Integral) or isinstance(self._mean_radius, bool):
+            raise Exception("Error, mean_radius must be an integer number of voxels")
+        if not isinstance(self._deviation_radius, numbers.Integral) or isinstance(self._deviation_radius, bool):
+            raise Exception("Error, deviation_radius must be an integer number of voxels")
+        # the radii size buffers and are negated: numpy integers could wrap or promote to float there
+        self._mean_radius, self._deviation_radius = int(self._mean_radius), int(self._deviation_radius)
         if not (isinstance(self._volume_fraction_removed, float)):
             raise Exception("Error, volume_fraction must be a float")
         if self._surface_threshold <= 0:

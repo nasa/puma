@@ -123,9 +123,11 @@ def compute_radiation_axial(workspace, void_cutoff, direction, sources_number,
             standard deviation, and the 1-D length-N array of ray distances in
             voxel units (with np.inf for sources whose slice never hits a solid
             voxel). N equals sources_number unless the void phase has fewer
-            voxels, in which case it falls back to all of them. A direction
-            along which no sampled ray hits solid returns beta = 0 with zero
-            standard deviation and a warning (and saves no plot). Distances
+            voxels, in which case it falls back to all of them. Rays that never
+            hit solid are excluded from the fit with a warning, so beta is
+            conditional on a hit. A direction along which no sampled ray hits
+            solid returns beta = 0 with zero standard deviation and a warning
+            (and saves no plot). Distances
             count whole voxels from the source voxel; the spherical solver
             measures per-axis projections from voxel centers instead, so the
             two betas are different conventions and not directly
@@ -134,9 +136,9 @@ def compute_radiation_axial(workspace, void_cutoff, direction, sources_number,
 
         :Example:
         >>> import pumapy as puma
-        >>> ws = puma.import_3Dtiff(puma.path_to_example_file("200_fiberform.tif"), 0.65e-6)
-        Importing ...
-        >>> beta_x, beta_x_std, _ = puma.experimental.compute_radiation_axial(ws, (0, 89), 'x', 1000)
+        >>> ws = puma.Workspace.from_shape((10, 10, 10))
+        >>> ws[5, :, :] = 1  # a solid plane that every ray along x hits
+        >>> beta_x, beta_x_std, _ = puma.experimental.compute_radiation_axial(ws, (0, 0), 'x', 20, random_seed=0)
     """
     _validate_bin_density(bin_density)
     solver = AxialRadiationSolver(

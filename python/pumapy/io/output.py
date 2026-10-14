@@ -25,9 +25,11 @@ from pumapy.io.input import io_logs
 def export_vti(filename, dict_data, voxel_length=None):
     """ Export either a puma.Workspace or numpy array to vti
 
-        :param filename: filepath and name
+        :param filename: filepath and name (.vti is added if missing)
         :type filename: string
-        :param dict_data: dictionary setup as {"name1": data1, "name2": data2 ...} containing either Workspaces or ndarrays
+        :param dict_data: dictionary setup as {"name1": data1, "name2": data2 ...} containing either Workspaces or
+            ndarrays, all of one shape, saved as cell data (a Workspace's orientation as "<name>_orient"); a single
+            Workspace or ndarray is saved under the name "data"
         :type dict_data: dict or Workspace or np.ndarray
         :param voxel_length: spacing of the output grid; if None, the voxel length shared by the Workspaces in
             dict_data (1 if it holds only ndarrays)
@@ -113,7 +115,8 @@ def export_3Dtiff(filename, ws_or_nparray, to8bit=True):
         :type filename: string
         :param ws_or_nparray: to be exported
         :type ws_or_nparray: Workspace or ndarray
-        :param to8bit: if True, it converts the image to 8bit, otherwise 16bit is exported
+        :param to8bit: if True, it converts the image to 8bit (data with a maximum above 255 is scaled by
+            255/max, with a warning), otherwise 16bit is exported
         :type to8bit: bool
 
         :Example:
@@ -160,16 +163,16 @@ def export_3Dtiff(filename, ws_or_nparray, to8bit=True):
 def export_bin(filename, ws):
     """ Export a puma.Workspace to binary (.pumapy extension)
 
-        :param filename: filepath and name
+        :param filename: filepath and name (.pumapy is added if missing)
         :type filename: string
         :param ws: to be exported
-        :type: pumapy.Workspace
+        :type ws: pumapy.Workspace
 
         :Example:
         >>> import pumapy as puma
         >>> ws_binary = puma.import_bin(puma.path_to_example_file("fibers_with_orientation.pumapy"), trusted=True)
         Importing ...
-        >>> puma.export_bin("fibers_with_orientation.vti", ws_binary)
+        >>> puma.export_bin("fibers_with_orientation.pumapy", ws_binary)
         Exporting ...
     """
 
@@ -205,6 +208,8 @@ def export_stl(filename, ws, cutoff, flag_closed_edges=True, flag_gaussian=False
         :type flag_closed_edges: bool
         :param flag_gaussian: apply Gaussian filter before creating surface
         :type flag_gaussian: bool
+        :param binary: write a binary STL (True) or an ASCII one (False)
+        :type binary: bool
 
         :Example:
         >>> import pumapy as puma
@@ -239,15 +244,15 @@ def export_for_chfem(filename, ws, analysis, solver=0, export_nf=True, export_js
 
         :param filename: filepath and name
         :type filename: string
-        :param ws: to be exported
+        :param ws: to be exported, with material IDs in 0-255
         :type ws: pumapy.Workspace
-        :param type_of_analysis: 0 = conductivity, 1 = elasticity, 2 = permeability
-        :type type_of_analysis: int
-        :param type_of_solver:  0 = pcg (default), 1 = cg, 2 = minres
-        :type type_of_solver: int
+        :param analysis: 0 = conductivity, 1 = elasticity, 2 = permeability
+        :type analysis: int
+        :param solver: 0 = pcg (default), 1 = cg, 2 = minres
+        :type solver: int
         :param export_nf: export .nf file with simulations inputs for CHFEM_GPU
         :type export_nf: bool
-        :param export_json: export .json file with simulations inputs for CHFPACK
+        :param export_json: export .json file with simulations inputs for CHPACK
         :type export_json: bool
         :param tol: solver tolerance for simulation
         :type tol: float
@@ -328,9 +333,11 @@ def export_for_chfem(filename, ws, analysis, solver=0, export_nf=True, export_js
 
 
 def export_sparta_implicit_surfaces(filename, ws):
-    """ Export a puma.Workspace to binary (.pumapy extension)
+    """ Export a puma.Workspace to SPARTA implicit surfaces (.pumapy.isurf extension): one byte per voxel, with
+        the boundary voxels written as 0, so interior values must be in 0-255. A workspace with one z slice is
+        written as 2D.
 
-        :param filename: filepath and name
+        :param filename: filepath and name (.pumapy.isurf is added if missing)
         :type filename: string
         :param ws: to be exported
         :type ws: pumapy.Workspace

@@ -85,6 +85,10 @@ def filter_gaussian(ws, sigma=1, apply_on_orientation=False):
 def filter_edt(ws, cutoff):
     """ 3D Exact euclidean distance transform.
 
+        Replaces ws.matrix with the float64 distance, in voxels, from each voxel inside the cutoff range to the
+        nearest voxel outside it (0 outside). The result is not a uint16 domain: round or threshold it before
+        using it as one.
+
         :param ws: input workspace
         :type ws: Workspace
         :param cutoff: cutoff to binarize image
@@ -138,9 +142,10 @@ def filter_erode(ws, cutoff, size=5):
 
         :param ws: input workspace
         :type ws: Workspace
-        :param cutoff: cutoff to binarize image
+        :param cutoff: cutoff to binarize image: the workspace is first binarized in place (cutoff range to 1,
+            the rest to 0), so the result is a 0/1 domain
         :type cutoff: (int, int)
-        :param size: size of the spherical windows used
+        :param size: radius in voxels of the spherical structuring element (a ball of diameter 2 * size + 1)
         :type size: int
 
         :Example:
@@ -168,9 +173,10 @@ def filter_dilate(ws, cutoff, size=5):
 
         :param ws: input workspace
         :type ws: Workspace
-        :param cutoff: cutoff to binarize image
+        :param cutoff: cutoff to binarize image: the workspace is first binarized in place (cutoff range to 1,
+            the rest to 0), so the result is a 0/1 domain
         :type cutoff: (int, int)
-        :param size: size of the spherical windows used
+        :param size: radius in voxels of the spherical structuring element (a ball of diameter 2 * size + 1)
         :type size: int
 
         :Example:
@@ -198,9 +204,10 @@ def filter_opening(ws, cutoff, size=5):
 
         :param ws: input workspace
         :type ws: Workspace
-        :param cutoff: cutoff to binarize image
+        :param cutoff: cutoff to binarize image: the workspace is first binarized in place (cutoff range to 1,
+            the rest to 0), so the result is a 0/1 domain
         :type cutoff: (int, int)
-        :param size: size of the spherical windows used
+        :param size: radius in voxels of the spherical structuring element (a ball of diameter 2 * size + 1)
         :type size: int
 
         :Example:
@@ -230,9 +237,10 @@ def filter_closing(ws, cutoff, size=5):
 
         :param ws: input workspace
         :type ws: Workspace
-        :param cutoff: cutoff to binarize image
+        :param cutoff: cutoff to binarize image: the workspace is first binarized in place (cutoff range to 1,
+            the rest to 0), so the result is a 0/1 domain
         :type cutoff: (int, int)
-        :param size: size of the spherical windows used
+        :param size: radius in voxels of the spherical structuring element (a ball of diameter 2 * size + 1)
         :type size: int
 
         :Example:

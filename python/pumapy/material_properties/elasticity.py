@@ -10,7 +10,7 @@ import pyvista as pv
 
 def compute_elasticity(workspace, elast_map, direction, side_bc='p', tolerance=1e-5, maxiter=100000,
                        solver_type=None, display_iter=True, method="fv", matrix_free=True):
-    """ Compute the effective elasticity coefficient
+    """ Compute one column of the effective elasticity tensor
 
         :param workspace: domain
         :type workspace: pumapy.Workspace
@@ -42,13 +42,20 @@ def compute_elasticity(workspace, elast_map, direction, side_bc='p', tolerance=1
         :type display_iter: bool
         :param method: whether to use finite volume solver ('fv', i.e. mpsa) or finite element Q1-Q1 EBE solver ('fe').
             Prefer 'fe' for through-layer shear on high-contrast layered media and for per-voxel
-            varying orientations
+            varying orientations. For large domains 'fe' (matrix-free by default) is the low-memory choice:
+            the estimated additional peak memory at 300^3 is 26 GB, against 221 GB for 'fv'
         :type method: string
         :param matrix_free: if True, then use matrix-free method if possible (only available for fe solver when
             the solver type is not 'direct')
         :type matrix_free: bool
-        :return: elasticity, displacement field, direct stresses (sigma xx, yy, zz), shear stresses (tau yz, xz, xy)
+        :return: elasticity column, displacement field, direct stresses (sigma xx, yy, zz), shear stresses
+            (tau yz, xz, xy)
         :rtype: ((float, float, float, float, float, float), numpy.ndarray, numpy.ndarray, numpy.ndarray)
+
+        The returned column is column (x, y, z, yz, xz, xy) of the 6x6 tensor in Voigt order. Assembled from
+        the six directions, the tensor follows ElasticityMap's convention: engineering Voigt entries except the
+        shear diagonal C44, C55 and C66, which holds 2G (halve those three entries to compare with codes that
+        store G); get_E_nu_from_elasticity takes it as is.
 
         Both methods return the total displacement (affine ramp plus
         periodic fluctuation) and engineering stresses for a unit
@@ -60,13 +67,16 @@ def compute_elasticity(workspace, elast_map, direction, side_bc='p', tolerance=1
         invariant. Values in zero-stiffness cells are nonphysical, and
         the FE 'direct' solve can hit a singular factorization; prefer
         the default 'cg'. The method='fv' tensor can be mildly
-        asymmetric on heterogeneous media and must not be symmetrized.
-        Void-like phases need a small nonzero stiffness (about 1e-5 of
+        asymmetric on heterogeneous media and must not be symmetrized;
+        on media with shear-shear couplings (oriented fibers, fully
+        anisotropic phases) it also changes slightly, of order 1e-3 of
+        the largest entry, when the image axes are relabeled. method='fe'
+        shows neither effect. Void-like phases need a small nonzero stiffness (about 1e-5 of
         the solid).
 
         :Example:
         >>> import pumapy as puma
-        >>> ws = puma.Workspace.from_shape_value((20, 20, 20), 1)
+        >>> ws = puma.Workspace.from_shape_value((10, 10, 10), 1)
         >>> ws[int(ws.matrix.shape[0] / 2):] = 2
         >>> elast_map = puma.experimental.ElasticityMap()
         >>> elast_map.add_isotropic_material((1, 1), 200, 0.3)
@@ -86,9 +96,9 @@ def compute_elasticity(workspace, elast_map, direction, side_bc='p', tolerance=1
         Approximate memory requirement for simulation: ...
         >>> coeffs = puma.experimental.get_E_nu_from_elasticity(C)
         E1 ...
-        >>> #puma.plot_elasticity_fields(ws, u, s, t)  # to visualize fields
-        >>> #puma.warp_elasticity_fields(ws, u, s, t, 5)  # to visualize fields
-        >>> #puma.export_elasticity_fields_vti("path/to/folder", ws, u, s, t)  # to export fields
+        >>> # puma.experimental.plot_elasticity_fields(ws, u, s, t)  # to visualize fields
+        >>> # puma.experimental.warp_elasticity_fields(ws, u, s, t, 5)  # to visualize fields
+        >>> # puma.experimental.export_elasticity_fields_vti("path/to/folder/fields", ws, u, s, t)  # to export fields
         >>> C1, u, s, t = puma.experimental.compute_elasticity(ws, elast_map, direction='x', solver_type='direct', method='fe')  # finite element solver
         Approximate memory requirement for simulation: ...
     """
@@ -175,7 +185,7 @@ def compute_stress_analysis(workspace, elast_map, prescribed_bc, side_bc='p', to
         >>> bc.xfaces[1, :, :, 2] = 0
         >>> u, s, t = puma.experimental.compute_stress_analysis(ws, elast_map, bc)
         Approximate memory requirement for simulation: ...
-        >>> # puma.warp_elasticity_fields(ws[:, 1:-1, 1:-1], u[:, 1:-1, 1:-1], s[:, 1:-1, 1:-1], t[:, 1:-1, 1:-1], 20, show_original=0., show_edges=True)  # to visualize
+        >>> # puma.experimental.warp_elasticity_fields(ws[:, 1:-1, 1:-1], u[:, 1:-1, 1:-1], s[:, 1:-1, 1:-1], t[:, 1:-1, 1:-1], 20, show_original=0., show_edges=True)  # to visualize
     """
     if not isinstance(workspace, Workspace):
         raise Exception("Workspace must be a puma.Workspace.")
@@ -192,9 +202,9 @@ def compute_stress_analysis(workspace, elast_map, prescribed_bc, side_bc='p', to
 
 
 def export_elasticity_fields_vti(filepath, workspace, u, s, t):
-    """ Export conductivity fields, as output by the conductivity function
+    """ Export elasticity fields, as output by the elasticity functions
 
-        :param filepath:
+        :param filepath: path of the .vti file to write (the extension is added if missing)
         :type filepath: string
         :param workspace: domain
         :type workspace: puma.Workspace or numpy.ndarray
@@ -212,7 +222,8 @@ def get_E_nu_from_elasticity(C):
     """ Compute Young's moduli E1, E2, E3, Shear moduli G23, G13, G12, and Poisson's ratios nu23, nu13, nu12
         for an orthotropic material from its symmetric elastic stiffness tensor
 
-        :param C: 6x6 elasticity tensor
+        :param C: 6x6 elasticity tensor in PuMA's convention (shear diagonal storing 2G, as assembled from
+            compute_elasticity; see ElasticityMap)
         :type C: np.ndarray
         :return: Young's moduli E1, E2, E3, Shear moduli G23, G13, G12, and Poisson's ratios nu23, nu13, nu12
         :rtype: (float, float, float, float, float, float, float, float, float)
@@ -259,8 +270,8 @@ def warp_elasticity_fields(workspace, u, s, t, scale_factor=1, show_original=0.,
         :param rm_id: remove a phase of the material from warped mesh (only works for 2D slice)
         :type rm_id: float or None
         :param show_axes: show the axes and side dimensions
-        :type show_axes: float
-        :param notebook: plotting interactively in a jupyter notebook (overwrites show_grid to False)
+        :type show_axes: bool
+        :param notebook: plotting interactively in a jupyter notebook
         :type notebook: bool
     """
 
@@ -347,7 +358,7 @@ def plot_elasticity_fields(workspace, u, s, t, show_cbar=True, show_edges=False,
         :type xy_view: bool
         :param rm_id: remove a phase of the material from thresholded mesh
         :type rm_id: float or None
-        :param notebook: plotting interactively in a jupyter notebook (overwrites show_grid to False)
+        :param notebook: plotting interactively in a jupyter notebook
         :type notebook: bool
     """
 

@@ -12,7 +12,8 @@ def compute_surface_area(workspace, cutoff, flag_gaussian=False):
         :type cutoff: (int, int)
         :param flag_gaussian: apply Gaussian filter before generating surface
         :type flag_gaussian: bool
-        :return: area, specific_area
+        :return: area in physical units (voxel_length^2) and specific area, i.e. the area divided by the volume
+            (len_x - 1) (len_y - 1) (len_z - 1) voxel_length^3 spanned by the voxel centers
         :rtype: (float, float)
 
         :Example:
