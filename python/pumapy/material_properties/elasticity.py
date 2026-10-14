@@ -40,7 +40,7 @@ def compute_elasticity(workspace, elast_map, direction, side_bc='p', tolerance=1
         :type solver_type: string
         :param display_iter: display iterations and residual
         :type display_iter: bool
-        :param method: whether to use finite volume solver ('fv', i.e. mpsa) or finite element Q1-Q1 EBE solver ('fe').
+        :param method: whether to use finite volume solver ('fv', i.e. mpsa) or finite element Q1 EBE solver ('fe').
             Prefer 'fe' for through-layer shear on high-contrast layered media and for per-voxel
             varying orientations. For large domains 'fe' (matrix-free by default) is the low-memory choice:
             the estimated additional peak memory at 300^3 is 26 GB, against 221 GB for 'fv'
@@ -122,7 +122,7 @@ def compute_elasticity(workspace, elast_map, direction, side_bc='p', tolerance=1
                             "(side_bc='p'). Use method='fv' for symmetric BCs.")
         solver = ElasticityFE(workspace, elast_map, direction, tolerance, maxiter, solver_type, display_iter, matrix_free)
     else:
-        raise Exception("The method can only be set as 'fv' (i.e. MPSA finite volume) or 'fe' (i.e. Q1-Q1 EBE finite element)")
+        raise Exception("The method can only be set as 'fv' (i.e. MPSA finite volume) or 'fe' (i.e. Q1 EBE finite element)")
 
     solver.error_check()
 

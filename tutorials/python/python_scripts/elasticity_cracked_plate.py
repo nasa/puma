@@ -1,4 +1,3 @@
-import numpy as np
 import pumapy as puma
 import os
 
@@ -47,7 +46,7 @@ bc.xfaces[1, :, :, 2] = 0
 u, s, t = puma.experimental.compute_stress_analysis(ws, elast_map, bc, side_bc='s', solver_type="bicgstab")
 
 u[ws.matrix == 0] = 0  # set air to zero
-puma.experimental.warp_elasticity_fields(ws[:, 1:-1, 2:3], u[:, 1:-1, 2:3], s[:, 1:-1, 2:3], t[:, 1:-1, 2:3], 20, show_original=0., show_edges=False, xy_view=True, rm_id=0)
+puma.experimental.warp_elasticity_fields(ws[:, 1:-1, 2:3], u[:, 1:-1, 2:3], s[:, 1:-1, 2:3], t[:, 1:-1, 2:3], 20, show_original=0., show_edges=False, xy_view=True, rm_id=0, notebook=notebook)
 
 puma.experimental.export_elasticity_fields_vti(os.path.join(export_path, export_name), ws, u, s, t)
 

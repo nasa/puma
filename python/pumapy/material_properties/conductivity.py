@@ -60,7 +60,7 @@ def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', pr
         :type display_iter: bool
         :param method: whether to use finite volume solver ('fv', either isotropic solver if IsotropicConductivityMap
             is passed, or mpfa if AnisotropicConductivityMap), mpfa for either map ('fv-mpfa') or finite element
-            Q1-Q1 EBE solver ('fe'). For large domains with anisotropic or oriented materials 'fe' (matrix-free by
+            Q1 EBE solver ('fe'). For large domains with anisotropic or oriented materials 'fe' (matrix-free by
             default) is the low-memory choice: the estimated additional peak memory at 300^3 is 8.9 GB, against
             25 GB for mpfa
         :type method: string
@@ -141,7 +141,7 @@ def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', pr
         solver = ConductivityFE(workspace, cond_map, direction, tolerance, maxiter, solver_type, display_iter, matrix_free)
     else:
         raise Exception("The method can only be set as 'fv' (finite volume, isotropic or MPFA based on map type), "
-                        "'fv-mpfa' (force MPFA), or 'fe' (Q1-Q1 EBE finite element).")
+                        "'fv-mpfa' (force MPFA), or 'fe' (Q1 EBE finite element).")
 
     solver.error_check()
 
@@ -199,7 +199,7 @@ def compute_electrical_conductivity(workspace, cond_map, direction, side_bc='p',
         :type display_iter: bool
         :param method: whether to use finite volume solver ('fv', either isotropic solver if IsotropicConductivityMap
             is passed, or mpfa if AnisotropicConductivityMap), mpfa for either map ('fv-mpfa') or finite element
-            Q1-Q1 EBE solver ('fe'). For large domains with anisotropic or oriented materials 'fe' (matrix-free by
+            Q1 EBE solver ('fe'). For large domains with anisotropic or oriented materials 'fe' (matrix-free by
             default) is the low-memory choice: the estimated additional peak memory at 300^3 is 8.9 GB, against
             25 GB for mpfa
         :type method: string

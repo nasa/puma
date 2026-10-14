@@ -1,6 +1,4 @@
-import numpy as np
 import pumapy as puma
-import os
 
 # The objective of this notebook is to familiarize new users with the main datastructures that stand at the basis of the
 # PuMA project, and outline the functions to compute material properties (please refer to these papers
@@ -8,21 +6,20 @@ import os
 # [2](https://www.sciencedirect.com/science/article/pii/S235271102100090X)) for more details on the software).
 
 notebook = False  # when running locally, actually open pyvista window
-export_path = "out"  # CHANGE THIS PATH
-if not os.path.exists(export_path):
-    os.makedirs(export_path)
 
 # ## Tutorial: Generating Triply Periodic Minimal Surfaces
 # In this tutorial we demonstrate how to generate a TPMS microstructure 
 
 # We generate the TPMS structure. There are three different equations that can be used in the TPMS generator:
-# Equation 0: grayscale value = q + sin(wx)*sin(wy)*sin(wz) + sin(wx)*cos(wy)*cos(wz) + cos(wx)*sin(wy)*cos(wz) + cos(wx)*cos(wy)*sin(wz)
-# Equation 1: grayscale value = q + cos(wx)*sin(wy) + cos(wy)*sin(wz) + cos(wz)*sin(wx)
-# Equation 2: grayscale value = q + cos(wx) + cos(wy) + cos(wz)
-# 
-# The values of w and q can either be provided as single values, or as a tuple. If a tuple is used, then the first and
-# second values will be the minimum and maximum values for q and w, and the value will vary linearly between the two along the z-axis.
-# 
+#
+# - Equation 0, Schwarz D (diamond): q + sin(wx)*sin(wy)*sin(wz) + sin(wx)*cos(wy)*cos(wz) + cos(wx)*sin(wy)*cos(wz) + cos(wx)*cos(wy)*sin(wz)
+# - Equation 1, Schoen G (gyroid): q + cos(wx)*sin(wy) + cos(wy)*sin(wz) + cos(wz)*sin(wx)
+# - Equation 2, Schwarz P (primitive): q + cos(wx) + cos(wy) + cos(wz)
+#
+# where x, y and z are the voxel indices. The field is then clipped to [0.8, 1.2] and rescaled to grayscales 0-255.
+# The values of w and q can either be provided as single values, or as a tuple. If a tuple is used, then the two values
+# apply to the first and the last slice along the z-axis, and the value varies linearly between them.
+#
 # The value of w controls the pore diameter and the value of q controls the porosity
 
 size = (400, 400, 400)  # size of the domain, in voxels. 

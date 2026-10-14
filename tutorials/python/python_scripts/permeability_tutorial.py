@@ -1,7 +1,6 @@
 import numpy as np
 import pumapy as puma
 import pyvista as pv
-import os
 
 # The objective of this notebook is to familiarize new users with the main datastructures that stand at the basis of the
 # PuMA project, and outline the functions to compute material properties (please refer to these papers
@@ -9,9 +8,6 @@ import os
 # [2](https://www.sciencedirect.com/science/article/pii/S235271102100090X)) for more details on the software).
 
 notebook = False  # when running locally, actually open pyvista window
-export_path = "out"  # CHANGE THIS PATH
-if not os.path.exists(export_path):
-    os.makedirs(export_path)
 
 # ## Tutorial
 # 
@@ -28,25 +24,30 @@ if not os.path.exists(export_path):
 # <font size="3">**Important notes on the use of the compute_permeability function:**</font>
 # 
 # 
-# The permeability is one of the most advanced material property computations in PuMA and it requires significant
-# resources in terms of memory and runtime. For this reason, several solver types and options are available to the
-# user in order to tailor the use of this function to the specific requirement. Three different solver types can be
-# used: a direct sparse solver (solver_type='direct'), which requires the assembly of a big sparse A matrix; and two
-# iterative solver options (MINimum RESidual, solver_type='minres', and the Conjugate Gradient, solver_type='cg').
-# The direct solver is more accurate, since it finds a correct solution to the inversion of the sparse A matrix, but
-# it requires the most memory, so it can only be run on small domains (e.g. up to $100^3$ voxels). The benefit of this
-# solver is the non-approximate solution it gives, as well as the fact that the solver does not need to be called three
-# times for the three directions, since it finds the correct $A^{-1}$ that can be multiplied with the three $b$ forcing
-# vectors to find the velocity solution directly. On the other hand, the iterative solvers are what needs to be used
-# for production runs on larger domains. For the iterative solvers, a crucial flag is the matrix_free parameter,
-# which tells the solver whether to assemble a large A sparse matrix (matrix_free=False) or to create a LinearOperator
-# instead, which computes the matrix-vector operation directly. The former is faster, but it requires significantly more
-# memory, whereas the second one is much lighter in the memory requirement, but it needs to compute more operations at
-# each iteration. Finally, a Jacobi preconditioner is also available only for the cg solver, which requires slightly
-# more memory, but it significantly reduces the number of iterations. The preconditioner is not available to the minres
-# solver because it leads to asymmetries in the A sparse matrix. For very large runs where only the effective permeability
-# coefficient is needed, it is recommended to use the following set of options to minimize the memory: solver_type='minres',
+# The permeability is one of the most demanding material property computations in PuMA, both in memory and in runtime
+# (every solver prints an estimate of its memory requirement before starting). For this reason, several solver types
+# and options are available to tailor the use of this function to the specific requirement. Three different solver
+# types can be used: a direct sparse solver (solver_type='direct') and two iterative solvers, the MINimum RESidual
+# (solver_type='minres', the default) and the Conjugate Gradient (solver_type='cg'). The system solved is symmetric but
+# indefinite: minres stops on its own backward error estimate, so the true residual can exceed the requested tolerance
+# (a warning reports large discrepancies), whereas cg carries no convergence guarantee on this system, but it has been
+# measured accurate and stable. The direct solver solves the discretized system by sparse factorization, and it does
+# not need to be called three times for the three directions, since the factorization of the sparse A matrix is reused
+# for the three $b$ forcing vectors. However, the factorization needs far more memory than the assembly of A alone
+# (which already needs about 9 GB at $64^3$ for a sample with 89% porosity), so it is only practical on small domains,
+# such as the 2D array of cylinders below. The iterative solvers are what needs to be used for production runs on
+# larger domains. For them, a crucial flag is the matrix_free parameter, which tells the solver whether to assemble the
+# large A sparse matrix (matrix_free=False) or to apply the matrix-vector operation element by element instead
+# (matrix_free=True, the default). The assembled route is usually faster, but it requires far more memory: about 9 GB
+# against 0.3 GB at $64^3$ with minres, for a sample with 89% porosity (the memory grows with the fluid fraction).
+# Finally, the Jacobi preconditioner of the system can be applied with precondition=True. This preconditioner is
+# indefinite, whereas minres requires a positive definite one, so with minres it is skipped with a warning; with cg it
+# carries no theoretical guarantee, but it has been measured stable and up to about twice as fast on tight media. For
+# very large runs where only the effective permeability is needed, the following options minimize the memory:
 # matrix_free=True, precondition=False, output_fields=False.
+#
+# Note also that the accuracy of the voxel-based discretization is first order: narrow channels and throats need to be
+# resolved by several voxels (a channel 10 voxels wide measures about 17% below its analytical permeability).
 
 # ### Transverse flow through a square array of cylinders
 # 
@@ -71,13 +72,17 @@ print(f"Domain solid VF: {puma.compute_volume_fraction(ws, (1, 1))}")
 
 puma.render_volume(ws, (1, 1), solid_color=(255,255,255), style='edges', notebook=notebook)
 
-# Finally, we can compute the exact numerical permeability in the three directions using a sparse direct solver by running:
+# Finally, we can compute the numerical permeability in the three directions using the sparse direct solver by running:
 
 keff, (u_x, u_y, u_z) = puma.compute_permeability(ws, (1, 1), solver_type='direct')
+print(f"Numerical diagonal permeability (x, y): {keff[0, 0]}, {keff[1, 1]}")
+print(f"Difference from the analytical solution: {(keff[0, 0] - keff_analytical) / keff_analytical * 100.:.1f}%")
 
+# The remaining difference comes from the voxel discretization of the cylinders (see the note on accuracy above).
+#
 # We can also visualize the output velocity fields as:
 
-p = pv.Plotter(shape=(1, 2))
+p = pv.Plotter(shape=(1, 2), notebook=notebook)
 ws.voxel_length = 1  # the voxel_length is converted to 1 for plotting the workspace together with the velocity
 p.subplot(0, 0)
 p.add_text("Body force in x, velocity")
@@ -92,38 +97,44 @@ p.show()
 # ### Flow through artificial fibers with variable orientation
 # 
 # In this section, we are going to showcase how to compute the permeability of a couple of artificial fiber samples.
-# We set the orientation of the first one to be completely random, whereas we align the fibers of the second one with the XZ plane.
+# We set the orientation of the first one to be completely random, whereas we align the fibers of the second one with
+# the XZ plane, i.e. a transverse isotropic sample whose fibers are all orthogonal to the y axis (see the generation
+# tutorial).
 # 
 # This is how we can generate them:
 
-ws1 = puma.generate_random_fibers(shape=(50, 50, 50), radius=2, porosity=0.7, phi=90, theta=90, length=200, max_iter=6)
-ws2 = puma.generate_random_fibers(shape=(50, 50, 50), radius=2, porosity=0.7, phi=0, theta=90, length=200, max_iter=6)
+ws1 = puma.generate_random_fibers_isotropic(shape=(50, 50, 50), radius=2, porosity=0.7, length=200, max_iter=6)
+ws2 = puma.generate_random_fibers_transverseisotropic(shape=(50, 50, 50), radius=2, porosity=0.7, direction='y',
+                                                      variation=0, length=200, max_iter=6)
 
-p = pv.Plotter(shape=(1, 2))
+p = pv.Plotter(shape=(1, 2), notebook=notebook)
 p.subplot(0, 0)
 p.add_text("Random orientation")
 puma.render_volume(ws1, (1, ws1.max()), solid_color=None, cmap='jet', style='surface', add_to_plot=p, plot_directly=False, notebook=notebook)
 p.subplot(0, 1)
-p.add_text("Preferentially aligned with XZ plane")
+p.add_text("Aligned with the XZ plane")
 puma.render_volume(ws2, (1, ws2.max()), solid_color=None, cmap='jet', style='surface', add_to_plot=p, plot_directly=False, notebook=notebook)
 p.show()
 
-# Now, we compute their permeabilities using the minres iterative solver due to the significantly larger sparse system to
-# solve (refer to the first permeability section or to the documentation for more specs on the solver types and options):
+# Now, we compute their permeabilities using the minres iterative solver, since the sparse system is significantly
+# larger. At this size, we assemble the sparse A matrix (matrix_free=False) to make the solve faster (refer to the
+# notes at the beginning of this tutorial or to the documentation for more specs on the solver types and options):
 
 keff1, (u_x1, u_y1, u_z1) = puma.compute_permeability(ws1, (1, ws1.max()), tol=1e-8, maxiter=10000, solver_type='minres', matrix_free=False)
 keff2, (u_x2, u_y2, u_z2) = puma.compute_permeability(ws2, (1, ws2.max()), tol=1e-8, maxiter=10000, solver_type='minres', matrix_free=False)
 
-# As you can see, the diagonal permeabilities in the first case are similar to each other, whereas the permeability in z
-# direction for the second sample is significatly lower than in the other two directions, which is a direct cause of the
-# fiber orientation.
-# 
-# We can now visualize their output velocity fields (normalized by the voxel_length) in Z as:
+print("Porosity of the two samples:", ws1.porosity(), ws2.porosity())
+print("Diagonal permeabilities, random orientation:", np.diag(keff1))
+print("Diagonal permeabilities, aligned with the XZ plane:", np.diag(keff2))
 
-# usually pyvista plots are interactive, but this multi-plot is too heavy
-pv.set_jupyter_backend('static')
+# As you can see, the diagonal permeabilities in the first case are similar to each other, whereas the permeability in
+# the y direction for the second sample, i.e. across the planes of the fibers, is significantly lower than in the other
+# two directions, which is a direct cause of the fiber orientation. Since the permeability also depends strongly on the
+# porosity, compare the directions within each sample rather than the values of the two samples.
+#
+# We can now visualize their output velocity fields as:
 
-p = pv.Plotter(shape=(2, 3), off_screen=True)
+p = pv.Plotter(shape=(2, 3), notebook=notebook)
 ws1.voxel_length = 1  # the voxel_length is converted to 1 for plotting the workspace together with the velocity
 ws2.voxel_length = 1
 p.subplot(0, 0)
@@ -139,7 +150,7 @@ p.add_text("u_z")
 puma.render_orientation(u_z1, add_to_plot=p, scale_factor=1e12, plot_directly=False)
 puma.render_volume(ws1, cutoff=(1, ws1.max()), cmap='jet', add_to_plot=p, plot_directly=False, notebook=notebook)
 p.subplot(1, 0)
-p.add_text("u_x for fibers with preferential orientation on XZ plane")
+p.add_text("u_x for fibers aligned with the XZ plane")
 puma.render_orientation(u_x2, add_to_plot=p, scale_factor=1e12, plot_directly=False)
 puma.render_volume(ws2, cutoff=(1, ws2.max()), cmap='jet', add_to_plot=p, plot_directly=False, notebook=notebook)
 p.subplot(1, 1)
@@ -151,40 +162,3 @@ p.add_text("u_z")
 puma.render_orientation(u_z2, add_to_plot=p, scale_factor=1e12, plot_directly=False)
 puma.render_volume(ws2, cutoff=(1, ws2.max()), cmap='jet', add_to_plot=p, plot_directly=False, notebook=notebook)
 p.show()
-
-pv.set_jupyter_backend('trame')  # to set pyvista plots back to interactive
-
-# usually pyvista plots are interactive, but this multi-plot is too heavy
-pv.set_jupyter_backend('static')
-
-p = pv.Plotter(shape=(2, 3), off_screen=True)
-ws1.voxel_length = 1  # the voxel_length is converted to 1 for plotting the workspace together with the velocity
-ws2.voxel_length = 1
-p.subplot(0, 0)
-p.add_text("u_x for fibers with random orientation")
-puma.render_orientation(u_x1, add_to_plot=p, scale_factor=1e12, plot_directly=False)
-puma.render_volume(ws1, cutoff=(1, ws1.max()), cmap='jet', add_to_plot=p, plot_directly=False, notebook=notebook)
-p.subplot(0, 1)
-p.add_text("u_y")
-puma.render_orientation(u_y1, add_to_plot=p, scale_factor=1e12, plot_directly=False)
-puma.render_volume(ws1, cutoff=(1, ws1.max()), cmap='jet', add_to_plot=p, plot_directly=False, notebook=notebook)
-p.subplot(0, 2)
-p.add_text("u_z")
-puma.render_orientation(u_z1, add_to_plot=p, scale_factor=1e12, plot_directly=False)
-puma.render_volume(ws1, cutoff=(1, ws1.max()), cmap='jet', add_to_plot=p, plot_directly=False, notebook=notebook)
-p.subplot(1, 0)
-p.add_text("u_x for fibers with preferential orientation on XZ plane")
-puma.render_orientation(u_x2, add_to_plot=p, scale_factor=1e12, plot_directly=False)
-puma.render_volume(ws2, cutoff=(1, ws2.max()), cmap='jet', add_to_plot=p, plot_directly=False, notebook=notebook)
-p.subplot(1, 1)
-p.add_text("u_y")
-puma.render_orientation(u_y2, add_to_plot=p, scale_factor=1e12, plot_directly=False)
-puma.render_volume(ws2, cutoff=(1, ws2.max()), cmap='jet', add_to_plot=p, plot_directly=False, notebook=notebook)
-p.subplot(1, 2)
-p.add_text("u_z")
-puma.render_orientation(u_z2, add_to_plot=p, scale_factor=1e12, plot_directly=False)
-puma.render_volume(ws2, cutoff=(1, ws2.max()), cmap='jet', add_to_plot=p, plot_directly=False, notebook=notebook)
-p.show()
-
-pv.set_jupyter_backend('trame')  # to set pyvista plots back to interactive
-

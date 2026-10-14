@@ -1,4 +1,3 @@
-import numpy as np
 import pumapy as puma
 import pyvista as pv
 import os
@@ -51,9 +50,10 @@ ws_unsegmented.voxel_length = 1.5e-6
 # ### Workspace import and export
 # Now we will give examples of input and output for the workspace class. 
 # 
-# PuMA import and export uses three different file types: 3D tiff, vti, and binary (extension is .pumapy)
-# 
-# The 3D tiff images only include the 3D matrix data for the grayscale values. vti and binary, however, includes all data
+# A workspace can be saved and loaded in three file types: 3D tiff, vti, and binary (extension is .pumapy). Other
+# formats are covered at the end of this tutorial.
+#
+# The 3D tiff images only include the 3D matrix data for the grayscale values. vti and binary, however, include all data
 # associated with the puma workspace class, including the matrix data, the orientation data (if used) and the voxel length.
 # 
 # 3D tiff images are often the exported data format for tomography imaging, so they are included in PuMA. If you have a
@@ -90,6 +90,10 @@ puma.export_vti(os.path.join(export_path, "fibers_with_orientation.vti"), ws_vtk
 # And that's it for exporting to vti!  Let's repeat the same steps for .pumapy and 3D tiffs.
 
 # ### Loading and exporting a .pumapy binary file
+#
+# The .pumapy format stores the whole workspace with Python's pickle module, which can execute code embedded in the file
+# while loading it. For this reason, import_bin only opens a file when trusted=True is passed, to confirm that it comes
+# from a trusted source (such as the example file below, or a file you exported yourself).
 
 ws_binary = puma.import_bin(puma.path_to_example_file("fibers_with_orientation.pumapy"), trusted=True)
 
@@ -105,7 +109,7 @@ p.add_text("Fiber orientation")
 puma.render_orientation(ws_binary, notebook=notebook, add_to_plot=p, plot_directly=False)
 p.show()
 
-puma.export_bin(os.path.join(export_path, "fibers_with_orientation.vti"), ws_binary)
+puma.export_bin(os.path.join(export_path, "fibers_with_orientation.pumapy"), ws_binary)
 
 
 # ### Loading and exporting a .tif stack
@@ -113,7 +117,7 @@ puma.export_bin(os.path.join(export_path, "fibers_with_orientation.vti"), ws_bin
 ws_tiff = puma.import_3Dtiff(puma.path_to_example_file("50_artfibers.tif"))
 
 print("Voxel Length: ", ws_tiff.voxel_length)
-print("Domain shape: ", ws_vtk.get_shape())
+print("Domain shape: ", ws_tiff.get_shape())
 
 puma.render_contour(ws_tiff, (128,255), notebook=notebook)
 
@@ -131,5 +135,14 @@ print("Voxel Length - no input set: ", ws_tiff.voxel_length)
 ws_tiff.voxel_length = 1.3e-6
 print("Voxel Length - manually changed: ", ws_tiff.voxel_length)
 
+# ### Other formats
+#
+# The surface of a material phase can be exported as a triangulated STL file, e.g. for CAD or meshing software:
+
+puma.export_stl(os.path.join(export_path, "50_artfibers"), ws_tiff, cutoff=(128, 255))
+
+# In addition, export_for_chfem writes the input files of the chfem solver, and import_scalar_field_from_chfem,
+# import_vector_field_from_chfem and import_stress_field_from_chfem read its results back, while woven materials are
+# created with TexGen and imported with export_weave_vtu and import_weave_vtu (see the generation tutorial).
 
 
