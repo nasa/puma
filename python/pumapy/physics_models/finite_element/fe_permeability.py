@@ -23,7 +23,7 @@ class Permeability(PropertySolver):
     def __init__(self, workspace, solid_cutoff, direction, tolerance, maxiter, solver_type, display_iter,
                  matrix_free, preconditioner, output_fields):
         # validate before any use: the workspace is copied by the base
-        # constructor and the cutoff is consumed by binarize_range below
+        # constructor and the cutoff is consumed by the binarization below
         if not isinstance(workspace, Workspace):
             raise Exception("Workspace must be a puma.Workspace.")
         if not (isinstance(solid_cutoff, tuple) and len(solid_cutoff) == 2
@@ -37,8 +37,9 @@ class Permeability(PropertySolver):
 
         self.solid_cutoff = solid_cutoff
 
-        self.ws = workspace.copy()
-        self.ws.binarize_range(self.solid_cutoff)
+        # binarize the solver's copy without logging into the caller's log
+        self.ws.matrix = np.where(np.logical_and(self.ws.matrix >= solid_cutoff[0], self.ws.matrix <= solid_cutoff[1]),
+                                  np.uint16(1), np.uint16(0))
         if solver_type == "direct" or matrix_free:
             self.ws.matrix = self.ws.matrix.swapaxes(1, 0)
 

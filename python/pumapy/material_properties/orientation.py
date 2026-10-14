@@ -103,6 +103,7 @@ def compute_orientation_st(ws, cutoff, sigma=0.7, rho=1.4, edt=False):
 class OrientationST:
     def __init__(self, ws, sigma, rho, cutoff, edt):
         self.ws = ws.copy()
+        self.ws.log = ws.log
         self.ws_in = ws
 
         self.sigma = sigma

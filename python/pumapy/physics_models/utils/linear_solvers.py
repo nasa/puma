@@ -14,6 +14,7 @@ class PropertySolver:
         self._validate_solver_type()
 
         self.ws = workspace.copy()
+        self.ws.log = workspace.log  # solver sections belong in the caller's log
         self.tolerance = tolerance
         self.maxiter = maxiter
 
