@@ -1,19 +1,13 @@
 name: sphinx_rtd
 channels:
   - conda-forge
-  - defaults
 dependencies:
   - pip
   - sphinx
   - sphinx_rtd_theme
   - nbsphinx
-  - nbsphinx-link
   - ipython
-  - breathe
-  - doxygen
-  - cython
   - numpy
   - pandoc
   - myst-parser
   - jinja2
-  - exhale

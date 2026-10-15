@@ -13,36 +13,50 @@ def compute_permeability(workspace, solid_cutoff, direction='xyz', tol=1e-8, max
                          display_iter=True, matrix_free=True, precondition=False, output_fields=True):
     """ Compute the permeability using first-order Q1-Q1 Finite Element solver and periodic BC on the sides.
 
-        Note: the iterative solvers have been observed to struggle converging for some cases. This is often
-        connected to having the preconditioner option as True.
+        Note: the FE permeability estimate carries first-order voxel-wall accuracy: narrow channels and throats
+        are under-resolved (a 10-voxel channel measures ~17% below its analytical value) and literature
+        comparisons at moderate resolution sit in the few-percent range. A blocked direction does not read zero:
+        leakage of order 0.1 voxel_length^2 (0.1 voxel^2) has been observed, independent of wall thickness and
+        domain size, so on tight media (k below about 1 voxel_length^2) a blocked direction can read comparable
+        to an open one. The pressure field is solved internally but not returned.
 
         :param workspace: domain
         :type workspace: pumapy.Workspace
         :param solid_cutoff: specify the solid phase
         :type solid_cutoff: (int, int)
-        :param direction: direction for solve ('xyz','x','y','z'). Note that if solver_type="direct", then the direction
-            is considered as "xyz" automatically because there is no need to invert the A sparse matrix multiple times
+        :param direction: direction for solve ('xyz','x','y','z', case-insensitive; any other value raises). Note that
+            if solver_type="direct", then the direction is considered as "xyz" automatically because there is no need
+            to invert the A sparse matrix multiple times
         :type direction: str
         :param tol: tolerance for iterative solver
         :type tol: float
         :param maxiter: maximum Iterations for solver
         :type maxiter: int
-        :param solver_type: solver type, options: 'minres' (default, only works if precondition=False), 'cg', 'direct'
+        :param solver_type: solver type, options: 'minres' (default; its stopping test is the backward error,
+            so the true residual can exceed tol on this system and a post-solve warning reports large
+            discrepancies), 'cg' (stops on the true relative residual; the system is symmetric indefinite so
+            CG carries no convergence guarantee, but it has been measured accurate and stable), 'direct'
+            (small domains)
         :type solver_type: string
         :param display_iter: display iteration in iterative solver
         :type display_iter: bool
         :param matrix_free: solve system using matrix-free method (True, recommended) or building the sparse A matrix (False)
         :type matrix_free: bool
-        :param precondition: solve system with Jacobi preconditioner (True) or without (False, default because
-            it reduces memory, but more iterations. The default minres iterative solver does not support this kind of preconditioner)
+        :param precondition: apply the Jacobi preconditioner of the saddle system (True) or not (False,
+            default). The preconditioner is indefinite: minres requires a symmetric positive definite one, so
+            minres+precondition warns and solves unpreconditioned; with cg it carries no theoretical guarantee
+            but has been measured stable and up to ~2x faster on tight media
         :type precondition: bool
-        :param output_fields: export velocity and pressure fields (True, default) or not (False, lower memory)
+        :param output_fields: export velocity fields (True, default) or not (False, lower memory)
         :type output_fields: bool
-        :return: effective permeability (3x3 matrix) and, if output_fields=True, the normalized velocity field for the corresponding
-            direction (arranged as tuple of numpy.ndarrays, i.e. (ux, uy, uz). If output_fields=False, then (None, None, None) is output
+        :return: effective permeability (3x3 matrix) and, if output_fields=True, the element-centred (X, Y, Z, 3)
+            velocity field of each loaded direction for a unit pressure gradient and viscosity (in voxel_length^2,
+            so its domain mean is the matching keff column), arranged as the tuple (ux, uy, uz); unloaded
+            directions, or all three if output_fields=False, are None
         :rtype: numpy.ndarray, (numpy.ndarray, numpy.ndarray, numpy.ndarray)
 
         :Example:
+
         >>> import pumapy as puma
         >>> import pyvista as pv
         >>> ws = puma.generate_random_fibers_transverseisotropic(shape=(50, 50, 50), radius=2, porosity=0.7, direction='x', variation=15, length=200, allow_intersect=True, segmented=True)

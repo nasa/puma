@@ -1,4 +1,5 @@
 import unittest
+from unittest import mock
 import numpy as np
 import pumapy as puma
 
@@ -22,6 +23,14 @@ class TestTortuosity(unittest.TestCase):
         self.ws_channel_z.matrix[[0, -1]] = 1
         self.ws_channel_z.matrix[:, [0, -1]] = 1
 
+    def test_channel_x_periodic_default(self):
+        # the public default side_bc='p' is the affine-periodic ensemble:
+        # the straight void channel stays exact with finite fields
+        n_eff, _, _, C = puma.compute_continuum_tortuosity(self.ws_channel_x, (0, 0), 'x',
+                                                           solver_type='direct', matrix_free=False)
+        np.testing.assert_array_almost_equal(n_eff[0], 1, decimal=8)
+        self.assertTrue(np.all(np.isfinite(C)))
+
     def test_channel_x(self):
         n_eff, _, _, _ = puma.compute_continuum_tortuosity(self.ws_channel_x, (0, 0), 'x', side_bc='s',
                                                            solver_type='direct', matrix_free=False)
@@ -29,16 +38,16 @@ class TestTortuosity(unittest.TestCase):
 
         n_eff, _, _, _ = puma.compute_continuum_tortuosity(self.ws_channel_x, (0, 0), 'y', side_bc='s',
                                                            solver_type='direct', matrix_free=False)
-        np.testing.assert_array_almost_equal(n_eff, [0, 0, 0], decimal=8)
+        np.testing.assert_array_equal(n_eff, [float('inf'), float('inf'), float('inf')])
 
         n_eff, _, _, _ = puma.compute_continuum_tortuosity(self.ws_channel_x, (0, 0), 'z', side_bc='s',
                                                            solver_type='direct', matrix_free=False)
-        np.testing.assert_array_almost_equal(n_eff, [0, 0, 0], decimal=8)
+        np.testing.assert_array_equal(n_eff, [float('inf'), float('inf'), float('inf')])
 
     def test_channel_y(self):
         n_eff, _, _, _ = puma.compute_continuum_tortuosity(self.ws_channel_y, (0, 0), 'x', side_bc='s',
                                                            solver_type='direct', matrix_free=False)
-        np.testing.assert_array_almost_equal(n_eff, [0, 0, 0], decimal=8)
+        np.testing.assert_array_equal(n_eff, [float('inf'), float('inf'), float('inf')])
 
         n_eff, _, _, _ = puma.compute_continuum_tortuosity(self.ws_channel_y, (0, 0), 'y', side_bc='s',
                                                            solver_type='direct', matrix_free=False)
@@ -46,16 +55,16 @@ class TestTortuosity(unittest.TestCase):
 
         n_eff, _, _, _ = puma.compute_continuum_tortuosity(self.ws_channel_y, (0, 0), 'z', side_bc='s',
                                                            solver_type='direct', matrix_free=False)
-        np.testing.assert_array_almost_equal(n_eff, [0, 0, 0], decimal=8)
+        np.testing.assert_array_equal(n_eff, [float('inf'), float('inf'), float('inf')])
 
     def test_channel_z(self):
         n_eff, _, _, _ = puma.compute_continuum_tortuosity(self.ws_channel_z, (0, 0), 'x', side_bc='s',
                                                            solver_type='direct', matrix_free=False)
-        np.testing.assert_array_almost_equal(n_eff, [0, 0, 0], decimal=8)
+        np.testing.assert_array_equal(n_eff, [float('inf'), float('inf'), float('inf')])
 
         n_eff, _, _, _ = puma.compute_continuum_tortuosity(self.ws_channel_z, (0, 0), 'y', side_bc='s',
                                                            solver_type='direct', matrix_free=False)
-        np.testing.assert_array_almost_equal(n_eff, [0, 0, 0], decimal=8)
+        np.testing.assert_array_equal(n_eff, [float('inf'), float('inf'), float('inf')])
 
         n_eff, _, _, _ = puma.compute_continuum_tortuosity(self.ws_channel_z, (0, 0), 'z', side_bc='s',
                                                            solver_type='direct', matrix_free=False)
@@ -97,3 +106,98 @@ class TestTortuosity(unittest.TestCase):
                                                                        solver_type='cg', matrix_free=False)
         np.testing.assert_array_almost_equal(n_eff_x, [1.3133487164843647, 51.124052632447885, -19.286810954243887], decimal=4)
         np.testing.assert_array_almost_equal(Deff_x, [0.6341499325704143, 0.0162909620250135, -0.043182877769470586], decimal=4)
+
+    def test_high_material_id(self):
+        # Solid ids above 32000 must be covered by the tortuosity property map.
+        ws = puma.Workspace.from_array(np.zeros((self.X, self.Y, self.Z), dtype=np.uint16))
+        ws.matrix[:, [0, -1]] = 40000
+        ws.matrix[:, :, [0, -1]] = 40000
+        n_eff, _, _, _ = puma.compute_continuum_tortuosity(ws, (0, 0), 'x', side_bc='s',
+                                                           solver_type='direct', matrix_free=False)
+        np.testing.assert_array_almost_equal(n_eff[0], 1, decimal=8)
+
+    def test_blocked_direction_iterative_inf(self):
+        # iterative noise on a topologically blocked direction: exact zero
+        # diffusivity and infinite tortuosity
+        n_eff, keff, _, _ = puma.compute_continuum_tortuosity(self.ws_channel_x, (0, 0), 'y',
+                                                              solver_type='cg', tolerance=1e-4)
+        np.testing.assert_array_equal(n_eff, [float('inf')] * 3)
+        np.testing.assert_array_equal(keff, [0.0, 0.0, 0.0])
+
+    def test_full_range_void_cutoff(self):
+        # a void cutoff ending at 65535 must not register an inverted solid range
+        recorded = []
+        original = puma.IsotropicConductivityMap.add_material
+
+        def spy(map_self, cutoff, k):
+            recorded.append(cutoff)
+            return original(map_self, cutoff, k)
+
+        with mock.patch.object(puma.IsotropicConductivityMap, 'add_material', spy):
+            ws = puma.Workspace.from_array(np.zeros((10, 8, 6)))
+            n_eff, _, _, _ = puma.compute_continuum_tortuosity(ws, (0, 65535), 'x',
+                                                               solver_type='direct', matrix_free=False)
+        np.testing.assert_array_almost_equal(n_eff[0], 1, decimal=8)
+        self.assertTrue(all(lo <= hi for lo, hi in recorded))
+
+    def test_serpentine_high_tortuosity_finite(self):
+        # a connected boustrophedon with tortuosity above 1e4 must never be
+        # classified as blocked
+        mat = np.ones((16, 241, 3), dtype=np.uint16)
+        for i in range(120):
+            y = 1 + 2 * i
+            mat[1:15, y, 1] = 0
+            if i < 119:
+                mat[14 if i % 2 == 0 else 1, y + 1, 1] = 0
+        mat[0, 1, 1] = 0
+        mat[15, 239, 1] = 0
+        ws = puma.Workspace.from_array(mat)
+        n_eff, _, _, _ = puma.compute_continuum_tortuosity(ws, (0, 0), 'x', side_bc='s',
+                                                           solver_type='direct', matrix_free=False)
+        np.testing.assert_allclose(n_eff[0], 13409.945833122165, rtol=1e-10)
+
+    def test_periodic_winding_vs_plate_percolation(self):
+        # a path touching both faces at different transverse columns carries
+        # plate transport under 's' but has no winding under 'p'
+        mat = np.ones((8, 6, 3), dtype=np.uint16)
+        mat[0:4, 1, 1] = 0
+        mat[3, 2, 1] = 0
+        mat[3:8, 3, 1] = 0
+        n_eff, _, _, _ = puma.compute_continuum_tortuosity(
+            puma.Workspace.from_array(mat), (0, 0), 'x', side_bc='s',
+            solver_type='direct', matrix_free=False)
+        np.testing.assert_allclose(n_eff[0], 1.6071428571428572, rtol=1e-10)
+        n_eff, keff, _, _ = puma.compute_continuum_tortuosity(
+            puma.Workspace.from_array(mat), (0, 0), 'x', side_bc='p',
+            solver_type='direct', matrix_free=False)
+        np.testing.assert_array_equal(n_eff, [float('inf')] * 3)
+        np.testing.assert_array_equal(keff, [0.0, 0.0, 0.0])
+
+    def test_multi_seam_winding_finite(self):
+        # two cut components joined only through two periodic seam crossings
+        # (winding 2): genuine transport that a single-seam check would erase
+        mat = np.ones((6, 6, 5), dtype=np.uint16)
+        for c in [(0, 1, 1), (1, 1, 1), (2, 1, 1), (3, 1, 1), (3, 2, 1),
+                  (3, 3, 1), (4, 3, 1), (5, 3, 1),
+                  (0, 3, 1), (0, 3, 2), (0, 3, 3), (1, 3, 3), (2, 3, 3),
+                  (3, 3, 3), (4, 3, 3), (4, 2, 3), (4, 1, 3), (5, 1, 3),
+                  (5, 1, 2), (5, 1, 1)]:
+            mat[c] = 0
+        ws = puma.Workspace.from_array(mat)
+        n_eff, _, _, _ = puma.compute_continuum_tortuosity(ws, (0, 0), 'x', side_bc='p',
+                                                           solver_type='direct', matrix_free=False)
+        np.testing.assert_allclose(n_eff[0], 2.7777777777777772, rtol=1e-10)
+
+    def test_blocked_symmetric_concentration_field(self):
+        # blocked plates: zero diffusivity and infinite tortuosity, while the
+        # concentration field keeps the valid per-component plate solutions
+        mat = np.ones((10, 6, 5), dtype=np.uint16)
+        mat[:2] = 0
+        mat[8:] = 0
+        ws = puma.Workspace.from_array(mat)
+        n_eff, keff, _, C = puma.compute_continuum_tortuosity(ws, (0, 0), 'x', side_bc='s',
+                                                              solver_type='direct', matrix_free=False)
+        np.testing.assert_array_equal(n_eff, [float('inf')] * 3)
+        np.testing.assert_array_equal(keff, [0.0, 0.0, 0.0])
+        np.testing.assert_allclose(C[:2], 0, atol=1e-10)
+        np.testing.assert_allclose(C[8:], 1, rtol=1e-10)

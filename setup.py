@@ -1,5 +1,4 @@
-from setuptools import setup, Command, find_packages
-from distutils.extension import Extension
+from setuptools import setup, Command, find_packages, Extension
 import numpy as np
 from Cython.Build import cythonize
 import os
@@ -39,8 +38,9 @@ setup(
     name="pumapy",
     version=version,
     author="PuMA team",
-    maintainer_email="federico.semeraro@nasa.gov, joseph.ferguson@stanford.edu",
+    maintainer_email="sergio.fraile.izquierdo@nasa.gov, joseph.c.ferguson@nasa.gov",
     description="A package to compute material properties from micro-CT data.",
+    license="NASA Open Source Agreement 1.3",
     long_description=long_description,
     long_description_content_type="text/markdown",
     url="https://github.com/nasa/puma",
@@ -53,17 +53,24 @@ setup(
     ext_modules=extensions,
     cmdclass={'clean': CleanCommand},
     install_requires=[  # TexGen also required, but it can be installed as add-on
-        "numpy",
+        "numpy >=1.23",
         "scikit-image >=0.17",  # in order to have marching_cubes in the API
-        "scipy ~=1.11",  # to avoid change in API
+        "scipy >=1.14",
+        "tifffile",
         "matplotlib",
-        "pyvista",
+        "pyvista >=0.40",  # in order to have pv.ImageData
     ],
+    python_requires=">=3.10",
     package_data={'': [os.path.join('data', '*')]},  # copy over all the example data
     classifiers=[
         'Development Status :: 5 - Production/Stable',
         'Operating System :: OS Independent',
         'Programming Language :: Python :: 3',
+        'Programming Language :: Python :: 3.10',
+        'Programming Language :: Python :: 3.11',
+        'Programming Language :: Python :: 3.12',
+        'Programming Language :: Python :: 3.13',
+        'Programming Language :: Python :: 3.14',
         'Topic :: Scientific/Engineering',
         'Topic :: Scientific/Engineering :: Physics',
     ],

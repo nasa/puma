@@ -11,11 +11,10 @@ ACTION, ACCEPTING IN FULL THE RESPONSIBILITIES AND OBLIGATIONS CONTAINED IN THIS
 AGREEMENT.
 
 Government Agency: NASA Ames Research Center
-Government Agency Original Software Designation: NASA Ames Research Center
-Government Agency Original Software Title: Ocean Worlds Autonomy Testbed for
-Exploration Research and Simulation (OceanWATERS)
+Government Agency Original Software Designation: ARC-17920-1A
+Government Agency Original Software Title: Porous Microstructure Analysis (PuMA)
 User Registration Requested. Please e-mail Government Agency Point of Contact
-Government Agency Point of Contact for Original Software: Laurence Edwards
+Government Agency Point of Contact for Original Software: Joseph C. Ferguson
 
 
 1. DEFINITIONS
@@ -46,9 +45,8 @@ and of itself constitute a Modification.
 
 G. “Original Software” means the computer software first released under
 this Agreement by Government Agency with Government Agency
-designation NASA Ames Research Center and entitled Ocean
-Worlds Autonomy Testbed for Exploration Research and Simulation
-(OceanWATERS), including source code, object code and
+designation ARC-17920-1A and entitled Porous Microstructure
+Analysis (PuMA), including source code, object code and
 accompanying documentation, if any.
 
 H. “Recipient” means anyone who acquires the Subject Software under
@@ -128,7 +126,7 @@ customarily used for software exchange.
 B. Each Recipient must ensure that the following copyright notice
 appears prominently in the Subject Software:
 
-Copyright © 2020 United States Government as represented by the
+Copyright © 2017, 2020, 2021 United States Government as represented by the
 Administrator of the National Aeronautics and Space Administration.
 All Rights Reserved.
 
@@ -258,6 +256,6 @@ Recipient hereby agrees to all terms and conditions herein.
 F. Point of Contact: Any Recipient contact with Government Agency is
 to be directed to the designated representative as follows:
 
-Laurence Edwards
-laurence.j.edwards@nasa.gov
+Joseph C. Ferguson
+joseph.c.ferguson@nasa.gov
 

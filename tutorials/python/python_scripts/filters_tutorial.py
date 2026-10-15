@@ -1,16 +1,9 @@
-import numpy as np
 import pumapy as puma
-import os
 
 # The objective of this notebook is to familiarize new users with the main datastructures that stand at the basis of the
 # PuMA project, and outline the functions to compute material properties (please refer to these papers
 # ([1](https://www.sciencedirect.com/science/article/pii/S2352711018300281),
 # [2](https://www.sciencedirect.com/science/article/pii/S235271102100090X)) for more details on the software).
-
-notebook = False  # when running locally, actually open pyvista window
-export_path = "out"  # CHANGE THIS PATH
-if not os.path.exists(export_path):
-    os.makedirs(export_path)
 
 # ## Tutorial
 # In this tutorial we show the use of the image filters implemented in pumapy. Let's start by importing an image:
@@ -74,7 +67,8 @@ ws_binary.binarize_range((90, 255))
 
 puma.compare_slices(ws_binary, ws_dilate, 'z', index=1)
 
-# 3D morphological opening filter (i.e. dilation first and then erosion):
+# 3D morphological opening filter (i.e. erosion first and then dilation), which removes solid features smaller than
+# the kernel:
 
 ws_opening = ws.copy()
 
@@ -86,7 +80,8 @@ ws_binary.binarize_range((90, 255))
 
 puma.compare_slices(ws_binary, ws_opening, 'z', index=1)
 
-# 3D morphological closing filter (i.e. erosion first and then dilation)
+# 3D morphological closing filter (i.e. dilation first and then erosion), which fills gaps in the solid smaller than
+# the kernel:
 
 ws_closing = ws.copy()
 
@@ -97,4 +92,3 @@ ws_binary = ws.copy()
 ws_binary.binarize_range((90, 255))
 
 puma.compare_slices(ws_binary, ws_closing, 'z', index=1)
-

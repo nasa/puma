@@ -25,6 +25,7 @@ def filter_median(ws, size):
     :type size: int
 
     :Example:
+
     >>> import pumapy as puma
     >>> ws = puma.import_3Dtiff(puma.path_to_example_file("100_fiberform.tif"), 1.3e-6)
     Importing .../100_fiberform.tif ... Done
@@ -53,6 +54,7 @@ def filter_gaussian(ws, sigma=1, apply_on_orientation=False):
     :type apply_on_orientation: bool
 
     :Example:
+
     >>> import pumapy as puma
     >>> ws = puma.import_3Dtiff(puma.path_to_example_file("100_fiberform.tif"), 1.3e-6)
     Importing .../100_fiberform.tif ... Done
@@ -85,12 +87,17 @@ def filter_gaussian(ws, sigma=1, apply_on_orientation=False):
 def filter_edt(ws, cutoff):
     """ 3D Exact euclidean distance transform.
 
+        Replaces ws.matrix with the float64 distance, in voxels, from each voxel inside the cutoff range to the
+        nearest voxel outside it (0 outside). The result is not a uint16 domain: round or threshold it before
+        using it as one.
+
         :param ws: input workspace
         :type ws: Workspace
         :param cutoff: cutoff to binarize image
         :type cutoff: (int, int)
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws = puma.generate_tpms((100, 100, 100), (0.02, 0.05), 0.201, 0)  # generate tpms material
         Generating TPMS...
@@ -116,6 +123,7 @@ def filter_mean(ws, size=5):
         :type size: int
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws = puma.import_3Dtiff(puma.path_to_example_file("100_fiberform.tif"), 1.3e-6)
         Importing .../100_fiberform.tif ... Done
@@ -138,12 +146,14 @@ def filter_erode(ws, cutoff, size=5):
 
         :param ws: input workspace
         :type ws: Workspace
-        :param cutoff: cutoff to binarize image
+        :param cutoff: cutoff to binarize image: the workspace is first binarized in place (cutoff range to 1,
+            the rest to 0), so the result is a 0/1 domain
         :type cutoff: (int, int)
-        :param size: size of the spherical windows used
+        :param size: radius in voxels of the spherical structuring element (a ball of diameter 2 * size + 1)
         :type size: int
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws = puma.generate_tpms((100, 100, 100), (0.02, 0.05), 0.201, 0)  # generate tpms material
         Generating TPMS ...
@@ -168,12 +178,14 @@ def filter_dilate(ws, cutoff, size=5):
 
         :param ws: input workspace
         :type ws: Workspace
-        :param cutoff: cutoff to binarize image
+        :param cutoff: cutoff to binarize image: the workspace is first binarized in place (cutoff range to 1,
+            the rest to 0), so the result is a 0/1 domain
         :type cutoff: (int, int)
-        :param size: size of the spherical windows used
+        :param size: radius in voxels of the spherical structuring element (a ball of diameter 2 * size + 1)
         :type size: int
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws = puma.generate_tpms((100, 100, 100), (0.02, 0.05), 0.201, 0)  # generate tpms material
         Generating TPMS ...
@@ -194,16 +206,18 @@ def filter_dilate(ws, cutoff, size=5):
 
 
 def filter_opening(ws, cutoff, size=5):
-    """ 3D morphological opening filter (i.e. dilation first and then erosion).
+    """ 3D morphological opening filter (i.e. erosion first and then dilation).
 
         :param ws: input workspace
         :type ws: Workspace
-        :param cutoff: cutoff to binarize image
+        :param cutoff: cutoff to binarize image: the workspace is first binarized in place (cutoff range to 1,
+            the rest to 0), so the result is a 0/1 domain
         :type cutoff: (int, int)
-        :param size: size of the spherical windows used
+        :param size: radius in voxels of the spherical structuring element (a ball of diameter 2 * size + 1)
         :type size: int
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws = puma.import_3Dtiff(puma.path_to_example_file("100_fiberform.tif"), 1.3e-6)
         Importing .../100_fiberform.tif ... Done
@@ -226,16 +240,18 @@ def filter_opening(ws, cutoff, size=5):
 
 
 def filter_closing(ws, cutoff, size=5):
-    """ 3D morphological closing filter (i.e. erosion first and then dilation).
+    """ 3D morphological closing filter (i.e. dilation first and then erosion).
 
         :param ws: input workspace
         :type ws: Workspace
-        :param cutoff: cutoff to binarize image
+        :param cutoff: cutoff to binarize image: the workspace is first binarized in place (cutoff range to 1,
+            the rest to 0), so the result is a 0/1 domain
         :type cutoff: (int, int)
-        :param size: size of the spherical windows used
+        :param size: radius in voxels of the spherical structuring element (a ball of diameter 2 * size + 1)
         :type size: int
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws = puma.import_3Dtiff(puma.path_to_example_file("100_fiberform.tif"), 1.3e-6)
         Importing .../100_fiberform.tif ... Done

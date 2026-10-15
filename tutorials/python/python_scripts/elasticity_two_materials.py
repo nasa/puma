@@ -1,4 +1,3 @@
-import numpy as np
 import pumapy as puma
 import os
 
@@ -38,9 +37,10 @@ elast_map.add_isotropic_material((1, 1), 200, 0.3)
 elast_map.add_isotropic_material((2, 2), 400, 0.1)
 
 #  In this example, we use the compute_elasticity function, which is useful specifically to compute the homogenized
-#  (or effective) elasticity of a multi-phase material. This function imposes a unit displacement along the direction
-#  specified by holding the last slice of voxels in place with dirichlet boundary conditions. The side boundary conditions
-#  can be set as either 'p'eriodic or 's'ymmetric.
+#  (or effective) elasticity of a multi-phase material. It loads the domain with a unit displacement drop across it in
+#  the specified direction. With side_bc='p' (periodic, the default) it computes the effective response of the periodic
+#  cell, while with side_bc='s' (symmetric) it computes the response of the sample between two displaced faces, with
+#  symmetric side faces. Here, the air voxels on the sides leave the two blocks free to contract laterally.
 
 C, u, s, t = puma.experimental.compute_elasticity(ws, elast_map, direction='x', side_bc='p', solver_type="direct")
 

@@ -12,44 +12,35 @@ export_path = "out"  # CHANGE THIS PATH
 if not os.path.exists(export_path):
     os.makedirs(export_path)
 
-
-
 # ## Tutorial
 # 
 # Although all of the required information for performing simulations on a multi-phase material are already present in the
 # other tutorials, this tutorial is designed to help understand how to perform basic visualizations and simulations on a
 # material with more than one solid phase.
 # 
-# For the example here, we are using an artifically generated material with three phases: two random fibrous phases, and
+# For the example here, we are using an artificially generated material with three phases: two random fibrous phases, and
 # randomly populated spheres
 
 # ### Material Generation
-# 
-# First, we will generate a material with 2 different types of fibers, and one type of sphere. 
-# 
-# The two fibers will be stored with material ID 1, and 2, and the sphere will be stored with material ID 3. 
-# 
-# Specify the output directory for the files to be generated:
+#
+# First, we will generate a material with 2 different types of fibers, and one type of sphere.
+#
+# The two fibers will be stored with material ID 1, and 2, and the sphere will be stored with material ID 3.
 
-size = (200, 200, 200)  # size of the domain, in voxels. 
+size = (200, 200, 200)  # size of the domain, in voxels.
 radius = 8  # radius of the fibers to be generated, in voxels
 nFibers = None # Can specify either the number of fibers or the porosity
 porosity = 0.9  # porosity of the overall structure
-phi = 90 # A value between 0 and 90 that controls the amount that the fibers lie *out of* the XY plane,
-         # with 0 meaning all fibers lie in the XY plane, and 90 meaning that cylinders are randomly oriented out of the
-         # plane by as much as +/- 90 degrees.
-theta = 90 # A value between 0 and 90 that controls the amount of rotation *in the* XY plane,
-           # with 0 meaning all fibers point in the X-direction, and 90 meaning they are randomly rotated about the
-           # Z axis by as much as +/- 90 degrees.
 length = 200 # Length of the fibers to be generated
 
-ws_fibers1 = puma.generate_random_fibers(size, radius, nFibers, porosity, phi, theta, length)
-ws_fibers1.binarize((1))  # turn all the fibers into ID=1
+# isotropic fibers, each one with a unique ID (see the generation tutorial for the other fiber types)
+ws_fibers1 = puma.generate_random_fibers_isotropic(size, radius, nFibers, porosity, length)
+ws_fibers1.binarize(1)  # turn all the fibers into ID=1
 
 radius = 5  # creating smaller fibers for material #2
 length = 50
 
-ws_fibers2 = puma.generate_random_fibers(size, radius, nFibers, porosity, phi, theta, length)
+ws_fibers2 = puma.generate_random_fibers_isotropic(size, radius, nFibers, porosity, length)
 ws_fibers2.set_material_id((1, ws_fibers2.max()), 2)  # turn all the fibers into ID=2
 
 # combining fibers #1 and fibers #2 into a single domain, and setting the overlap to default to fibers #1
@@ -129,7 +120,7 @@ print("Areas:", area, specific_area)
 # Computing the surface area of each individual phase is a little bit more tricky. To demonstrate, refer to the simple 2D
 # schematic below of a 2-phase material.
 # 
-# ![image info](https://github.com/nasa/puma/raw/main/tutorial/pictures/multiphase.png)
+# ![image info](https://github.com/nasa/puma/raw/main/tutorials/pictures/multiphase.png)
 # 
 # The materials are each labeled, 1, and 2, and the edge lengths are labeled a, b, and c. The total surface area of both
 # materials is defined as A<sub>total</sub> = a + b. Assuming that your materials are stored with grayscale values 1 and 2,
@@ -142,13 +133,16 @@ print("Areas:", area, specific_area)
 # only the exposed surface area to the void phase. The latter would be the relevant quantity when computing, for example,
 # the effective reactive surface area for chemical reactions. In the first case, the surface area can be calculated as
 # 
-# Area = A<sub>1</sub> = a + c = puma.compute_surface_area(ws_multiphase, (1,2))
-# 
+# Area = A<sub>1</sub> = a + c = puma.compute_surface_area(ws_multiphase, (1,1))
+#
+# In the second case, the surface area exposed to the void is
+#
 # Area = 0.5 ( A<sub>1</sub> + A<sub>1-2</sub> - A<sub>2</sub> ) = 0.5 * (a + b + a + c - b - c) = a
-# 
-# which, written in puma commands, becomes:
-# 
-#     Area = puma.compute_surface_area(ws_multiphase, (1,1)) + puma.compute_surface_area(ws_multiphase, (1,2)) - puma.compute_surface_area(ws_multiphase, (2,2))
+#
+# which, written in puma commands (compute_surface_area returns both the raw and the specific area, [0] selects the
+# raw one), becomes:
+#
+#     Area = 0.5 * (puma.compute_surface_area(ws_multiphase, (1,1))[0] + puma.compute_surface_area(ws_multiphase, (1,2))[0] - puma.compute_surface_area(ws_multiphase, (2,2))[0])
 # 
 # For our 3-phase material, it is quite similar:
 # 
@@ -168,7 +162,7 @@ Area_3, SSA_3 = puma.compute_surface_area(ws_multiphase, (3,3))  # f + e + c
 
 Area_12, SSA_12 = puma.compute_surface_area(ws_multiphase, (1,2))  # a + b + e + f
 Area_23, SSA_23 = puma.compute_surface_area(ws_multiphase, (2,3))  # d + b + c + f
-Area_123, SSA_123 = puma.compute_surface_area(ws_multiphase, (1,3)) # a 
+Area_123, SSA_123 = puma.compute_surface_area(ws_multiphase, (1,3)) # a + b + c
 
 ws_copy = ws_multiphase.copy()
 ws_copy.set_material_id((3,3),1)  # setting all of phase 3 to be equal to ID 1
@@ -215,10 +209,10 @@ print("Percent Error: ", np.abs((Exposed_SSA_1 + Exposed_SSA_2 + Exposed_SSA_3 -
 #.  1. workspace - the computational domain for the simulation, containing your material microstructure
 #.  2. cutoff - the grayscale values for the void phase. [0,0] for this sample
 #.  3. direction - the simulation direction, 'x', 'y', or 'z'
-#.  4. side_bc - boundary condition in the non-simulation direction. Can be 'p' - periodic, 's' - symmetric, 'd' - dirichlet
-#.  5. tolerance - accuracy of the numerical solver, defaults to 1e-4. 
+#.  4. side_bc - boundary condition in the non-simulation direction. Can be 'p' - periodic (default) or 's' - symmetric
+#.  5. tolerance - accuracy of the numerical solver, defaults to 1e-4
 #.  6. maxiter - maximum number of iterations, defaults to 10,000
-#.  7. solver_type - the iterative solver used. Can be 'bicgstab', 'cg', 'gmres', or 'direct'. Defaults to 'bicgstab'
+#.  7. solver_type - the linear solver used. Can be 'cg' (default), 'bicgstab', 'gmres', or 'direct'
 
 ws_cropped = ws_multiphase.copy()  # creating a copy of the workspace to crop
 ws_cropped.matrix = ws_cropped.matrix[50:150,50:150,50:150]  # cropping the sample to 100^3
@@ -227,10 +221,8 @@ n_eff_x, Deff_x, poro, C_x = puma.compute_continuum_tortuosity(ws_cropped, (0,0)
 n_eff_y, Deff_y, poro, C_y = puma.compute_continuum_tortuosity(ws_cropped, (0,0), 'y', side_bc='s', tolerance=1e-4, solver_type='cg')
 n_eff_z, Deff_z, poro, C_z = puma.compute_continuum_tortuosity(ws_cropped, (0,0), 'z', side_bc='s', tolerance=1e-4, solver_type='cg')
 
-print("\nEffective Tortuosity Factors")
-print("[", n_eff_x[0], n_eff_y[0], n_eff_z[0], "]")
-print("[", n_eff_x[1], n_eff_y[1], n_eff_z[1], "]")
-print("[", n_eff_x[2], n_eff_y[2], n_eff_z[2], "]")
+# only the entry along each simulation direction is a tortuosity factor (see the tortuosity tutorial)
+print("\nTortuosity factors (x, y, z):", n_eff_x[0], n_eff_y[1], n_eff_z[2])
 
 print("Porosity of the material:", poro)
 
@@ -260,10 +252,11 @@ cond_map.add_material((3, 3), 100)
 #.  1. workspace - the computational domain for the simulation, containing your material microstructure
 #.  2. cond_map - the conductivity values for each material phase
 #.  3. direction - the simulation direction, 'x', 'y', or 'z'
-#.  4. side_bc - boundary condition in the non-simulation direction. Can be 'p' - periodic, 's' - symmetric, 'd' - dirichlet
-#.  5. tolerance - accuracy of the numerical solver, defaults to 1e-4. 
+#.  4. side_bc - boundary condition in the non-simulation direction. Can be 'p' - periodic (default) or 's' - symmetric
+#.     (see the thermal conductivity tutorial)
+#.  5. tolerance - accuracy of the numerical solver, defaults to 1e-5
 #.  6. maxiter - maximum number of iterations, defaults to 10,000
-#.  7. solver_type - the iterative solver used. Can be 'bicgstab', 'cg', 'gmres', or 'direct'. Defaults to 'bicgstab'
+#.  7. solver_type - the linear solver used. Can be 'bicgstab' (default), 'cg', 'gmres', or 'direct'
 
 k_eff_x, T_x, q_x = puma.compute_thermal_conductivity(ws_cropped,cond_map, 'x', 's', tolerance=1e-4, solver_type='bicgstab')
 k_eff_y, T_y, q_y = puma.compute_thermal_conductivity(ws_cropped,cond_map, 'y', 's', tolerance=1e-4, solver_type='bicgstab')

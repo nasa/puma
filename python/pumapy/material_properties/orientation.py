@@ -14,6 +14,7 @@ from pumapy.utilities.generic_checks import check_ws_cutoff
 
 def compute_angular_differences(matrix, orientation1, orientation2, cutoff):
     """ Compute angular difference between two orientation ndarrays
+        (vectors are normalized internally; zero vectors count as 90 degrees)
 
         :param matrix: domain matrix
         :type matrix: np.ndarray
@@ -40,6 +41,11 @@ def compute_angular_differences(matrix, orientation1, orientation2, cutoff):
     unit_vectors_1 = orientation1[mask]
     unit_vectors_2 = orientation2[mask]
 
+    norms_1 = np.linalg.norm(unit_vectors_1, axis=1)
+    norms_2 = np.linalg.norm(unit_vectors_2, axis=1)
+    unit_vectors_1 = unit_vectors_1 / np.where(norms_1 > 0, norms_1, 1)[:, np.newaxis]
+    unit_vectors_2 = unit_vectors_2 / np.where(norms_2 > 0, norms_2, 1)[:, np.newaxis]
+
     radians_diff = np.einsum('ij,ij->i', unit_vectors_1, unit_vectors_2)
     diff = np.zeros((unit_vectors_1.shape[0], 2), dtype=float)
     diff[:, 0] = np.degrees(np.arccos(np.clip(radians_diff, -1, 1)))
@@ -53,7 +59,8 @@ def compute_angular_differences(matrix, orientation1, orientation2, cutoff):
 
 
 def compute_orientation_st(ws, cutoff, sigma=0.7, rho=1.4, edt=False):
-    """ Compute orientation of the material by the structure tensor algorithm
+    """ Compute orientation of the material by the structure tensor algorithm. Sets ws.orientation to unit
+        vectors along the local fiber axis inside the cutoff range and to zero vectors elsewhere.
 
         :param ws: domain
         :type ws: pumapy.Workspace
@@ -65,10 +72,11 @@ def compute_orientation_st(ws, cutoff, sigma=0.7, rho=1.4, edt=False):
         :type rho: float
         :param edt: indicating if we need to apply Euclidean Distance Transform before computing ST
         :type edt: bool
-        :return: True if successful, False otherwise.
+        :return: True (errors raise)
         :rtype: bool
 
         :Example:
+
         >>> import pumapy as puma
         >>> import pyvista as pv
         >>> ws = puma.import_3Dtiff(puma.path_to_example_file("100_fiberform.tif"), 1.3e-6)  # import example file
@@ -97,6 +105,7 @@ def compute_orientation_st(ws, cutoff, sigma=0.7, rho=1.4, edt=False):
 class OrientationST:
     def __init__(self, ws, sigma, rho, cutoff, edt):
         self.ws = ws.copy()
+        self.ws.log = ws.log
         self.ws_in = ws
 
         self.sigma = sigma
@@ -113,7 +122,8 @@ class OrientationST:
         return True
 
     def __compute_structuretensor(self):
-        self.ws.matrix = self.ws.matrix.astype(int)
+        # gaussian_filter outputs in the input dtype: integer input truncates the derivatives
+        self.ws.matrix = self.ws.matrix.astype(float)
         self.mask = np.logical_and(self.ws.matrix >= self.cutoff[0], self.ws.matrix <= self.cutoff[1])
 
         sys.stdout.write("First gradient computation ... ")
@@ -125,8 +135,8 @@ class OrientationST:
             Vy = gaussian_filter(distance, self.sigma, order=[0, 1, 0], mode='nearest')
             Vz = gaussian_filter(distance, self.sigma, order=[0, 0, 1], mode='nearest')
         else:
-            self.st = np.empty((self.ws.matrix.shape[0], self.ws.matrix.shape[1], self.ws.matrix.shape[2], 3, 3), dtype=int)
-            tmp = np.empty(self.ws.matrix.shape, dtype=int)
+            self.st = np.empty((self.ws.matrix.shape[0], self.ws.matrix.shape[1], self.ws.matrix.shape[2], 3, 3), dtype=float)
+            tmp = np.empty(self.ws.matrix.shape, dtype=float)
             Vx = gaussian_filter(self.ws.matrix, self.sigma, order=[1, 0, 0], mode='nearest')
             Vy = gaussian_filter(self.ws.matrix, self.sigma, order=[0, 1, 0], mode='nearest')
             Vz = gaussian_filter(self.ws.matrix, self.sigma, order=[0, 0, 1], mode='nearest')

@@ -12,7 +12,7 @@ Root directory for the pumapy package.
 Please refer to this publication for a detailed software architecture explanation:
 
 @article{ferguson2021update,
-  title={Update 3.0 to “puma: The porous microstructure analysis software”,(pii: s2352711018300281)},
+  title={Update 3.0 to "puma: The porous microstructure analysis software",(pii: s2352711018300281)},
   author={Ferguson, Joseph C and Semeraro, Federico and Thornton, John M and Panerai, Francesco and Borner, Arnaud and Mansour, Nagi N},
   journal={SoftwareX},
   volume={15},
@@ -33,6 +33,8 @@ Please refer to this publication for a detailed software architecture explanatio
 # - gh release create v$(python setup.py --version) --target main
 __version__ = "3.2.2"
 
+import warnings
+
 # experimental submodule:
 from . import experimental
 
@@ -50,8 +52,10 @@ from pumapy.io.input import (import_3Dtiff, import_bin, import_weave_vtu, import
 from pumapy.io.output import export_vti, export_3Dtiff, export_bin, export_stl, export_for_chfem
 try:
     from pumapy.io.export_texgen_weave import export_weave_vtu
-except:
-    print("'import TexGen.Core' failed (TexGen is only made available when installing puma with conda on UNIX).")
+except ModuleNotFoundError as e:
+    if e.name not in ("TexGen", "TexGen.Core"):
+        raise
+    warnings.warn("'import TexGen.Core' failed (TexGen is only made available when installing puma with conda on UNIX).")
 
 # material properties
 from pumapy.material_properties.surface_area import compute_surface_area
@@ -76,8 +80,9 @@ from pumapy.generation.random_fibers import (generate_random_fibers, generate_ra
                                              generate_random_fibers_transverseisotropic, generate_random_fibers_1D)
 try:
     from pumapy.generation.weave_3mdcp.weave_3mdcp import generate_3mdcp
-except ImportError:  # import it only if installed
-    pass
+except ModuleNotFoundError as e:  # optional add-on, import it only if installed
+    if e.name != "pumapy.generation.weave_3mdcp":
+        raise
 
 # visualization
 from pumapy.visualization.render import (render_volume, render_contour, render_orientation, render_warp,

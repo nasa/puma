@@ -1,7 +1,5 @@
 import sys
-import os
 import numpy as np
-import itertools
 
 
 class RayCasting:
@@ -14,18 +12,18 @@ class RayCasting:
         self.particles_number = particles_number
         print("Number of particles in Ray Tracing simulation: {}".format(self.particles_number))
 
-        self.rays_distances = None
+        self.ray_lengths = None
+        self.hit_mask = None
         self.spherical_walkers = None
         self.X = None
         self.Y = None
         self.Z = None
-        self.counter = itertools.count()
 
     def generate_spherical_walkers(self):
         # spherical_walkers arranged as:
-        # dir=0,1,2; vox=3,4,5; pos=6,7,8; face_intersected=9; intersection=10, distance=11, particleID=12
-        # x_distance=13, y_distance=14, z_distance=15
-        self.spherical_walkers = np.zeros((self.particles_number, 16))
+        # dir=0,1,2; vox=3,4,5; pos=6,7,8; face_intersected=9; termination=10, distance=11, particleID=12
+        # termination: 0 travelling, 1 hit, 2 left the domain (kill mode), 3 travel limit
+        self.spherical_walkers = np.zeros((self.particles_number, 13))
 
         # distribution method taken from http://extremelearning.com.au/evenly-distributing-points-on-a-sphere/
         i = np.arange(0, self.particles_number, dtype=float) + 0.5
@@ -45,28 +43,28 @@ class RayCasting:
             sys.stdout.write("\rShooting particles from sources ... {:.1f}% "
                              .format(max(i, 1) / max((self.source_locations.shape[0] - 1), 1) * 100))
             self.__reset_walkers(i)
-            self.__execute_walks(i)
-            self.rays_distances[i * self.particles_number:(i + 1) * self.particles_number] = self.spherical_walkers[:, 13:]
+            self.__execute_walks()
+            block = slice(i * self.particles_number, (i + 1) * self.particles_number)
+            self.ray_lengths[block] = self.spherical_walkers[:, 11]
+            self.hit_mask[block] = self.spherical_walkers[:, 10] == 1
         print("Done")
 
     def __reset_walkers(self, i):
         # reset walkers positions to the center of source voxel
         self.spherical_walkers[:, 3:6] = self.source_locations[i]  # vox
         self.spherical_walkers[:, 6:9] = self.source_locations[i] + 0.5  # pos
-        self.spherical_walkers[:, 9:12] = np.zeros((self.particles_number, 3))  # intersection, distance
-        self.spherical_walkers[:, 13:] = np.zeros((self.particles_number, 3))
+        self.spherical_walkers[:, 9:12] = np.zeros((self.particles_number, 3))  # face, termination, distance
 
-    def __execute_walks(self, source_number):
+    def __execute_walks(self):
 
         # valid particles
         valid_mask = np.ones(self.spherical_walkers.shape[0], dtype=bool)
 
-        # max travelled distance: diagonal of rectangular prism
+        # observation limit: twice the diagonal of the domain
         max_distance_void = 2. * np.sqrt(self.X**2 + self.Y**2 + self.Z**2)
 
         # keep walking until an intersection
-        # dir=0,1,2; vox_index=3,4,5; pos=6,7,8; face_intersected=9; intersection=10, distance=11, particleID=12,
-        # x_distance=13, y_distance=14, z_distance=15
+        # dir=0,1,2; vox_index=3,4,5; pos=6,7,8; face_intersected=9; termination=10, distance=11, particleID=12
         while np.sum(valid_mask) > 0:
 
             # save old position to compute distance increment
@@ -77,9 +75,12 @@ class RayCasting:
 
             # compute distances
             self.spherical_walkers[valid_mask, 11] += np.linalg.norm(self.spherical_walkers[valid_mask, 6:9] - old_pos[valid_mask], axis=1)
-            self.spherical_walkers[valid_mask, 13] += np.abs(self.spherical_walkers[valid_mask, 6] - old_pos[valid_mask, 0])
-            self.spherical_walkers[valid_mask, 14] += np.abs(self.spherical_walkers[valid_mask, 7] - old_pos[valid_mask, 1])
-            self.spherical_walkers[valid_mask, 15] += np.abs(self.spherical_walkers[valid_mask, 8] - old_pos[valid_mask, 2])
+
+            # a walker crossing the limit stops on it, censored
+            limited = valid_mask & (self.spherical_walkers[:, 11] > max_distance_void)
+            self.spherical_walkers[limited, 11] = max_distance_void
+            self.spherical_walkers[limited, 10] = 3
+            valid_mask &= ~limited
 
             # identify particles outside domain
             mask2 = (((np.any(self.spherical_walkers[:, 3:6] < 0, axis=1)) | (self.spherical_walkers[:, 3] > self.X - 1)) |
@@ -100,31 +101,23 @@ class RayCasting:
                 self.spherical_walkers[zeros, 8] = self.Z
                 self.spherical_walkers[~zeros, 8] %= self.Z
             else:  # kill particles
-                self.spherical_walkers[mask2, 10] = 2
+                self.spherical_walkers[mask2 & valid_mask, 10] = 2
 
-            # check material of next voxels
-            mask2 = (~mask2) & valid_mask
+            # check material of next voxels; wrapped walkers are in-domain again,
+            # killed ones keep flag 2 and their indices must not reach the lookup
+            if self.boundary_behavior == 1:
+                mask2 = valid_mask
+            else:
+                mask2 = (~mask2) & valid_mask
             self.spherical_walkers[mask2, 10] = self.matrix[self.spherical_walkers[mask2, 3].astype(int),
                                                         self.spherical_walkers[mask2, 4].astype(int),
                                                         self.spherical_walkers[mask2, 5].astype(int)] != self.valid_phase
 
-            # valid particles: not collided i.e. 10=0 and travelled distance (11) less than 2x diagonal
-            valid_mask = (self.spherical_walkers[:, 10] == 0) & (self.spherical_walkers[:, 11] < max_distance_void)
-
-            # if self.exportparticles_filepathname != '':
-            #     mask_wallcollisions = self.spherical_walkers[:, 10] != 2
-            #     if self.spherical_walkers[mask_wallcollisions].shape[0] != 0:
-            #         from pyevtk.hl import pointsToVTK
-            #         pointsToVTK(self.exportparticles_filepathname + "" + str(source_number) + "" + str(next(self.counter)),
-            #                     self.spherical_walkers[mask_wallcollisions, 6].copy(),
-            #                     self.spherical_walkers[mask_wallcollisions, 7].copy(),
-            #                     self.spherical_walkers[mask_wallcollisions, 8].copy(),
-            #                     data={"collision": self.spherical_walkers[mask_wallcollisions, 10].copy(),
-            #                           "distance": self.spherical_walkers[mask_wallcollisions, 11].copy(),
-            #                           "id": self.spherical_walkers[mask_wallcollisions, 12].copy()})
+            # valid particles: still travelling
+            valid_mask = self.spherical_walkers[:, 10] == 0
 
     def __next_face_intersected(self, valid_mask):
-        # dir=0,1,2; vox=3,4,5; pos=6,7,8; face_intersected=9; intersection=10, distance=11
+        # dir=0,1,2; vox=3,4,5; pos=6,7,8; face_intersected=9; termination=10, distance=11
         n = self.spherical_walkers[:, 3:6].copy()  # next intersecting face in each direction
         t = np.full_like(n, 1e10)  # time to intersecting face in each direction
 
@@ -175,7 +168,8 @@ class RayCasting:
 
         if not isinstance(self.source_locations, np.ndarray) or self.source_locations.shape[1] != 3:
             raise Exception("Source locations has to be a Numpy array of shape (NumberOfSource, 3).")
-        self.rays_distances = np.zeros((self.source_locations.shape[0] * self.particles_number, 3))
+        self.ray_lengths = np.zeros(self.source_locations.shape[0] * self.particles_number)
+        self.hit_mask = np.zeros(self.source_locations.shape[0] * self.particles_number, dtype=bool)
 
         if np.count_nonzero(self.matrix == self.valid_phase) == 0:
             raise Exception("No valid voxels detected (i.e. ID={}), cannot run radiation ray tracing.".format(self.valid_phase))

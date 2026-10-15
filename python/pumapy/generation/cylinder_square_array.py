@@ -10,15 +10,16 @@ def generate_cylinder_square_array(size, porosity, segmented=True):
 
         :param size: length of one side of the output domain
         :type size: int
-        :param porosity: porosity of the output domain
+        :param porosity: porosity of the output domain (at least 0.214602)
         :type porosity: float
-        :param segmented: return a domain that is already segmented (i.e. each sphere with unique ID) or
-            with grayscales 0-255 with threshold=128 for the input diameter
+        :param segmented: return a domain that is already segmented (i.e. 1 for the circles and 0 elsewhere) or
+            with grayscales 0-255 with threshold=128 for the circle diameter
         :type segmented: bool
-        :return: array of circles
+        :return: array of circles, of shape (size, size, 1)
         :rtype: Workspace
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws = puma.generate_cylinder_square_array(100, 0.8, segmented=True)
         Generated in: ...
@@ -110,7 +111,6 @@ class GeneratorSquareArray:
         self._workspace.log.write_log()
 
     def error_check(self):
-        if not check.size_check(self._size):
-            return False
+        check.size_check(self._size)
         if self._porosity < 0.214602:
             raise Exception("Error, invalid porosity. Cylinders cannot fit with a porosity of < 0.214602")

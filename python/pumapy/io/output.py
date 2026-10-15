@@ -1,5 +1,16 @@
+"""I/O exporters for PuMA workspaces.
+
+PuMA's canonical layout is (x, y, z) (see `pumapy.Workspace` docstring).
+Exporters here transpose into the destination format on the way out:
+
+- TIFF: write as (z, y, x) grayscale pages with tifffile (transpose ``(2, 1, 0)``).
+- VTI: write in (x, y, z) directly with ``order='F'``.
+- CHFEM RAW: each z-slice is written as ``slice.T`` so CHFEM's
+  "left to right (x), top to bottom (y), near to far (z)" voxel
+  ordering matches PuMA's.
+"""
 import numpy as np
-from skimage.io import imsave
+import tifffile
 import pickle
 from os import path
 import json
@@ -14,14 +25,18 @@ from pumapy.io.input import io_logs
 def export_vti(filename, dict_data, voxel_length=None):
     """ Export either a puma.Workspace or numpy array to vti
 
-        :param filename: filepath and name
+        :param filename: filepath and name (.vti is added if missing)
         :type filename: string
-        :param dict_data: dictionary setup as {"name1": data1, "name2": data2 ...} containing either Workspaces or ndarrays
+        :param dict_data: dictionary setup as {"name1": data1, "name2": data2 ...} containing either Workspaces or
+            ndarrays, all of one shape, saved as cell data (a Workspace's orientation as "<name>_orient"); a single
+            Workspace or ndarray is saved under the name "data"
         :type dict_data: dict or Workspace or np.ndarray
-        :param voxel_length: with voxel length to give to Numpy arrays (if any)
+        :param voxel_length: spacing of the output grid; if None, the voxel length shared by the Workspaces in
+            dict_data (1 if it holds only ndarrays)
         :type voxel_length: float
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws_vtk = puma.import_vti(puma.path_to_example_file("fibers_with_orientation.vti"))
         Importing ...
@@ -48,11 +63,9 @@ def export_vti(filename, dict_data, voxel_length=None):
     else:
         raise Exception("Data to export to vti needs to be either a pumapy.Workspace or Numpy array or dictionary of them.")
 
-    grid = pv.ImageData()
-    dimensions = None
-
+    # validate all items first: one file holds one shape and one spacing
+    items, shapes = [], set()
     for name, data in dict_data.items():
-        
         mat, orient = None, None
         if not (isinstance(data, Workspace) or isinstance(data, np.ndarray)):
             raise Exception("Data to export to vti needs to be either a pumapy.Workspace or Numpy array")
@@ -60,9 +73,6 @@ def export_vti(filename, dict_data, voxel_length=None):
             mat = data.matrix
             if data.orientation.shape[:3] == data.matrix.shape:
                 orient = data.orientation
-            dimensions = mat.shape[:3]
-            if voxel_length is None: 
-                voxel_length = data.voxel_length
         else:
             if data.ndim == 2:
                 data = np.expand_dims(data, axis=2)
@@ -73,21 +83,28 @@ def export_vti(filename, dict_data, voxel_length=None):
                 orient = data
             else:
                 raise Exception("Numpy array has to be either 3D for scalars or 4D with shape[3]=3.")
+        items.append((name, mat, orient))
+        shapes.add((mat if mat is not None else orient).shape[:3])
+    if len(shapes) > 1:
+        raise Exception("All data exported to one vti must share one shape, got {0}.".format(sorted(shapes)))
+    if voxel_length is None:
+        lengths = {item.voxel_length for item in dict_data.values() if isinstance(item, Workspace)}
+        if len(lengths) > 1:
+            raise Exception("The Workspaces have different voxel lengths {0}: pass voxel_length to set the spacing "
+                            "explicitly.".format(sorted(lengths)))
+        voxel_length = lengths.pop() if lengths else 1.
 
-            dimensions = data.shape[:3]
-            if voxel_length is None:
-                voxel_length = 1.
-
-        grid.dimensions = np.array(dimensions) + 1
-        
+    grid = pv.ImageData()
+    grid.dimensions = np.array(shapes.pop()) + 1
+    grid.spacing = [voxel_length] * 3
+    for name, mat, orient in items:
         if mat is not None:
             grid.cell_data[name] = mat.flatten(order="F")
-        
         if orient is not None:
             grid.cell_data[name + "_orient"] = orient.reshape(-1, 3, order='F')
-
-    grid.spacing = [voxel_length] * 3
-    grid.save(filename)
+    # VTK reports write failures as error events, not return values
+    with pv.VtkErrorCatcher(raise_errors=True):
+        grid.save(filename)
 
     print("Done")
 
@@ -99,10 +116,12 @@ def export_3Dtiff(filename, ws_or_nparray, to8bit=True):
         :type filename: string
         :param ws_or_nparray: to be exported
         :type ws_or_nparray: Workspace or ndarray
-        :param to8bit: if True, it converts the image to 8bit, otherwise 16bit is exported
+        :param to8bit: if True, it converts the image to 8bit (data with a maximum above 255 is scaled by
+            255/max, with a warning), otherwise 16bit is exported
         :type to8bit: bool
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws_tiff = puma.import_3Dtiff(puma.path_to_example_file("50_artfibers.tif"), 1.3e-6, import_ws=True)
         Importing ...
@@ -111,10 +130,10 @@ def export_3Dtiff(filename, ws_or_nparray, to8bit=True):
     """
 
     # error checks
-    if filename[-4:] != '.tif' and filename[-5:] != '.tiff':
-        filename += '.tif'
     if not isinstance(filename, str):
         raise Exception("Filename has to be a string.")
+    if filename[-4:] != '.tif' and filename[-5:] != '.tiff':
+        filename += '.tif'
     filename_split = path.split(filename)
     if filename_split[0] != '' and not path.exists(path.split(filename)[0]):
         raise Exception("Directory " + filename_split[0] + " not found.")
@@ -135,34 +154,36 @@ def export_3Dtiff(filename, ws_or_nparray, to8bit=True):
         data = data.astype(np.uint16)
 
     print("Exporting " + filename + " ... ", end='')
+    # explicit grayscale: axes of size 3 or 4 must not be written as RGB(A) samples
     if data.ndim == 2:
-        imsave(filename, data.transpose((1, 0)), check_contrast=False)
+        tifffile.imwrite(filename, data.transpose((1, 0)), photometric='minisblack')
     else:
-        imsave(filename, data.transpose((2, 1, 0)), check_contrast=False)
+        tifffile.imwrite(filename, data.transpose((2, 1, 0)), photometric='minisblack')
     print("Done")
 
 
 def export_bin(filename, ws):
     """ Export a puma.Workspace to binary (.pumapy extension)
 
-        :param filename: filepath and name
+        :param filename: filepath and name (.pumapy is added if missing)
         :type filename: string
         :param ws: to be exported
-        :type: pumapy.Workspace
+        :type ws: pumapy.Workspace
 
         :Example:
+
         >>> import pumapy as puma
-        >>> ws_binary = puma.import_bin(puma.path_to_example_file("fibers_with_orientation.pumapy"))
+        >>> ws_binary = puma.import_bin(puma.path_to_example_file("fibers_with_orientation.pumapy"), trusted=True)
         Importing ...
-        >>> puma.export_bin("fibers_with_orientation.vti", ws_binary)
+        >>> puma.export_bin("fibers_with_orientation.pumapy", ws_binary)
         Exporting ...
     """
 
     # error checks
-    if filename[-7:] != ".pumapy":
-        filename += '.pumapy'
     if not isinstance(filename, str):
         raise Exception("Filename has to be a string.")
+    if filename[-7:] != ".pumapy":
+        filename += '.pumapy'
     filename_split = path.split(filename)
     if filename_split[0] != '' and not path.exists(path.split(filename)[0]):
         raise Exception("Directory " + filename_split[0] + " not found.")
@@ -190,8 +211,11 @@ def export_stl(filename, ws, cutoff, flag_closed_edges=True, flag_gaussian=False
         :type flag_closed_edges: bool
         :param flag_gaussian: apply Gaussian filter before creating surface
         :type flag_gaussian: bool
+        :param binary: write a binary STL (True) or an ASCII one (False)
+        :type binary: bool
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws_imported = puma.import_3Dtiff(puma.path_to_example_file("200_fiberform.tif"), 1.3e-6)
         Importing ...
@@ -200,10 +224,10 @@ def export_stl(filename, ws, cutoff, flag_closed_edges=True, flag_gaussian=False
     """
 
     # error checks
-    if filename[-4:] != ".stl":
-        filename += '.stl'
     if not isinstance(filename, str):
         raise Exception("Filename has to be a string.")
+    if filename[-4:] != ".stl":
+        filename += '.stl'
     filename_split = path.split(filename)
     if filename_split[0] != '' and not path.exists(path.split(filename)[0]):
         raise Exception("Directory " + filename_split[0] + " not found.")
@@ -224,15 +248,15 @@ def export_for_chfem(filename, ws, analysis, solver=0, export_nf=True, export_js
 
         :param filename: filepath and name
         :type filename: string
-        :param ws: to be exported
+        :param ws: to be exported, with material IDs in 0-255
         :type ws: pumapy.Workspace
-        :param type_of_analysis: 0 = conductivity, 1 = elasticity, 2 = permeability
-        :type type_of_analysis: int
-        :param type_of_solver:  0 = pcg (default), 1 = cg, 2 = minres
-        :type type_of_solver: int
+        :param analysis: 0 = conductivity, 1 = elasticity, 2 = permeability
+        :type analysis: int
+        :param solver: 0 = pcg (default), 1 = cg, 2 = minres
+        :type solver: int
         :param export_nf: export .nf file with simulations inputs for CHFEM_GPU
         :type export_nf: bool
-        :param export_json: export .json file with simulations inputs for CHFPACK
+        :param export_json: export .json file with simulations inputs for CHPACK
         :type export_json: bool
         :param tol: solver tolerance for simulation
         :type tol: float
@@ -240,12 +264,19 @@ def export_for_chfem(filename, ws, analysis, solver=0, export_nf=True, export_js
         :type max_iter: int
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws = puma.import_3Dtiff(puma.path_to_example_file("200_fiberform.tif"), 1.3e-6)
         Importing ...
         >>> puma.export_for_chfem('200_fiberform', ws, 2, tol=1e-6, max_iter=100000)
     """
 
+    if not isinstance(filename, str):
+        raise Exception("Filename has to be a string.")
+    if ws.matrix.max() > 255:
+        raise Exception(
+            "export_for_chfem supports material IDs 0-255 (uint8 format); "
+            "found max={}. Remap IDs before export.".format(int(ws.matrix.max())))
     domain = ws.matrix.astype(np.uint8)
 
     if filename[-4:] != '.raw':
@@ -307,35 +338,38 @@ def export_for_chfem(filename, ws, analysis, solver=0, export_nf=True, export_js
 
 
 def export_sparta_implicit_surfaces(filename, ws):
-    """ Export a puma.Workspace to binary (.pumapy extension)
+    """ Export a puma.Workspace to SPARTA implicit surfaces (.pumapy.isurf extension): one byte per voxel, with
+        the boundary voxels written as 0, so interior values must be in 0-255. A workspace with one z slice is
+        written as 2D.
 
-        :param filename: filepath and name
+        :param filename: filepath and name (.pumapy.isurf is added if missing)
         :type filename: string
         :param ws: to be exported
         :type ws: pumapy.Workspace
         
         :Example:
+
         >>> import pumapy as puma
-        >>> ws = puma.import_bin(puma.path_to_example_file("fibers_with_orientation.pumapy"))
+        >>> ws = puma.import_bin(puma.path_to_example_file("fibers_with_orientation.pumapy"), trusted=True)
         Importing ...
         >>> puma.experimental.export_sparta_implicit_surfaces("surfaces", ws)
         Exporting ...
     """
 
     # error checks
-    if filename[-7:] != ".pumapy.isurf":
-        filename += '.pumapy.isurf'
     if not isinstance(filename, str):
         raise Exception("Filename has to be a string.")
+    if filename[-13:] != ".pumapy.isurf":
+        filename += '.pumapy.isurf'
     filename_split = path.split(filename)
     if filename_split[0] != '' and not path.exists(path.split(filename)[0]):
         raise Exception("Directory " + filename_split[0] + " not found.")
     if not isinstance(ws, Workspace):
-        raise Exception("Data to export to bin needs to be a pumapy.Workspace")
+        raise Exception("Data to export to SPARTA implicit surfaces needs to be a pumapy.Workspace")
 
     print("Exporting " + filename + " ... ", end='')
     # need to set boundary values equal to zero, using temporary matrix
-    temp = ws.matrix
+    temp = ws.matrix.copy()
     # 2D
     if ws.len_z() == 1: 
         for k in range(ws.len_z()):
@@ -354,6 +388,9 @@ def export_sparta_implicit_surfaces(filename, ws):
                         temp[i, j, k] = 0
         xyz = struct.pack("3i", ws.len_x(), ws.len_y(), ws.len_z())
         temp = temp.transpose(2,1,0)
+    if temp.max() > 255:
+        raise Exception("SPARTA implicit surfaces store one byte per voxel: interior values must be in 0-255, got a "
+                        "maximum of {0}.".format(temp.max()))
     b = bytearray(temp)
     b = b[::2]
     f = open(filename, 'w+b')

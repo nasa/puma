@@ -1,5 +1,5 @@
 # How to run the PuMA tutorial
-This folder contains notebook tutorial that show the basic workings of PuMA and pumapy. 
+This folder contains the tutorials that show the basic workings of PuMA and pumapy.
 
 ## Python Tutorials (pumapy)
 There are three ways to run the pumapy tutorials: 
@@ -10,7 +10,7 @@ There are three ways to run the pumapy tutorials:
 
 ### Run online in Binder
 You can run the Jupyter notebook tutorials online on Binder using the link below.  
-[![Binder](https://mybinder.org/badge_logo.svg)](https://mybinder.org/v2/gl/jcfergus%2Fpuma-dev/main)
+[![Binder](https://mybinder.org/badge_logo.svg)](https://mybinder.org/v2/gh/nasa/puma/main)
 
 
 ### Run Jupyter Notebooks locally
@@ -18,7 +18,7 @@ In order to run the notebooks locally, you must have downloaded the PuMA reposit
 If you did not install from source, you will have to install the following extra dependencies into the conda environment as: 
 
     conda activate puma
-    conda install -c conda-forge jupyterlab ipympl ipyvtklink
+    conda install -c conda-forge jupyterlab ipympl trame trame-vtk trame-vuetify
 
 On the other hand, if you installed puma by running "./installer.sh", then these dependencies are already part of the puma environment. 
 
@@ -28,7 +28,7 @@ To follow the tutorial, open a terminal, navigate into the puma/tutorials/python
     jupyter lab
     
 If you installed the software using conda, then you will have to download the jupyter notebook files
-(contained in the puma/tutorials/python/jupyter_notebooks folder) from the puma gitlab or puma github. 
+(contained in the puma/tutorials/python/jupyter_notebooks folder) from the puma github repository. 
 
 
 ### Run Python Scripts locally
@@ -36,7 +36,7 @@ The pumapy tutorials can also be run directly as python scripts. The advantage o
 serve as templates for creating python scripts for your own simulation needs. 
 
 To run the python tutorials, navigate in a terminal to the puma/tutorials/python/python_scripts folder. 
-From here, you can run the tutorials direclty in python (remember to first activate the puma conda environment). 
+From here, you can run the tutorials directly in python (remember to first activate the puma conda environment).
 
 As an example, execute the following to run the visualization tutorial: 
 
@@ -56,7 +56,7 @@ A starting code snippet already linked to PuMA can be seen in the puma/tutorials
 This includes a CMakeLists, a bash script, and a .cpp file, which are the only files needed to compile a project 
 linked to the PuMA API. 
 
-Finally, we also included a set of tutorials scripts for the C++ library, which can only be run locally and 
+Finally, we also included a set of tutorial scripts for the C++ library, which can only be run locally and
 are stored inside puma/tutorials/cpp/examples.
 Each of the puma tutorials is run in a similar way: open a terminal, activate the puma conda environment, navigate 
 to the puma/tutorials/cpp folder, run the make_run_example.sh script. 

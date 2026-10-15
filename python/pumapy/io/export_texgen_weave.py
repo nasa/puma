@@ -26,8 +26,9 @@ def export_weave_vtu(filename, weave, domain, max_dim_nvox, round_vox_up=True, e
         raise Exception("Domain needs to be of CDomainPlanes type.")
     if not isinstance(filename, str):
         raise Exception("Filename has to be a string.")
-    if not path.exists(path.split(filename)[0]):
-        raise Exception("Directory " + path.split(filename)[0] + " not found.")
+    filename_split = path.split(filename)
+    if filename_split[0] != '' and not path.exists(filename_split[0]):
+        raise Exception("Directory " + filename_split[0] + " not found.")
 
     min_bounds = XYZ()
     max_bounds = XYZ()

@@ -20,6 +20,7 @@ def identify_porespace(workspace, solid_cutoff, connectivity=None):
         :rtype: np.ndarray
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws = puma.generate_sphere((100, 100, 100), (50, 50, 50), 40, segmented=False)
         Generated in...
@@ -70,6 +71,7 @@ def fill_closed_pores(workspace, solid_cutoff, fill_value, return_pores=False):
         :rtype: pumapy.Workspace
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws = puma.generate_random_spheres((100, 100, 100), diameter=20, porosity=0.8, allow_intersect=True, segmented=False)
         Approximately ... spheres to be generated...
@@ -81,8 +83,6 @@ def fill_closed_pores(workspace, solid_cutoff, fill_value, return_pores=False):
     """
 
     pores = identify_porespace(workspace, solid_cutoff)
-    if isinstance(pores, bool):
-        return False
 
     ws = workspace.copy()
     ws.binarize_range(solid_cutoff)

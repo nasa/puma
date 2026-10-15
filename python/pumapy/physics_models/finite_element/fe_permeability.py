@@ -15,30 +15,40 @@ from pumapy.utilities.generic_checks import estimate_max_memory
 from scipy.sparse import coo_matrix, diags
 from scipy.sparse.linalg import LinearOperator
 import numpy as np
+import numbers
 
 
 class Permeability(PropertySolver):
 
     def __init__(self, workspace, solid_cutoff, direction, tolerance, maxiter, solver_type, display_iter,
                  matrix_free, preconditioner, output_fields):
+        # validate before any use: the workspace is copied by the base
+        # constructor and the cutoff is consumed by the binarization below
+        if not isinstance(workspace, Workspace):
+            raise Exception("Workspace must be a puma.Workspace.")
+        if not (isinstance(solid_cutoff, tuple) and len(solid_cutoff) == 2
+                and all(isinstance(c, numbers.Integral) and not isinstance(c, bool)
+                        for c in solid_cutoff)
+                and solid_cutoff[0] <= solid_cutoff[1]):
+            raise Exception("solid_cutoff must be a tuple(int, int) indicating the solid ID range in the workspace.")
+
         allowed_solvers = ['minres', 'direct', 'cg']
         super().__init__(workspace, solver_type, allowed_solvers, tolerance, maxiter, display_iter)
 
         self.solid_cutoff = solid_cutoff
 
-        self.ws = workspace.copy()
-        self.ws.binarize_range(self.solid_cutoff)
+        # binarize the solver's copy without logging into the caller's log
+        self.ws.matrix = np.where(np.logical_and(self.ws.matrix >= solid_cutoff[0], self.ws.matrix <= solid_cutoff[1]),
+                                  np.uint16(1), np.uint16(0))
         if solver_type == "direct" or matrix_free:
             self.ws.matrix = self.ws.matrix.swapaxes(1, 0)
 
         self.direction = direction
-        self.solver_type = solver_type
         self.matrix_free = matrix_free
         self.voxlength = self.ws.voxel_length
         self.len_x, self.len_y, self.len_z = self.ws.matrix.shape
         self.nel = self.len_x * self.len_y
         self.nels = self.nel * self.len_z
-        self.nnP2 = (self.len_x + 1) * (self.len_y + 1)
 
         # calculate_element_matrices
         self.k = np.zeros((24, 24), dtype=float)
@@ -70,7 +80,8 @@ class Permeability(PropertySolver):
         self.create_element_matrices()
         self.initialize()
         self.assemble_Amatrix()
-        print(f"Time to setup system: {t.elapsed()}"); t.reset()
+        print(f"Time to setup system: {t.elapsed()}")
+        t.reset()
         self.solve()
         print(f"Time to solve: {t.elapsed()}\n")
         self.solve_time = t.elapsed()
@@ -78,7 +89,10 @@ class Permeability(PropertySolver):
     def initialize(self):
         print("Initializing indexing matrices ... ", flush=True, end='')
 
-        # matrix with element connectivity with Periodic boundary conditions (PBC)
+        # matrix with element connectivity with Periodic boundary conditions (PBC).
+        # Node IDs are reshaped/ravelled in Fortran order throughout this block
+        # to match the workspace flattening (`self.ws.matrix.ravel(order='F')`)
+        # consumed by the downstream solver path.
         mConectP1 = np.zeros((self.nel, 4, self.len_z + 1), dtype=np.uint32)
         aux = 1
         for k in range(self.len_z):
@@ -149,6 +163,8 @@ class Permeability(PropertySolver):
 
             # Reducing system of equations
             self.Amat = self.Amat[self.reduce][:, self.reduce]
+            if self.preconditioner and self.solver_type != 'direct':
+                self.M = diags(1. / self.Amat.diagonal(), 0).tocsr()
 
         else:  # matrix-free mat-vec function
             y = np.zeros(self.reduce.shape[0], dtype=float)
@@ -198,7 +214,7 @@ class Permeability(PropertySolver):
         else:
             self.x_full = np.zeros((4 * self.nels, 3), dtype=float)
 
-        for j, d in enumerate(self.direction):
+        for d in self.direction:
             if self.solver_type != "direct":
                 print(f"Running {d} direction")
             self.assemble_bvector(d)
@@ -212,71 +228,78 @@ class Permeability(PropertySolver):
     def compute_effective_coefficient(self, d):
         inds = np.arange(1, self.nels + 1)
 
+        # the internal node numbering is mirrored relative to the workspace
+        # axes: the sign maps below convert the solution into the workspace frame
         if d == "d":  # if direct solver, then x_full contains the 3 solutions
-            self.keff[0, 0] = np.sum(self.x_full[inds * 3 - 3, 1])
-            self.keff[1, 0] = np.sum(self.x_full[inds * 3 - 2, 1])
-            self.keff[2, 0] = np.sum(self.x_full[inds * 3 - 1, 1])
-            self.keff[0, 1] = np.sum(self.x_full[inds * 3 - 3, 0])
-            self.keff[1, 1] = np.sum(self.x_full[inds * 3 - 2, 0])
-            self.keff[2, 1] = np.sum(self.x_full[inds * 3 - 1, 0])
-            self.keff[0, 2] = np.sum(self.x_full[inds * 3 - 3, 2])
-            self.keff[1, 2] = np.sum(self.x_full[inds * 3 - 2, 2])
-            self.keff[2, 2] = np.sum(self.x_full[inds * 3 - 1, 2])
+            self.keff[0, 0] =   np.sum(self.x_full[inds * 3 - 3, 1])
+            self.keff[1, 0] = - np.sum(self.x_full[inds * 3 - 2, 1])
+            self.keff[2, 0] =   np.sum(self.x_full[inds * 3 - 1, 1])
+            self.keff[0, 1] = - np.sum(self.x_full[inds * 3 - 3, 0])
+            self.keff[1, 1] =   np.sum(self.x_full[inds * 3 - 2, 0])
+            self.keff[2, 1] = - np.sum(self.x_full[inds * 3 - 1, 0])
+            self.keff[0, 2] =   np.sum(self.x_full[inds * 3 - 3, 2])
+            self.keff[1, 2] = - np.sum(self.x_full[inds * 3 - 2, 2])
+            self.keff[2, 2] =   np.sum(self.x_full[inds * 3 - 1, 2])
             if self.output_fields:
                 self.ux = np.zeros((self.len_x, self.len_y, self.len_z, 3))
                 self.uy = np.zeros((self.len_x, self.len_y, self.len_z, 3))
                 self.uz = np.zeros((self.len_x, self.len_y, self.len_z, 3))
-                self.ux[:, :, :, 0] =   np.reshape(self.x_full[inds * 3 - 3, 1], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
-                self.ux[:, :, :, 1] = - np.reshape(self.x_full[inds * 3 - 2, 1], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
-                self.ux[:, :, :, 2] = - np.reshape(self.x_full[inds * 3 - 1, 1], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
-                self.uy[:, :, :, 0] = - np.reshape(self.x_full[inds * 3 - 3, 0], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
-                self.uy[:, :, :, 1] =   np.reshape(self.x_full[inds * 3 - 2, 0], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
-                self.uy[:, :, :, 2] =   np.reshape(self.x_full[inds * 3 - 1, 0], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
-                self.uz[:, :, :, 0] = - np.reshape(self.x_full[inds * 3 - 3, 2], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
-                self.uz[:, :, :, 1] =   np.reshape(self.x_full[inds * 3 - 2, 2], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
-                self.uz[:, :, :, 2] =   np.reshape(self.x_full[inds * 3 - 1, 2], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
+                u = self.element_velocity(self.x_full[:, 1])
+                self.ux[:, :, :, 0] =   np.reshape(u[0], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
+                self.ux[:, :, :, 1] = - np.reshape(u[1], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
+                self.ux[:, :, :, 2] =   np.reshape(u[2], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
+                u = self.element_velocity(self.x_full[:, 0])
+                self.uy[:, :, :, 0] = - np.reshape(u[0], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
+                self.uy[:, :, :, 1] =   np.reshape(u[1], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
+                self.uy[:, :, :, 2] = - np.reshape(u[2], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
+                u = self.element_velocity(self.x_full[:, 2])
+                self.uz[:, :, :, 0] =   np.reshape(u[0], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
+                self.uz[:, :, :, 1] = - np.reshape(u[1], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
+                self.uz[:, :, :, 2] =   np.reshape(u[2], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
                 self.ux = self.ux.swapaxes(0, 1)
                 self.uy = self.uy.swapaxes(0, 1)
                 self.uz = self.uz.swapaxes(0, 1)
         else:
             if d == "x":
                 self.keff[0, 0] =   np.sum(self.x_full[inds * 3 - 2])
-                self.keff[1, 0] =   np.sum(self.x_full[inds * 3 - 3])
+                self.keff[1, 0] = - np.sum(self.x_full[inds * 3 - 3])
                 self.keff[2, 0] = - np.sum(self.x_full[inds * 3 - 1])
             elif d == "y":
-                self.keff[0, 1] =   np.sum(self.x_full[inds * 3 - 2])
+                self.keff[0, 1] = - np.sum(self.x_full[inds * 3 - 2])
                 self.keff[1, 1] =   np.sum(self.x_full[inds * 3 - 3])
-                self.keff[2, 1] = - np.sum(self.x_full[inds * 3 - 1])
+                self.keff[2, 1] =   np.sum(self.x_full[inds * 3 - 1])
             else:
                 self.keff[0, 2] = - np.sum(self.x_full[inds * 3 - 2])
-                self.keff[1, 2] = - np.sum(self.x_full[inds * 3 - 3])
+                self.keff[1, 2] =   np.sum(self.x_full[inds * 3 - 3])
                 self.keff[2, 2] =   np.sum(self.x_full[inds * 3 - 1])
 
             if self.output_fields:
+                if not self.matrix_free:
+                    u = self.element_velocity(self.x_full)
                 if d == "x":
                     if not self.matrix_free:
                         self.ux = np.zeros((self.len_x, self.len_y, self.len_z, 3))
-                        self.ux[:, :, :, 0] =   np.reshape(self.x_full[inds * 3 - 2], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
-                        self.ux[:, :, :, 1] = - np.reshape(self.x_full[inds * 3 - 3], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
-                        self.ux[:, :, :, 2] = - np.reshape(self.x_full[inds * 3 - 1], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
+                        self.ux[:, :, :, 0] =   np.reshape(u[1], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
+                        self.ux[:, :, :, 1] = - np.reshape(u[0], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
+                        self.ux[:, :, :, 2] = - np.reshape(u[2], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
                     else:
                         self.ux = self.reconstruct_velocity()
                         self.ux[:, :, :, [1, 2]] = - self.ux[:, :, :, [1, 2]]
                 elif d == "y":
                     if not self.matrix_free:
                         self.uy = np.zeros((self.len_x, self.len_y, self.len_z, 3))
-                        self.uy[:, :, :, 0] = - np.reshape(self.x_full[inds * 3 - 2], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
-                        self.uy[:, :, :, 1] =   np.reshape(self.x_full[inds * 3 - 3], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
-                        self.uy[:, :, :, 2] =   np.reshape(self.x_full[inds * 3 - 1], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
+                        self.uy[:, :, :, 0] = - np.reshape(u[1], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
+                        self.uy[:, :, :, 1] =   np.reshape(u[0], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
+                        self.uy[:, :, :, 2] =   np.reshape(u[2], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
                     else:
                         self.uy = self.reconstruct_velocity()
                         self.uy[:, :, :, 0] = - self.uy[:, :, :, 0]
                 else:
                     if not self.matrix_free:
                         self.uz = np.zeros((self.len_x, self.len_y, self.len_z, 3))
-                        self.uz[:, :, :, 0] = - np.reshape(self.x_full[inds * 3 - 2], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
-                        self.uz[:, :, :, 1] =   np.reshape(self.x_full[inds * 3 - 3], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
-                        self.uz[:, :, :, 2] =   np.reshape(self.x_full[inds * 3 - 1], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
+                        self.uz[:, :, :, 0] = - np.reshape(u[1], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
+                        self.uz[:, :, :, 1] =   np.reshape(u[0], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
+                        self.uz[:, :, :, 2] =   np.reshape(u[2], (self.len_x, self.len_y, self.len_z), order='F') * self.voxlength **2
                     else:
                         self.uz = self.reconstruct_velocity()
                         self.uz[:, :, :, 0] = - self.uz[:, :, :, 0]
@@ -291,6 +314,16 @@ class Permeability(PropertySolver):
                            np.reshape(u_full[0], (self.len_y, self.len_x, self.len_z), order='F'),
                            np.reshape(u_full[2], (self.len_y, self.len_x, self.len_z), order='F')), axis=3)
         return u_full * self.voxlength **2
+
+    def element_velocity(self, x):
+        # element-mean velocity (the SN weights reconstruct_velocity applies) of a
+        # nodal solution in the assembled DOF numbering; zero in solid elements
+        u = np.zeros((3, self.nels))
+        fluid = np.flatnonzero(self.ws.matrix.ravel(order='F') == 0)
+        for c in range(3):
+            rows = 3 * np.arange(8) + c
+            u[c, fluid] = self.SN[c, rows] @ x[self.mgdlF[rows]]
+        return u
 
     def generate_mf_inds_and_preconditioner(self):
 
@@ -398,7 +431,7 @@ class Permeability(PropertySolver):
         self.el_dof_v = self.el_dof_v.reshape(24, self.v_fluid.shape[0]).astype(np.uint32)
         self.only_fluid = np.repeat(v_nodes_n >= dofs, 3, axis=0).astype(bool)
 
-        if self.preconditioner:
+        if self.preconditioner and self.matrix_free:
             self.M = np.zeros(self.reduce.shape[0])
             inds = np.arange(8)
             np.add.at(self.M, 3 * v_nodes_n + dofs[inds] - 1, -np.expand_dims(self.p[inds, inds], axis=1))
@@ -507,17 +540,14 @@ class Permeability(PropertySolver):
         self.ws.log.write_log()
 
     def error_check(self):
-        if not isinstance(self.ws, Workspace):
-            raise Exception("Workspace must be a puma.Workspace.")
-
+        self.direction = str(self.direction).lower()
         if self.direction not in ['xyz', 'x', 'y', 'z']:
-            print_warning("Direction can only be 'xyz', 'x', 'y', 'z', defaulting to 'xyz'")
-            self.direction = 'xyz'
+            raise Exception("Invalid direction, it can only be 'xyz', 'x', 'y', 'z'.")
 
         if self.solver_type == 'minres' and self.preconditioner:
-            print_warning("Cannot have the minres solver together with the Jacobi preconditioner "
-                          "(it leads to an asymmetric matrix), defaulting to cg")
-            self.solver_type = "cg"
+            print_warning("minres requires a symmetric positive definite preconditioner and the "
+                          "saddle-system Jacobi is indefinite; solving minres without preconditioning")
+            self.preconditioner = False
 
         if self.solver_type == 'direct':
             self.direction = 'd'
@@ -530,6 +560,3 @@ class Permeability(PropertySolver):
 
         if compute_volume_fraction(self.ws, (0, 0), display=False) == 0:
             raise Exception("Entire domain is empty - double check the provided cutoff")
-
-        if not (isinstance(self.solid_cutoff, tuple) and len(self.solid_cutoff) == 2 and self.solid_cutoff[0] <= self.solid_cutoff[1]):
-            raise Exception("solid_cutoff must be a tuple(int, int) indicating the solid ID range in the workspace.")

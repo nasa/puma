@@ -2,20 +2,21 @@ name: puma
 channels:
   - conda-forge
 dependencies:
-  - python
+  - python=3.12  # newest version with a Qt 5 stack (needed by the GUI)
 
   # pumapy
   - numpy
   - scikit-image
-  - scipy=1.11
+  - scipy>=1.14
+  - tifffile
   - matplotlib 
   - pyvista
 
   # puma cpp
   - fftw
   - eigen
-  - openmp
-  - cmake 
+  - llvm-openmp
+  - cmake
 
   # puma gui
   - qt
@@ -28,5 +29,8 @@ dependencies:
   - cython
   - scikit-umfpack
   - jupyterlab
-  - ipyvtklink
   - ipympl
+  - trame  # pyvista notebook backend
+  - trame-vtk
+  - trame-vuetify
+  - jupyter-server-proxy

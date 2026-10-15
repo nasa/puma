@@ -3,6 +3,11 @@ import numpy as np
 import pumapy.utilities.workspace as ws
 
 
+# Slice-index step for arrow-key navigation in the interactive slicer.
+_SLICE_STEP_SMALL = 10   # left / right
+_SLICE_STEP_LARGE = 100  # up / down
+
+
 def plot_slices(ws_nparray, slice_direction='z', crange=None, cmap='gray', index=1):
     """ Plot slices of domain along a specified direction (z default)
 
@@ -14,8 +19,8 @@ def plot_slices(ws_nparray, slice_direction='z', crange=None, cmap='gray', index
         :type crange: (int, int) or None
         :param cmap: color map for the plot, 'gray' (default), 'jet' or refer to matplotlib for other colormaps
         :type cmap: string
-        :param index: specifying the slice index in which the plot will be opened
-        :type: int
+        :param index: 1-based index of the slice shown first
+        :type index: int
         :return: slicer object
         :rtype: PlotSlicer
 
@@ -35,7 +40,7 @@ def plot_slices(ws_nparray, slice_direction='z', crange=None, cmap='gray', index
 
 def compare_slices(ws_nparray1, ws_nparray2, slice_direction='z', crange1=None, cmap1='gray',
                    crange2=None, cmap2='gray', index=1):
-    """ Plot slices of domain along a specified direction (z default)
+    """ Plot slices of two domains side by side along a specified direction (z default)
 
         :param ws_nparray1: domain
         :type ws_nparray1: Workspace or np.ndarray
@@ -51,7 +56,7 @@ def compare_slices(ws_nparray1, ws_nparray2, slice_direction='z', crange1=None, 
         :type crange2: (int, int)
         :param cmap2: color map for plot 2, 'gray' (default), 'jet' or refer to matplotlib for other colormaps
         :type cmap2: string
-        :param index: specifying the slice index in which the plot will be opened
+        :param index: 1-based index of the slice shown first
         :type index: int
         :return: slicer object
         :rtype: CompareSlicer
@@ -87,17 +92,17 @@ class IndexTracker:
 
     def onkey(self, event):
         if event.key == "right":
-            if self.ind < self.slices - 10:
-                self.ind += 10
+            if self.ind < self.slices - _SLICE_STEP_SMALL:
+                self.ind += _SLICE_STEP_SMALL
         elif event.key == "left":
-            if self.ind >= 10:
-                self.ind -= 10
+            if self.ind >= _SLICE_STEP_SMALL:
+                self.ind -= _SLICE_STEP_SMALL
         elif event.key == "up":
-            if self.ind < self.slices - 100:
-                self.ind += 100
+            if self.ind < self.slices - _SLICE_STEP_LARGE:
+                self.ind += _SLICE_STEP_LARGE
         elif event.key == "down":
-            if self.ind >= 100:
-                self.ind -= 100
+            if self.ind >= _SLICE_STEP_LARGE:
+                self.ind -= _SLICE_STEP_LARGE
         self.update()
 
     def onscroll(self, event):
@@ -121,19 +126,17 @@ class IndexTracker:
         if slice_direction == 'x':
             img = np.swapaxes(img, 0, 2)
             img = np.swapaxes(img, 0, 1)
-            slices, rows, cols = img.shape
             axis_labels = ('y', 'z')
         elif slice_direction == 'y':
             img = np.swapaxes(img, 1, 2)
             img = np.swapaxes(img, 1, 0)
-            rows, slices, cols = img.shape
             axis_labels = ('z', 'x')
         else:
-            rows, cols, slices = img.shape
             axis_labels = ('x', 'y')
 
         img = np.rot90(img, axes=(1, 0))
         img = np.flip(img, axis=1)
+        rows, cols, slices = img.shape
         return img, axis_labels, slices, rows, cols
 
     @staticmethod

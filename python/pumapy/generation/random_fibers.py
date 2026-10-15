@@ -24,28 +24,28 @@ def generate_random_fibers_isotropic(shape, radius, nfibers=None, porosity=None,
         :param nfibers: the number of fibers to add to the domain. Adjust this value to control the final porosity,
             which is not easily specified since cylinders overlap and intersect different fractions of the domain
         :type nfibers: int or None
-        :param porosity: the target value for the porosity of the generated mat. The function uses an
-            algorithm for predicting the number of required number of cylinder, and refines this over a certain number of
-            fractional insertions (according to the 'iterations' input)
+        :param porosity: the target porosity; fibers are whole, so the achieved porosity can differ from it by about
+            one fiber's volume (the grayscale smoothing of segmented=False can shift it further)
         :type porosity: float
         :param length: the length of the cylinders to add.  If ``None`` (default) then the cylinders will extend beyond the
             domain in both directions so no ends will exist. If a scalar value is given it will be interpreted as the
             Euclidean distance between the two ends of the cylinder.  Note that one or both of the ends *may* still lie
             outside the domain, depending on the randomly chosen center point of the cylinder
         :type length: float
-        :param max_iter: the number of fractional fiber insertions used to target the requested porosity. By default a
-            value of 3 is used (and this is typically effective in getting very close to the targeted porosity),
-            but a greater number can be input to improve the achieved porosity
+        :param max_iter: the number of batches the first estimate of the fibers is spread over (default 5, at least
+            3); smaller batches follow until the target is reached, up to 4 * max_iter batches in total
         :type max_iter: int
-        :param allow_intersect: allow intersection betweem the fibers
+        :param allow_intersect: allow intersection between the fibers
         :type allow_intersect: bool
         :param segmented: return a domain that is already segmented (i.e. each fiber with unique ID) or
-            with grayscales 0-255 with threshold=128 for the input diameter
+            with grayscales 0-255 with threshold=128 for the input diameter (radii below 4 are not
+            blurred and give only 0 and 255)
         :type segmented: bool
         :return: random fibers domain
         :rtype: Workspace
 
         :Example:
+
         >>> import pumapy as puma
         >>> # specify porosity
         >>> ws_fibers = puma.generate_random_fibers_isotropic(shape=(100, 100, 100), radius=4, porosity=0.8, length=200, allow_intersect=True, segmented=True)
@@ -77,12 +77,11 @@ def generate_random_fibers_transverseisotropic(shape, radius, nfibers=None, poro
         :param nfibers: the number of fibers to add to the domain. Adjust this value to control the final porosity,
             which is not easily specified since cylinders overlap and intersect different fractions of the domain
         :type nfibers: int or None
-        :param porosity: the target value for the porosity of the generated mat. The function uses an
-            algorithm for predicting the number of required number of cylinder, and refines this over a certain number of
-            fractional insertions (according to the 'iterations' input)
+        :param porosity: the target porosity; fibers are whole, so the achieved porosity can differ from it by about
+            one fiber's volume (the grayscale smoothing of segmented=False can shift it further)
         :type porosity: float
         :param direction: Either 'x', 'y', or 'z'. The direction orthogonal to the plane of the fibers. Example: for fibers
-            oreinted in XY, put 'z'
+            oriented in XY, put 'z'
         :type direction: string
         :param variation: The angle variation in the orthogonal direction. 0 for no variation, 90 for full variation.
         :type variation: float
@@ -91,19 +90,20 @@ def generate_random_fibers_transverseisotropic(shape, radius, nfibers=None, poro
             Euclidean distance between the two ends of the cylinder.  Note that one or both of the ends *may* still lie
             outside the domain, depending on the randomly chosen center point of the cylinder
         :type length: float
-        :param max_iter: the number of fractional fiber insertions used to target the requested porosity. By default a
-            value of 3 is used (and this is typically effective in getting very close to the targeted porosity),
-            but a greater number can be input to improve the achieved porosity
+        :param max_iter: the number of batches the first estimate of the fibers is spread over (default 5, at least
+            3); smaller batches follow until the target is reached, up to 4 * max_iter batches in total
         :type max_iter: int
-        :param allow_intersect: allow intersection betweem the fibers
+        :param allow_intersect: allow intersection between the fibers
         :type allow_intersect: bool
         :param segmented: return a domain that is already segmented (i.e. each fiber with unique ID) or
-            with grayscales 0-255 with threshold=128 for the input diameter
+            with grayscales 0-255 with threshold=128 for the input diameter (radii below 4 are not
+            blurred and give only 0 and 255)
         :type segmented: bool
         :return: random fibers domain
         :rtype: Workspace
 
         :Example:
+
         >>> import pumapy as puma
         >>> # specify porosity
         >>> ws_fibers = puma.generate_random_fibers_transverseisotropic(shape=(100, 100, 100), radius=4, porosity=0.8, direction='x', variation=15, length=200, allow_intersect=True, segmented=True)
@@ -138,9 +138,8 @@ def generate_random_fibers_1D(shape, radius, nfibers=None, porosity=None, direct
         :param nfibers: the number of fibers to add to the domain. Adjust this value to control the final porosity,
             which is not easily specified since cylinders overlap and intersect different fractions of the domain
         :type nfibers: int or None
-        :param porosity: the target value for the porosity of the generated mat. The function uses an
-            algorithm for predicting the number of required number of cylinder, and refines this over a certain number of
-            fractional insertions (according to the 'iterations' input)
+        :param porosity: the target porosity; fibers are whole, so the achieved porosity can differ from it by about
+            one fiber's volume (the grayscale smoothing of segmented=False can shift it further)
         :type porosity: float
         :param direction: Either 'x', 'y', or 'z'. The direction of the 1D fibers
         :type direction: string
@@ -149,19 +148,20 @@ def generate_random_fibers_1D(shape, radius, nfibers=None, porosity=None, direct
             Euclidean distance between the two ends of the cylinder.  Note that one or both of the ends *may* still lie
             outside the domain, depending on the randomly chosen center point of the cylinder
         :type length: float
-        :param max_iter: the number of fractional fiber insertions used to target the requested porosity. By default a
-            value of 3 is used (and this is typically effective in getting very close to the targeted porosity),
-            but a greater number can be input to improve the achieved porosity
+        :param max_iter: the number of batches the first estimate of the fibers is spread over (default 5, at least
+            3); smaller batches follow until the target is reached, up to 4 * max_iter batches in total
         :type max_iter: int
-        :param allow_intersect: allow intersection betweem the fibers
+        :param allow_intersect: allow intersection between the fibers
         :type allow_intersect: bool
         :param segmented: return a domain that is already segmented (i.e. each fiber with unique ID) or
-            with grayscales 0-255 with threshold=128 for the input diameter
+            with grayscales 0-255 with threshold=128 for the input diameter (radii below 4 are not
+            blurred and give only 0 and 255)
         :type segmented: bool
         :return: random fibers domain
         :rtype: Workspace
 
         :Example:
+
         >>> import pumapy as puma
         >>> # specify porosity
         >>> ws_fibers = puma.generate_random_fibers_1D(shape=(100, 100, 100), radius=4, porosity=0.8, direction='x', length=200, allow_intersect=True, segmented=True)
@@ -181,7 +181,7 @@ def generate_random_fibers_1D(shape, radius, nfibers=None, porosity=None, direct
         >>> # puma.render_volume(ws_fibers, cutoff=(1, ws_fibers.max()), cmap='jet')  # to visualize it
         >>> # puma.render_orientation(ws_fibers)
     """
-    angle_type = 2 # transverse isotropic
+    angle_type = 2 # 1D
     variation = 0 # arbitrary
     return generate_random_fibers_helper(shape, radius, nfibers, porosity, angle_type, variation, direction, length, max_iter,
                                          allow_intersect, segmented)
@@ -189,7 +189,12 @@ def generate_random_fibers_1D(shape, radius, nfibers=None, porosity=None, direct
 
 def generate_random_fibers(shape, radius, nfibers=None, porosity=None, phi=90., theta=90., length=None, max_iter=5,
                            allow_intersect=True, segmented=True):
-    """ Generates random fibers from number of fibers or porosity
+    """ Generates random fibers from number of fibers or porosity (deprecated: use generate_random_fibers_isotropic,
+        generate_random_fibers_transverseisotropic or generate_random_fibers_1D)
+
+        Only three (phi, theta) pairs are recognized: (90, 90) gives isotropic fibers, (90, t) with t != 0 gives
+        fibers in the XY plane with an angle variation of t (transverse isotropic, direction='z'), and (90, 0)
+        gives 1D fibers along z. Any other pair falls back to isotropic fibers, with a warning.
 
         :param shape: the shape of the workspace to generate in (Nx, Ny, Nz) where N is the number of voxels.
         :type shape: (int, int, int)
@@ -198,31 +203,26 @@ def generate_random_fibers(shape, radius, nfibers=None, porosity=None, phi=90., 
         :param nfibers: the number of fibers to add to the domain. Adjust this value to control the final porosity,
             which is not easily specified since cylinders overlap and intersect different fractions of the domain
         :type nfibers: int or None
-        :param porosity: the target value for the porosity of the generated mat. The function uses an
-            algorithm for predicting the number of required number of cylinder, and refines this over a certain number of
-            fractional insertions (according to the 'iterations' input)
+        :param porosity: the target porosity; fibers are whole, so the achieved porosity can differ from it by about
+            one fiber's volume (the grayscale smoothing of segmented=False can shift it further)
         :type porosity: float
-        :param phi: a value between 0 and 90 that controls the amount that the fibers lie *out of* the XY plane,
-            with 0 meaning all fibers lie in the XY plane, and 90 meaning that cylinders are randomly oriented out of the
-            plane by as much as +/- 90 degrees
+        :param phi: out-of-plane angle selector (see above)
         :type phi: float
-        :param theta: a value between 0 and 90 that controls the amount of rotation *in the* XY plane,
-            with 0 meaning all fibers point in the X-direction, and 90 meaning they are randomly rotated about the
-            Z axis by as much as +/- 90 degrees
+        :param theta: in-plane angle selector (see above)
         :type theta: float
         :param length: the length of the cylinders to add.  If ``None`` (default) then the cylinders will extend beyond the
             domain in both directions so no ends will exist. If a scalar value is given it will be interpreted as the
             Euclidean distance between the two ends of the cylinder.  Note that one or both of the ends *may* still lie
             outside the domain, depending on the randomly chosen center point of the cylinder
         :type length: float
-        :param max_iter: the number of fractional fiber insertions used to target the requested porosity. By default a
-            value of 3 is used (and this is typically effective in getting very close to the targeted porosity),
-            but a greater number can be input to improve the achieved porosity
+        :param max_iter: the number of batches the first estimate of the fibers is spread over (default 5, at least
+            3); smaller batches follow until the target is reached, up to 4 * max_iter batches in total
         :type max_iter: int
-        :param allow_intersect: allow intersection betweem the fibers
+        :param allow_intersect: allow intersection between the fibers
         :type allow_intersect: bool
         :param segmented: return a domain that is already segmented (i.e. each fiber with unique ID) or
-            with grayscales 0-255 with threshold=128 for the input diameter
+            with grayscales 0-255 with threshold=128 for the input diameter (radii below 4 are not
+            blurred and give only 0 and 255)
         :type segmented: bool
         :return: random fibers domain
         :rtype: Workspace
@@ -297,43 +297,51 @@ def generate_random_fibers_helper(shape, radius, nfibers, porosity, angle_type, 
     else:  # porosity provided
         vol_total = float(np.prod(shape))
 
+        def added_volume(phi):
+            # inserted fiber volume, overlaps counted (random fibers leave porosity exp(-added / total))
+            return -np.log(phi) * vol_total if allow_intersect else (1. - phi) * vol_total
+
         length_estimate = vol_total ** (1 / 3) if length is None else length
-
         vol_fiber = length_estimate * np.pi * radius * radius
-        n_pixels_to_add = -np.log(porosity) * vol_total
+        target_added = added_volume(porosity)
 
-        subdif = 0.8 / np.sum(np.arange(1, max_iter) ** 2)
-        fractions = [0.2]
-        for i in range(1, max_iter):
-            fractions.append(fractions[i - 1] + (max_iter - i) ** 2 * subdif)
-
+        # fibers cannot be removed, so batches stay small: an early mean volume, measured on few fibers clipped by the
+        # domain, can be far off
         img = np.zeros(shape, dtype=int)
-        current_porosity = 1.
-        for i, frac in enumerate(fractions):
-            n_fibers_total = n_pixels_to_add / vol_fiber
-            n_fibers = int(np.ceil(frac * n_fibers_total) - fiber_count)
-            if current_porosity < porosity:
+        achieved = 1.
+        batch = 0
+        while achieved > porosity:
+            added = added_volume(achieved)
+            if fiber_count > 0 and added > 0:
+                vol_fiber = added / fiber_count
+            missing = (target_added - added) / vol_fiber
+            if fiber_count > 0 and missing < 0.5:  # the half-fiber stop needs a measured fiber volume
                 break
+            if batch == 4 * max_iter:
+                print_warning("Porosity {} not reached in {} batches: {} achieved".format(porosity, batch, achieved))
+                break
+            n_fibers = int(np.ceil(missing / max(max_iter - batch, 2)))
+            if fiber_count > 0:
+                n_fibers = min(n_fibers, 2 * fiber_count)
+            n_fibers_total = int(round(fiber_count + missing))
 
             if allow_intersect:
-                new_fibers, mask = _generate_fibers(shape, radius, nfibers=n_fibers, n_fibers_total=int(round(n_fibers_total)),
+                new_fibers, mask = _generate_fibers(shape, radius, nfibers=n_fibers, n_fibers_total=n_fibers_total,
                                                     fiber_count=fiber_count, ids_orient_dict=ids_orient_dict, allow_intersect=allow_intersect,
                                                     angle_type=angle_type, variation=variation, direction=direction, length=length)
                 new_fibers = new_fibers[mask]
                 img[mask] = new_fibers
             else:
                 _generate_fibers(shape, radius, nfibers=n_fibers,
-                                 n_fibers_total=int(round(n_fibers_total)),
+                                 n_fibers_total=n_fibers_total,
                                  fiber_count=fiber_count, ids_orient_dict=ids_orient_dict,
                                  allow_intersect=allow_intersect,
                                  angle_type=angle_type, variation=variation, direction=direction, length=length, existing_img=img)
 
-            fiber_count = np.unique(img).shape[0]
-
-            if i != max_iter - 1:  # update target for next iteration
-                porosity = np.sum(img == 0) / img.size
-                vol_added = -np.log(porosity) * vol_total
-                vol_fiber = vol_added / fiber_count
+            # resume above the highest label so IDs of fully overwritten fibers stay retired
+            fiber_count = int(img.max())
+            achieved = np.count_nonzero(img == 0) / img.size
+            batch += 1
 
     ws.matrix = img.astype(np.uint16)
 
@@ -348,7 +356,9 @@ def generate_random_fibers_helper(shape, radius, nfibers, porosity, angle_type, 
     if not segmented:  # add grayscale gradients with Gaussian
         ws.binarize(1)
         ws.matrix *= 255
-        filter_gaussian(ws, sigma=int(round((radius//2-1))))
+        sigma = int(round(radius // 2 - 1))
+        if sigma > 0:
+            filter_gaussian(ws, sigma=sigma)
         porosity = ws.porosity(cutoff=(0, 127))
     else:
         porosity = ws.porosity()
@@ -356,6 +366,13 @@ def generate_random_fibers_helper(shape, radius, nfibers, porosity, angle_type, 
     ws.log.log_section("Finished Random Fiber Generation")
     ws.log.write_log()
     return ws
+
+
+def _next_fiber_id(fiber_count):
+    if fiber_count >= np.iinfo(np.uint16).max:
+        raise Exception("Fibers are labeled as uint16 (at most 65535 fibers) and this domain needs more: "
+                        "use fewer, longer or thicker fibers, or a higher porosity.")
+    return fiber_count + 1
 
 
 def _generate_fibers(shape, radius, nfibers, n_fibers_total, fiber_count, ids_orient_dict, allow_intersect,
@@ -382,7 +399,7 @@ def _generate_fibers(shape, radius, nfibers, n_fibers_total, fiber_count, ids_or
         raise Exception('direction must be either x, y, or z')
 
     n = 0  # current iteration number of fibers
-    L = min(H, R)
+    L = min(H, R)  # sampling-frame padding, shared by the acceptance window and write offsets
 
     if not allow_intersect:
         mask = np.ones(shape, dtype=bool)
@@ -442,10 +459,10 @@ def _generate_fibers(shape, radius, nfibers, n_fibers_total, fiber_count, ids_or
 
         x0 = np.around(x0).astype(int)
         x1 = np.around(x1).astype(int)
-        L = np.amax(np.absolute([[x1[0] - x0[0]], [x1[1] - x0[1]], [x1[2] - x0[2]]])) + 1
-        crds = [np.rint(np.linspace(x0[0], x1[0], L)).astype(int),
-                np.rint(np.linspace(x0[1], x1[1], L)).astype(int),
-                np.rint(np.linspace(x0[2], x1[2], L)).astype(int)]
+        n_pts = np.amax(np.absolute([[x1[0] - x0[0]], [x1[1] - x0[1]], [x1[2] - x0[2]]])) + 1
+        crds = [np.rint(np.linspace(x0[0], x1[0], n_pts)).astype(int),
+                np.rint(np.linspace(x0[1], x1[1], n_pts)).astype(int),
+                np.rint(np.linspace(x0[2], x1[2], n_pts)).astype(int)]
 
         lower = ~np.any(np.vstack(crds).T < [L, L, L], axis=1)
         upper = ~np.any(np.vstack(crds).T >= shape + L, axis=1)
@@ -455,14 +472,14 @@ def _generate_fibers(shape, radius, nfibers, n_fibers_total, fiber_count, ids_or
                 mask[crds[0][valid] - L, crds[1][valid] - L, crds[2][valid] - L] = 0
                 mask = edt(mask) < radius
                 if existing_img[mask].max() == 0:
-                    fiber_count += 1
+                    fiber_count = _next_fiber_id(fiber_count)
                     existing_img[mask] = fiber_count
                     ids_orient_dict[fiber_count] = unit_vector
                     n += 1
                     attempt_num = 0
                 mask.fill(1)
             else:
-                fiber_count += 1
+                fiber_count = _next_fiber_id(fiber_count)
                 ids_orient_dict[fiber_count] = unit_vector
                 im[crds[0][valid] - L, crds[1][valid] - L, crds[2][valid] - L] = fiber_count
                 n += 1

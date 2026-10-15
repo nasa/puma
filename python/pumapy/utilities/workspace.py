@@ -2,21 +2,57 @@ import pumapy
 from pumapy.utilities.logger import Logger, print_warning
 import skimage.transform as trans
 import numpy as np
+import numbers
+import warnings
 from copy import deepcopy
 from scipy.ndimage import rotate
 
 
+def _to_uint16(data, name, scalar=False):
+    # a workspace stores whole numbers in 0-65535; any other value needs an explicit conversion by the caller
+    data = np.asarray(data)
+    if scalar and data.ndim != 0:
+        raise Exception("{0} must be a single number, got an array of shape {1}".format(name, data.shape))
+    if np.can_cast(data.dtype, np.uint16):
+        return data.astype(np.uint16)
+    with np.errstate(invalid='ignore'):
+        converted = data.astype(np.uint16)
+    # compared slice by slice to avoid a full-size temporary
+    exact = np.array_equal(converted, data) if data.ndim == 0 else all(
+        np.array_equal(c, a) for c, a in zip(converted, data))
+    if not exact:
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore', RuntimeWarning)  # all-NaN input
+            low, high = np.nanmin(data), np.nanmax(data)
+        raise Exception("{0} must hold whole numbers in 0-65535 (uint16), got {1} values in [{2}, {3}]: convert "
+                        "explicitly first, e.g. with np.round, a threshold or a rescale.".format(
+                            name, data.dtype, low, high))
+    return converted
+
+
 class Workspace:
+    """ Workspace class holding the domain as a numpy matrix.
+
+        **Axis convention.** ``self.matrix`` is indexed as
+        ``matrix[x, y, z]`` (Fortran-style, axis 0 = x, axis 1 = y,
+        axis 2 = z). ``self.orientation`` is indexed as
+        ``orientation[x, y, z, c]`` where ``c`` selects the vector
+        component in the same x/y/z order. All physics solvers and
+        I/O importers conform to this; importers transpose external
+        formats (a TIFF page stack reads as (z, y, x)) into this layout
+        before constructing the workspace.
+    """
+
     def __init__(self, **kwargs):
-        """ Workspace class holding the domain as a numpy matrix
+        """ Workspace constructor.
 
             :param kwargs: keyword arguments
                 - No arguments --> zero matrix of shape (1,1,1)
-                - 'shape' argument --> then set all to zeros
-                - 'value' --> value set all to full of value
-                - 'nparray' --> set Workspace matrix as input array
-                - 'scalars' --> bool indicating if a Workspace contains scalars stored in matrix variable
-                - 'vectors' --> bool indicating if a Workspace contains vectors stored in orientation variable
+                - 'shape' --> zero matrix of that shape
+                - 'shape' and 'value' --> matrix of that shape filled with value
+                - 'nparray' --> matrix set from the 3D array
+                - 'shape' and 'vectors'=True --> also a zero orientation field of that shape
+                - 'shape', 'vectors'=True and 'vectorvalue' --> orientation filled with that vector
             :type kwargs: dict
         """
         self.log = Logger()
@@ -33,7 +69,8 @@ class Workspace:
             if 'shape' in kwargs:
                 if isinstance(kwargs['shape'], tuple) and len(kwargs['shape']) == 3:
                     if 'value' in kwargs:
-                        self.matrix = np.full(kwargs['shape'], kwargs['value'], dtype=np.uint16)
+                        self.matrix = np.full(kwargs['shape'], _to_uint16(kwargs['value'], "value", scalar=True),
+                                              dtype=np.uint16)
                     else:
                         self.matrix = np.zeros(kwargs['shape'], dtype=np.uint16)
                 else:
@@ -42,7 +79,7 @@ class Workspace:
             elif 'nparray' in kwargs:
                 if isinstance(kwargs['nparray'], np.ndarray):
                     if kwargs['nparray'].ndim == 3:
-                        self.matrix = kwargs['nparray'].copy().astype(np.uint16)
+                        self.matrix = _to_uint16(kwargs['nparray'], "nparray")
                     else:
                         raise Exception("Wrong nparray ndim, 3 dimensions required.")
                 else:
@@ -78,6 +115,7 @@ class Workspace:
             :rtype: pumapy.Workspace
 
             :Example:
+
             >>> import pumapy as puma
             >>> ws = puma.Workspace.from_shape((10, 11, 12))
             >>> # puma.render_volume(ws, style='edges')  # to visualize it
@@ -98,6 +136,7 @@ class Workspace:
             :rtype: pumapy.Workspace
 
             :Example:
+
             >>> import pumapy as puma
             >>> ws = puma.Workspace.from_shape_value((20, 31, 212), 1)
             >>> # puma.render_volume(ws, style='edges')  # to visualize it
@@ -116,6 +155,7 @@ class Workspace:
             :rtype: pumapy.Workspace
 
             :Example:
+
             >>> import pumapy as puma
             >>> ws = puma.Workspace.from_shape_vector((5, 6, 2), (0.4, 2, 5))
             >>> # puma.render_orientation(ws)  # to visualize it
@@ -136,6 +176,7 @@ class Workspace:
             :rtype: pumapy.Workspace
 
             :Example:
+
             >>> import pumapy as puma
             >>> ws = puma.Workspace.from_shape_value_vector((5, 6, 2), 1, (0.4, 2, 5))
             >>> # puma.render_orientation(ws)  # to visualize it
@@ -146,18 +187,32 @@ class Workspace:
     def from_array(cls, nparray):
         """ Generate workspace matrix from numpy array.
 
-            :param nparray: array of shape (X,Y,Z) to be assigned to the matrix variable. NB: array is turned into type uint16
+            :param nparray: array of shape (X,Y,Z) of whole numbers in 0-65535, stored as uint16 (other values raise)
             :type nparray: np.ndarray
             :return: new workspace
             :rtype: pumapy.Workspace
 
             :Example:
+
             >>> import pumapy as puma
             >>> array = np.random.randint(5, size=(10, 10, 10))
             >>> ws = puma.Workspace.from_array(array)
             >>> # puma.render_volume(ws, style='edges')  # to visualize it
         """
         return cls(nparray=nparray, vectors=False)
+
+    @property
+    def voxel_length(self):
+        return self._voxel_length
+
+    @voxel_length.setter
+    def voxel_length(self, value):
+        if isinstance(value, bool) or not isinstance(value, numbers.Real):
+            raise Exception("Voxel_length needs to be a real number, got " + str(type(value)))
+        length = float(value)  # checked after conversion: a longdouble can overflow or underflow
+        if not np.isfinite(length) or length <= 0:
+            raise Exception("Voxel_length must be a finite positive number, got " + str(value))
+        self._voxel_length = length
 
     def set_voxel_length(self, voxel_length):
         """ Set voxel size, which by default is set to 1e-6
@@ -167,34 +222,33 @@ class Workspace:
             :return: None
 
             :Example:
+
             >>> import pumapy as puma
             >>> array = np.random.randint(5, size=(10, 10, 10))
             >>> ws = puma.Workspace.from_array(array)
             >>> ws.set_voxel_length(1)  # equivalent to ws.voxel_length = 1
             >>> # puma.render_volume(ws, style='edges')  # to visualize it
         """
-        if not isinstance(voxel_length, int) and not isinstance(voxel_length, float):
-            raise Exception("Voxel_length needs to be an int or float, got " + str(type(voxel_length)))
-        else:
-            self.voxel_length = voxel_length
+        self.voxel_length = voxel_length
 
     def set_matrix(self, nparray):
         """ Set matrix with numpy array
 
-            :param nparray: array of shape (X,Y,Z) to be assigned to the matrix variable
+            :param nparray: array of shape (X,Y,Z) of whole numbers in 0-65535, stored as uint16 (other values raise)
             :type nparray: np.ndarray
             :return: None
 
             :Example:
+
             >>> import pumapy as puma
             >>> ws = puma.Workspace()
             >>> nparray = np.random.randint(5, size=(10, 10, 10))
-            >>> ws.set_matrix(nparray)  # equivalent to ws.matrix = nparray.copy().astype(np.uint16)
+            >>> ws.set_matrix(nparray)  # copies nparray into the matrix as uint16
             >>> # puma.render_volume(ws, style='edges')  # to visualize it
         """
         if isinstance(nparray, np.ndarray):
             if nparray.ndim == 3:
-                self.matrix = nparray.copy().astype(np.uint16)
+                self.matrix = _to_uint16(nparray, "nparray")
             else:
                 raise Exception("Wrong nparray ndim, 3 dimensions required. Leaving matrix unchanged")
         else:
@@ -208,6 +262,7 @@ class Workspace:
             :return: None
 
             :Example:
+
             >>> import pumapy as puma
             >>> ws = puma.Workspace()
             >>> ws.set_orientation(np.random.rand(10, 10, 10, 3))
@@ -311,7 +366,7 @@ class Workspace:
         """ Return unique values and their counts in domain matrix variable
 
             :return: unique values and counts
-            :rtype: (np.ndarray, int)
+            :rtype: (np.ndarray, np.ndarray)
         """
         return np.unique(self.matrix, return_counts=True)
 
@@ -332,6 +387,7 @@ class Workspace:
             :type value: int
 
             :Example:
+
             >>> import pumapy as puma
             >>> ws = puma.Workspace()
             >>> ws.resize_new_matrix((10, 10, 10), value=3)
@@ -341,7 +397,7 @@ class Workspace:
             if value is None:
                 self.matrix = np.zeros(shape, dtype=np.uint16)
             else:
-                self.matrix = np.full(shape, value, dtype=np.uint16)
+                self.matrix = np.full(shape, _to_uint16(value, "value", scalar=True), dtype=np.uint16)
         else:
             raise Exception("Wrong shape, tuple with 3 dimensions required.")
 
@@ -354,6 +410,7 @@ class Workspace:
             :type orientation_value: (float, float, float)
 
             :Example:
+
             >>> import pumapy as puma
             >>> ws = puma.Workspace()
             >>> ws.resize_new_orientation((10, 10, 10), orientation_value=(1., 0., 0.))
@@ -376,6 +433,7 @@ class Workspace:
             :return: None
 
             :Example:
+
             >>> import pumapy as puma
             >>> ws = puma.Workspace.from_shape((10, 10, 10))
             >>> ws.create_orientation()
@@ -384,6 +442,7 @@ class Workspace:
 
     def resize(self, shape, segmented, anti_aliasing=True, interpolation_order=1):
         """ Resize both matrix and orientation (if present) by rescaling the content to specified size
+            (voxel_length is left unchanged)
 
             :param shape: shape of workspace to be resized
             :type shape: (int, int, int)
@@ -398,6 +457,7 @@ class Workspace:
             :return: None
 
             :Example:
+
             >>> import pumapy as puma
             >>> ws_fiberform = puma.import_3Dtiff(puma.path_to_example_file("200_fiberform.tif"), 1.3e-6)
             Importing ...
@@ -420,6 +480,7 @@ class Workspace:
 
     def rescale(self, scale, segmented, anti_aliasing=True, interpolation_order=1):
         """ Rescale both matrix and orientation (if present) by rescaling the content by a specified factor
+            (voxel_length is divided by the factor)
 
             :param scale: specifying the scaling factor
             :type scale: float
@@ -434,6 +495,7 @@ class Workspace:
             :return: None
 
             :Example:
+
             >>> import pumapy as puma
             >>> ws_fiberform = puma.import_3Dtiff(puma.path_to_example_file("200_fiberform.tif"), 1.3e-6)
             Importing ...
@@ -443,17 +505,27 @@ class Workspace:
             >>> # puma.compare_slices(ws_fiberform, ws2)    # to visualize it, pay attention to the shape
         """
 
-        unit_dim_check = None
-        if min(self.get_shape()) == 1:
-            if self.len_x() == 1:
-                unit_dim_check = 0
-            elif self.len_y() == 1:
-                unit_dim_check = 1
-            elif self.len_z() == 1:
-                unit_dim_check = 2
-            self.matrix = np.squeeze(self.matrix)
+        if isinstance(scale, bool) or not isinstance(scale, numbers.Real):
+            raise Exception("scale needs to be a real number, got " + str(type(scale)))
+        scale = float(scale)
+        if not np.isfinite(scale) or scale <= 0:
+            raise Exception("scale must be a finite positive number, got " + str(scale))
 
-        if self.orientation.shape[:3] == self.matrix.shape:
+        original_shape = self.get_shape()
+        has_orientation = self.orientation.shape[:3] == original_shape
+        # unit axes are squeezed around the rescale (old scikit-image does not clamp sizes to >= 1)
+        squeezed_axes = tuple(ax for ax in range(3) if original_shape[ax] == 1)
+        if len(squeezed_axes) == 3:
+            # single voxel: only the voxel length changes
+            self.voxel_length /= scale
+            print("Rescaled workspace size: {}".format(self.get_shape()))
+            return
+        if squeezed_axes:
+            self.matrix = np.squeeze(self.matrix, axis=squeezed_axes)
+            if has_orientation:
+                self.orientation = np.squeeze(self.orientation, axis=squeezed_axes)
+
+        if has_orientation:
             self.orientation = trans.rescale(self.orientation, scale, order=0, channel_axis=-1,
                                              preserve_range=True, anti_aliasing=False)
         if segmented:
@@ -462,23 +534,26 @@ class Workspace:
             self.matrix = trans.rescale(self.matrix, scale, order=interpolation_order,
                                         anti_aliasing=anti_aliasing, preserve_range=True)
 
-        if unit_dim_check is not None:
-            self.matrix = np.expand_dims(self.matrix, axis=unit_dim_check)
+        if squeezed_axes:
+            self.matrix = np.expand_dims(self.matrix, axis=squeezed_axes)
+            if has_orientation:
+                self.orientation = np.expand_dims(self.orientation, axis=squeezed_axes)
 
         self.matrix = self.matrix.astype('uint16')
         self.voxel_length /= scale
         print("Rescaled workspace size: {}".format(self.get_shape()))
 
     def set(self, matrix_value=None, orientation_value=None):
-        """ Set all elements in matrix equal to value (and orientation to vectorvalue is passed)
+        """ Set all elements in matrix equal to matrix_value and/or the orientation to orientation_value
 
-            :param matrix_value: value to fill to the matrix variable. NB this value will be turned into np.uint16
+            :param matrix_value: integer in 0-65535 to fill the matrix variable with
             :type matrix_value: int
-            :param orientation_value: vector to fill to the orientation variable
-            :type orientation_value: ((float, float, float))
+            :param orientation_value: vector to fill the orientation variable with
+            :type orientation_value: (float, float, float)
             :return: None
 
             :Example:
+
             >>> import pumapy as puma
             >>> ws = puma.Workspace.from_shape_value((10, 10, 10), 5)
             >>> ws.set(matrix_value=4)
@@ -512,6 +587,7 @@ class Workspace:
             :return: None
 
             :Example:
+
             >>> import pumapy as puma
             >>> ws = puma.Workspace.from_shape_value_vector((10, 10, 10), 1, (0.4, 2, 5))
             >>> mask = np.random.randint(255, size=(10, 10, 10)) > 100
@@ -538,6 +614,7 @@ class Workspace:
             :return: None
 
             :Example:
+
             >>> import pumapy as puma
             >>> ws_fiberform = puma.import_3Dtiff(puma.path_to_example_file("200_fiberform.tif"), 1.3e-6)
             Importing ...
@@ -546,12 +623,9 @@ class Workspace:
             >>> ws2.set_material_id((100, 255), 1)  # this is why binarize and binarize_range should be preferred
             >>> # puma.compare_slices(ws_fiberform, ws2)  # to visualize it
         """
-        if value < 0:
-            raise Exception("Value ID can only be positive. Leaving matrix unchanged.")
-        if value > 1000000:
-            raise Exception("Value ID cannot be > 1000000. Leaving matrix unchanged.")
+        value = _to_uint16(value, "value", scalar=True)
 
-        self.matrix = np.where(np.logical_and(self.matrix >= cutoff[0], self.matrix <= cutoff[1]), np.uint16(value), self.matrix)
+        self.matrix = np.where(np.logical_and(self.matrix >= cutoff[0], self.matrix <= cutoff[1]), value, self.matrix)
 
         self.log.log_section("Set Material ID")
         self.log.log_line(str(cutoff) + " -> " + str(value))
@@ -565,6 +639,7 @@ class Workspace:
             :return: None
 
             :Example:
+
             >>> import pumapy as puma
             >>> ws_fiberform = puma.import_3Dtiff(puma.path_to_example_file("200_fiberform.tif"), 1.3e-6)
             Importing ...
@@ -575,7 +650,7 @@ class Workspace:
         self.matrix = np.where(self.matrix < threshold, np.uint16(0), np.uint16(1))
 
         self.log.log_section("Binarize domain")
-        self.log.log_line(">" + str(threshold) + " -> 1; 0 otherwise")
+        self.log.log_line(">=" + str(threshold) + " -> 1; <" + str(threshold) + " -> 0")
         self.log.write_log()
 
     def binarize_range(self, ones_cutoff):
@@ -586,6 +661,7 @@ class Workspace:
             :return: None
 
             :Example:
+
             >>> import pumapy as puma
             >>> ws_fiberform = puma.import_3Dtiff(puma.path_to_example_file("200_fiberform.tif"), 1.3e-6)
             Importing ...
@@ -596,11 +672,16 @@ class Workspace:
         self.matrix = np.where(np.logical_and(self.matrix >= ones_cutoff[0], self.matrix <= ones_cutoff[1]), np.uint16(1), np.uint16(0))
 
         self.log.log_section("Binarize domain")
-        self.log.log_line(str(ones_cutoff[0]) + " < matrix < " + str(ones_cutoff[1]) + " -> 1; 0 otherwise")
+        self.log.log_line(str(ones_cutoff[0]) + " <= matrix <= " + str(ones_cutoff[1]) + " -> 1; 0 otherwise")
         self.log.write_log()
 
     def rotate(self, degrees, around_axis, reshape=True, boundary_mode='reflect', apply_to_orientation=True):
         """ Rotate domain by specified degrees
+
+            Positive degrees rotate right-handed (counterclockwise seen from the positive axis) about x and z, but
+            left-handed about y, following scipy.ndimage.rotate; orientation vectors are rotated with the geometry.
+            The matrix is resampled with cubic spline interpolation, so values can overshoot and segmented domains
+            gain intermediate labels (re-segment after rotating); the orientation is resampled with nearest neighbor.
 
             :param degrees: degrees to rotate domain
             :type degrees: float
@@ -610,13 +691,14 @@ class Workspace:
                             or keep its original size (reshape=False)
             :type reshape: bool
             :param boundary_mode: specifying what to do with the boundaries.
-                Options: ‘reflect’, ‘constant’, ‘nearest’, ‘mirror’, ‘wrap’
+                Options: 'reflect', 'constant', 'nearest', 'mirror', 'wrap'
             :type boundary_mode: string
             :param apply_to_orientation: specify whether to apply rotation to the orientation, if present
             :type apply_to_orientation: bool
             :return: None
 
             :Example:
+
             >>> import pumapy as puma
             >>> ws_fiberform = puma.import_3Dtiff(puma.path_to_example_file("200_fiberform.tif"), 1.3e-6)
             Importing ...
@@ -639,25 +721,38 @@ class Workspace:
         else:
             raise Exception("Axis not recognized: around_axis can only be 'x', 'y' or 'z'")
 
-        self.matrix = rotate(self.matrix, angle=degrees, axes=axes, mode=boundary_mode, reshape=reshape)
+        # check orientation before rotating the matrix; rotate(reshape=True)
+        # may change matrix.shape, after which orientation.shape[:3] would no
+        # longer match and the whole block below would silently be skipped
+        has_orientation = (apply_to_orientation
+                           and self.orientation.shape[:3] == self.matrix.shape)
+        # guard against malformed orientation: spatial dims match but the
+        # component dim isn't 3. The vectorized reshape(-1, 3) below would
+        # silently scramble values when total size happens to be divisible
+        # by 3, so raise a clear error instead.
+        if has_orientation and self.orientation.shape[-1] != 3:
+            raise Exception(
+                "Workspace.rotate: orientation has shape " + str(self.orientation.shape)
+                + " but the component dimension must be 3.")
 
-        if self.orientation.shape[:3] == self.matrix.shape and apply_to_orientation:
+        if has_orientation:
             from scipy.spatial.transform import Rotation
-            rotation_degrees = degrees
-            rotation_radians = np.radians(rotation_degrees)
+            rotation_radians = np.radians(degrees)
             if around_axis == 'x':
                 rotation_axis = np.array([1, 0, 0])
             elif around_axis == 'y':
-                rotation_axis = np.array([0, 1, 0])
+                # ndimage.rotate with axes=(0, 2) is left-handed about +y,
+                # so the vectors must rotate about -y to follow the geometry
+                rotation_axis = np.array([0, -1, 0])
             else:
                 rotation_axis = np.array([0, 0, 1])
-            rotation_vector = rotation_radians * rotation_axis
-            rotation = Rotation.from_rotvec(rotation_vector)
-            for i in range(self.len_x()):
-                for j in range(self.len_y()):
-                    for k in range(self.len_z()):
-                        self.orientation[i, j, k] = rotation.apply(self.orientation[i, j, k])
+            rotation = Rotation.from_rotvec(rotation_radians * rotation_axis)
+            shape = self.orientation.shape
+            self.orientation = rotation.apply(self.orientation.reshape(-1, 3)).reshape(shape)
 
+        self.matrix = rotate(self.matrix, angle=degrees, axes=axes, mode=boundary_mode, reshape=reshape)
+
+        if has_orientation:
             self.orientation = rotate(self.orientation, angle=degrees, axes=axes, mode=boundary_mode,
                                       reshape=reshape, order=0)
 
@@ -672,6 +767,7 @@ class Workspace:
             :rtype: float
 
             :Example:
+
             >>> import pumapy as puma
             >>> ws = puma.import_3Dtiff(puma.path_to_example_file("100_fiberform.tif"), 1.3e-6)
             Importing ...
@@ -714,7 +810,11 @@ class Workspace:
         print(']')
 
     def show_orientation(self, dec=1):
-        """ Print content of orientation domain's variable """
+        """ Print content of orientation domain's variable
+
+            :param dec: number of decimals printed per vector component
+            :type dec: int
+        """
         if isinstance(self, Workspace):
             dims = self.matrix.shape
         elif isinstance(self, np.ndarray):

@@ -2,11 +2,14 @@ import numpy as np
 cimport numpy as np
 
 np.import_array()
-DTYPE = np.int_
-ctypedef np.int_t DTYPE_t
+DTYPE = np.int32
+ctypedef np.int32_t DTYPE_t
 
 
-def index_at_p(int index, int size):
+ctypedef int (*index_fn)(int, int) noexcept nogil
+
+
+cdef inline int index_at_p(int index, int size) noexcept nogil:
     if index == -1:
         return size - 1
     elif index == size:
@@ -14,7 +17,7 @@ def index_at_p(int index, int size):
     return index
 
 
-def index_at_s(index, size):
+cdef inline int index_at_s(int index, int size) noexcept nogil:
     if index == -1:
         return 0
     elif index == size:
@@ -22,12 +25,14 @@ def index_at_s(index, size):
     return index
 
 
-def create_Ab_indices_cy(np.ndarray I_A, np.ndarray J_A, np.ndarray I_b, int counter_A, int counter_b,
-                      int i_cv, int len_x, int len_y, int len_z, int len_xyz, str side_bc):
+def create_Ab_indices_cy(np.ndarray I_A, np.ndarray J_A, np.ndarray I_b, long long counter_A, long long counter_b,
+                      int i_cv, int len_x, int len_y, int len_z, long long len_xyz, str side_bc):
 
-    cdef int j_cv, k_cv, i2, j2, k2, i_bc, j_bc, k_bc, counter, global_i
-    cdef np.ndarray global_js = np.zeros(27, dtype=DTYPE)
+    cdef int j_cv, k_cv, i2, j2, k2, i_bc, j_bc, k_bc, counter
+    cdef long long global_i
+    cdef np.ndarray global_js = np.zeros(27, dtype=np.int64)
 
+    cdef index_fn index_at
     if side_bc == 'p':
         index_at = index_at_p
     else:
@@ -43,11 +48,11 @@ def create_Ab_indices_cy(np.ndarray I_A, np.ndarray J_A, np.ndarray I_b, int cou
                     j_bc = index_at(j_cv + j2, len_y)
                     for i2 in range(-1, 2):
                         i_bc = index_at(i_cv + i2, len_x)
-                        global_js[counter] = len_x * (len_y * k_bc + j_bc) + i_bc
+                        global_js[counter] = <long long> len_x * (<long long> len_y * k_bc + j_bc) + i_bc
                         counter += 1
 
             # row of A matrix corresponding to divergence equation inside P cv
-            global_i = len_x * (len_y * k_cv + j_cv) + i_cv
+            global_i = <long long> len_x * (<long long> len_y * k_cv + j_cv) + i_cv
 
             # Append indices to assemble sparse A matrix
             # column of A corresponding to surrounding nodes (SW S SE W P E NW N NE) interacting with P cv
@@ -58,12 +63,13 @@ def create_Ab_indices_cy(np.ndarray I_A, np.ndarray J_A, np.ndarray I_b, int cou
             counter_b += 1
 
 
-def create_T_ivs_cy(double [:,:,:] T, double [:] tf, int i_cv, int len_x, int len_y, int len_z, int len_xyz, str side_bc,
+def create_T_ivs_cy(double [:,:,:] T, double [:] tf, int i_cv, int len_x, int len_y, int len_z, long long len_xyz, str side_bc,
                     np.ndarray t_sw, np.ndarray t_se, np.ndarray t_nw, np.ndarray t_ne,
                     np.ndarray t_tsw, np.ndarray t_tse, np.ndarray t_tnw, np.ndarray t_tne):
 
     cdef int j_cv, k_cv, i2, j2, k2, i_bc, j_bc, k_bc, dim, counter
 
+    cdef index_fn index_at
     if side_bc == 'p':
         index_at = index_at_p
     else:
@@ -95,7 +101,7 @@ def create_T_ivs_cy(double [:,:,:] T, double [:] tf, int i_cv, int len_x, int le
 def assign_prescribed_bc_cy(np.ndarray not_dir_x, np.ndarray not_dir_y, np.ndarray not_dir_z, np.ndarray Td,
                             np.ndarray dirichlet_bc_xfaces, np.ndarray dirichlet_bc_yfaces, np.ndarray dirichlet_bc_zfaces,
                             int len_x, int len_y, int len_z, int i_iv):
-    cdef int j_iv, k_iv, k2, k2_v, j2, j2_v, i2, i2_v, i_cv, counter_not_dir
+    cdef int j_iv, k_iv, j_cv, k_cv, k2, k2_v, j2, j2_v, i2, i2_v, i_cv, counter_not_dir
 
     for j_iv in range(len_y + 1):
         for k_iv in range(len_z + 1):

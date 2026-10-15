@@ -11,15 +11,16 @@ def generate_sphere(shape, center, diameter, segmented=True):
         :type shape: (int, int, int)
         :param center: centerpoint of sphere (x,y,z)
         :type center: (int, int, int)
-        :param diameter: diameter of the random spheres in voxels
+        :param diameter: diameter of the sphere in voxels
         :type diameter: float
-        :param segmented: return a domain that is already segmented (i.e. each sphere with unique ID) or
+        :param segmented: return a domain that is already segmented (i.e. 1 for the sphere and 0 elsewhere) or
             with grayscales 0-255 with threshold=128 for the input diameter
         :type segmented: bool
         :return: domain with sphere with input diameter
         :rtype: Workspace
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws = puma.generate_sphere((100, 100, 100), (50, 50, 50), 80)
         Generated in...
@@ -46,20 +47,21 @@ class GeneratorSphere:
         self._center = center
         self._diameter = diameter
 
-        self._size_padded = (self._size[0]+diameter, self._size[1]+diameter, self._size[2]+diameter)
-        self._start = int(0.5 * diameter)
-        self._endX = size[0] + self._start
-        self._endY = size[1] + self._start
-        self._endZ = size[2] + self._start
-
         # size of the created sphere block
         self._spheresize = int(self._diameter+4)
         if self._spheresize % 2 == 0:
-            self._size_m = self._spheresize / 2
-            self._size_p = self._spheresize / 2
+            self._size_m = self._spheresize // 2
+            self._size_p = self._spheresize // 2
         else:
-            self._size_m = int(self._spheresize / 2.)+1
-            self._size_p = int(self._spheresize / 2.)
+            self._size_m = self._spheresize // 2 + 1
+            self._size_p = self._spheresize // 2
+
+        # pad by the stamp reach so every in-domain center fits the sphere block
+        self._start = self._size_m
+        self._size_padded = (size[0] + 2*self._start, size[1] + 2*self._start, size[2] + 2*self._start)
+        self._endX = size[0] + self._start
+        self._endY = size[1] + self._start
+        self._endZ = size[2] + self._start
 
     def generate(self):
         t = Timer()
@@ -112,18 +114,6 @@ def get_sphere(diameter):
     sphere[sphere < 0] = 0
     sphere = sphere.astype(np.uint16)
     return sphere
-
-
-def get_circle(diameter):
-    radius = diameter / 2.
-    shape = (int(diameter+4), int(diameter+4))
-    center_point = (int(diameter+4)) / 2.
-    point = np.array([center_point, center_point])
-    dist = np.linalg.norm(np.indices(shape)+0.5-point[:, None, None], axis=0)
-    circle = (255.-128*(1+np.tanh(2*(dist-radius))))
-    circle[circle < 0] = 0
-    circle = circle.astype(np.uint16)
-    return circle
 
 
 def get_circle_odd(diameter):

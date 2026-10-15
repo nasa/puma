@@ -1,4 +1,3 @@
-import numpy as np
 import pumapy as puma
 import os
 

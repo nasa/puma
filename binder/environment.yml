@@ -5,6 +5,9 @@ dependencies:
   - puma
 
   # required for viz in jupyter notebook
-  - ipyvtklink
   - ipympl
+  - trame
+  - trame-vtk
+  - trame-vuetify
+  - jupyter-server-proxy
   - pyvirtualdisplay

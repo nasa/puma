@@ -1,7 +1,19 @@
-from skimage.io import imread
+"""I/O importers for PuMA workspaces.
+
+All importers return arrays in PuMA's canonical (x, y, z) layout (see
+`pumapy.Workspace` docstring). Source-format transposes happen here:
+
+- TIFF: tifffile reads pages as (z, y, x); we transpose to (x, y, z).
+- VTI/VTK: native (x, y, z); reshaped with ``order='F'``.
+- CHFEM binary: stored as (z, x, y) and rotated back to (x, y, z) by
+  ``rotate_domain=True`` in the field importers.
+"""
+import tifffile
 import numpy as np
 import pickle
+import struct
 from pumapy.utilities.workspace import Workspace
+from pumapy.utilities.logger import Logger
 from os import path
 from glob import glob
 from vtkmodules.util.numpy_support import vtk_to_numpy
@@ -18,8 +30,23 @@ def io_logs(ws, filename, input=True):
     ws.log.write_log()
 
 
+def _require_file(filename):
+    if not path.exists(filename):
+        raise Exception("File " + filename + " not found.")
+
+
+# single-sample interpretations read as scalar data (palette images hold label indices)
+_SCALAR_PHOTOMETRIC = (tifffile.PHOTOMETRIC.MINISWHITE, tifffile.PHOTOMETRIC.MINISBLACK, tifffile.PHOTOMETRIC.PALETTE)
+
+
 def import_3Dtiff(filename, voxel_length=1e-6, import_ws=True):
-    """ Function to io 3D tiff
+    """ Import a 2D or 3D tiff image
+
+        Reads one grayscale or palette (label index) image with its stored values: a 2-D page, or a page stack
+        whose page axis maps to PuMA's z whatever the file's metadata calls it (slices, channels or frames; no
+        channel or time point is selected). Raises for color or alpha samples, several images in one file, more
+        than three dimensions, and values that are not whole numbers in 0-65535 (e.g. the fractional
+        floating-point values of a stack normalized to [0, 1]: rescale it first).
 
         :param filename: filepath and name
         :type filename: string
@@ -31,6 +58,7 @@ def import_3Dtiff(filename, voxel_length=1e-6, import_ws=True):
         :rtype: pumapy.Workspace or np.ndarray
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws_tiff = puma.import_3Dtiff(puma.path_to_example_file("50_artfibers.tif"), 1.3e-6, import_ws=True)
         Importing ...
@@ -39,10 +67,31 @@ def import_3Dtiff(filename, voxel_length=1e-6, import_ws=True):
     """
     print("Importing " + filename + " ... ", end='')
 
-    if not path.exists(filename):
-        raise Exception("File " + filename + " not found.")
+    _require_file(filename)
 
-    nparray = imread(filename).astype(np.uint16)
+    with tifffile.TiffFile(filename) as tif:
+        if len(tif.series) > 1:
+            raise Exception("{0} holds {1} images (TIFF series): import_3Dtiff reads files with one image or "
+                            "page stack.".format(filename, len(tif.series)))
+        page = tif.series[0].keyframe
+        if page.samplesperpixel > 1 or page.photometric not in _SCALAR_PHOTOMETRIC:
+            raise Exception("{0} has {1} samples per pixel (photometric {2}): import_3Dtiff reads single-channel "
+                            "grayscale or palette images only.".format(
+                                filename, page.samplesperpixel, getattr(page.photometric, 'name', page.photometric)))
+        nparray = tif.series[0].asarray()
+    if nparray.ndim > 3:
+        raise Exception("{0} holds a {1}-D image: import_3Dtiff reads 2-D images and 3-D stacks only.".format(
+            filename, nparray.ndim))
+
+    with np.errstate(invalid='ignore'):
+        converted = nparray.astype(np.uint16)
+    # compared slice by slice to avoid a full-size temporary
+    if not np.can_cast(nparray.dtype, np.uint16) and \
+            not all(np.array_equal(c, a) for c, a in zip(converted, nparray)):
+        raise Exception("{0} stores {1} values in [{2}, {3}] that are not all whole numbers in 0-65535 (a workspace "
+                        "holds unsigned 16-bit integers): rescale or convert the data first.".format(
+                            filename, nparray.dtype, np.nanmin(nparray), np.nanmax(nparray)))
+    nparray = converted
 
     if nparray.ndim == 2:
         nparray = nparray[:, :, np.newaxis]
@@ -59,62 +108,87 @@ def import_3Dtiff(filename, voxel_length=1e-6, import_ws=True):
     return nparray
 
 
-def import_bin(filename):
-    """ Import a pumapy.Workspace to binary (.pumapy extension)
+def import_bin(filename, trusted=False):
+    """ Import a pumapy.Workspace from binary (.pumapy extension)
+
+        .. warning::
+            This function uses ``pickle.load``, which executes code embedded
+            in the file while decoding it. Only open ``.pumapy`` files from
+            trusted sources; a malicious file can run arbitrary Python on
+            the caller's machine. Pass ``trusted=True`` to confirm the source.
 
         :param filename: filepath and name
         :type filename: string
+        :param trusted: must be True to load the file; callers must
+            acknowledge the pickle-based code-execution risk
+        :type trusted: bool
         :return: domain
         :rtype: pumapy.Workspace
 
         :Example:
+
         >>> import pumapy as puma
-        >>> ws_binary = puma.import_bin(puma.path_to_example_file("fibers_with_orientation.pumapy"))
+        >>> ws_binary = puma.import_bin(puma.path_to_example_file("fibers_with_orientation.pumapy"), trusted=True)
         Importing ...
     """
+    if not trusted:
+        raise Exception(
+            "import_bin runs arbitrary code via pickle.load. Pass trusted=True "
+            "to confirm the .pumapy file is from a trusted source.")
+
     print("Importing " + filename + " ... ", end='')
 
-    if not path.exists(filename):
-        raise Exception("File " + filename + " not found.")
+    _require_file(filename)
 
     pumapy_file = open(filename, 'rb')
     ws = pickle.load(pumapy_file)
     pumapy_file.close()
+    # files from 3.2.x and earlier store voxel_length as a plain attribute
+    if 'voxel_length' in ws.__dict__:
+        ws.voxel_length = ws.__dict__.pop('voxel_length')
+    # the pickled logger points at the exporting session's log file: continue its text in this session
+    log = Logger()
+    log.log = getattr(ws.log, 'log', "")
+    ws.log = log
     print("Done")
     io_logs(ws, filename)
     return ws
 
 
 def import_vti(filename, voxel_length=None, import_ws=True):
-    """ Function to import either legacy VTK file (.vtk) or vtkImageData (.vti)
+    """ Import either a legacy VTK file (.vtk) or a vtkImageData file (.vti)
+
+        With import_ws=True the file must hold at most one scalar array (the matrix, zero if absent) and at most
+        one 3-component array (the orientation), at least one of them, either as cell data or as point data but
+        not both; other layouts raise, import them with import_ws=False.
 
         :param filename: filepath and name
         :type filename: string
-        :param voxel_length: voxel_length. If None, voxel_length from the vtk file is used
+        :param voxel_length: voxel_length. If None, the file's voxel spacing is used, which must be isotropic
         :type voxel_length: float
-        :param import_ws: True returns a puma.Workspace, otherwise a list of ndarrays
+        :param import_ws: True returns a puma.Workspace (data of whole numbers in 0-65535), otherwise a dict of ndarrays
         :type import_ws: bool
         :return: if import_ws is True, then it returns a Workspace.
             if import_ws is False, it returns a dictionary of ndarrays as {"name1": data1, "name2": data2 ...}
         :rtype: pumapy.Workspace or {str: np.ndarray}
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws_vtk = puma.import_vti(puma.path_to_example_file("fibers_with_orientation.vti"))
         Importing ...
     """
     print("Importing " + filename + " ... ", end='')
 
-    if not path.exists(filename):
-        raise Exception("File " + filename + " not found.")
+    _require_file(filename)
 
-    if filename[-4:] == ".vti":
+    if filename.lower().endswith(".vti"):
         reader = vtkXMLImageDataReader()
         reader.SetFileName(filename)
         reader.Update()
         vtkobject = reader.GetOutput()
 
-    elif filename[-4:] == ".vtk":
+    elif filename.lower().endswith(".vtk"):
         reader = vtkDataSetReader()
         reader.SetFileName(filename)
         reader.ReadAllScalarsOn()
@@ -136,65 +210,63 @@ def import_vti(filename, voxel_length=None, import_ws=True):
 
     if import_ws:
 
-        if vtkobject.GetCellData().GetNumberOfArrays() + vtkobject.GetPointData().GetNumberOfArrays() > 2:
-            raise Exception("More than two arrays in file detected: set the import_ws to False to import it.")
+        if voxel_length is None:
+            if not hasattr(vtkobject, "GetSpacing"):  # e.g. rectilinear grids
+                raise Exception("{0} has no uniform voxel spacing: pass voxel_length to set it.".format(filename))
+            spacing = vtkobject.GetSpacing()
+            if not np.allclose(spacing, spacing[0], rtol=1e-6, atol=0):
+                raise Exception("{0} has anisotropic voxel spacing {1}: a workspace holds one voxel length, pass "
+                                "voxel_length to set it explicitly.".format(filename, spacing))
+            voxel_length = spacing[0]
 
-        # checking for CELL_DATA
-        if vtkobject.GetCellData().GetNumberOfArrays() > 0:
-            if vtkobject.GetCellData().GetNumberOfArrays() == 1:  # if one array, could either be orientation or matrix
-                nparray = vtk_to_numpy(vtkobject.GetCellData().GetArray(0))
-                if nparray.ndim == 2:  # if orientation
-                    orientation = nparray.copy()
-                    nparray = None
-            else:
-                nparray = vtk_to_numpy(vtkobject.GetCellData().GetArray(0))
-                orientation = vtk_to_numpy(vtkobject.GetCellData().GetArray(1))
+        cells, points = vtkobject.GetCellData(), vtkobject.GetPointData()
+        if cells.GetNumberOfArrays() > 0 and points.GetNumberOfArrays() > 0:
+            raise Exception("{0} holds both cell and point arrays: set import_ws=False to import them.".format(
+                filename))
+        data = cells if cells.GetNumberOfArrays() > 0 else points
+        # CellData has one fewer entry per axis than GetDimensions();
+        # PointData has the same count as GetDimensions()
+        dshape = tuple(s - 1 for s in shape) if data is cells else tuple(shape)
 
-        # checking for POINT_DATA
-        else:
-            if vtkobject.GetPointData().GetNumberOfArrays() == 1:  # if one array, could either be orientation or matrix
-                nparray = vtk_to_numpy(vtkobject.GetPointData().GetArray(0))
-                if nparray.ndim == 2:  # if orientation
-                    orientation = nparray.copy()
-                    nparray = None
-            else:
-                nparray = vtk_to_numpy(vtkobject.GetPointData().GetArray(0))
-                orientation = vtk_to_numpy(vtkobject.GetPointData().GetArray(1))
-
-        if nparray is not None:
-            nparray = nparray.reshape(shape[0] - 1, shape[1] - 1, shape[2] - 1, order="F")
-        if orientation is not None:
-            orientation = orientation.reshape(shape[0] - 1, shape[1] - 1, shape[2] - 1, 3, order="F")
+        # at most one scalar field and one 3-component orientation field, in either order
+        arrays = [vtk_to_numpy(data.GetArray(i)) for i in range(data.GetNumberOfArrays())]
+        scalars = [a for a in arrays if a.ndim == 1]
+        vectors = [a for a in arrays if a.ndim == 2 and a.shape[1] == 3]
+        if len(scalars) > 1 or len(vectors) > 1 or len(scalars) + len(vectors) < len(arrays):
+            raise Exception("{0} holds arrays other than one scalar field and one 3-component orientation field: set "
+                            "import_ws=False to import them.".format(filename))
+        nparray = scalars[0].reshape(*dshape, order="F") if scalars else None
+        if vectors:
+            orientation = vectors[0].reshape(*dshape, 3, order="F")
         print("Done")
 
         if nparray is None:
-            ws = Workspace.from_shape((shape[0] - 1, shape[1] - 1, shape[2] - 1))
+            ws = Workspace.from_shape(dshape)
         else:
             ws = Workspace.from_array(nparray)
         if orientation is not None:
             ws.set_orientation(orientation)
-        if voxel_length is None:
-            ws.set_voxel_length(vtkobject.GetSpacing()[0])
-        else:
-            ws.set_voxel_length(voxel_length)
+        ws.set_voxel_length(voxel_length)
         io_logs(ws, filename)
         return ws
 
     else:
         nparray_list = dict()
+        cell_shape = (shape[0] - 1, shape[1] - 1, shape[2] - 1)
+        point_shape = (shape[0], shape[1], shape[2])
         for i in range(vtkobject.GetCellData().GetNumberOfArrays()):
             tmp = vtk_to_numpy(vtkobject.GetCellData().GetArray(i))
             if tmp.ndim == 1:
-                tmp = tmp.reshape(shape[0] - 1, shape[1] - 1, shape[2] - 1, order="F")
+                tmp = tmp.reshape(*cell_shape, order="F")
             else:
-                tmp = tmp.reshape(shape[0] - 1, shape[1] - 1, shape[2] - 1, 3, order="F")
+                tmp = tmp.reshape(*cell_shape, tmp.shape[1], order="F")
             nparray_list[vtkobject.GetCellData().GetArrayName(i)] = tmp
         for i in range(vtkobject.GetPointData().GetNumberOfArrays()):
             tmp = vtk_to_numpy(vtkobject.GetPointData().GetArray(i))
             if tmp.ndim == 1:
-                tmp = tmp.reshape(shape[0] - 1, shape[1] - 1, shape[2] - 1, order="F")
+                tmp = tmp.reshape(*point_shape, order="F")
             else:
-                tmp = tmp.reshape(shape[0] - 1, shape[1] - 1, shape[2] - 1, 3, order="F")
+                tmp = tmp.reshape(*point_shape, tmp.shape[1], order="F")
             nparray_list[vtkobject.GetPointData().GetArrayName(i)] = tmp
         print("Done")
         return nparray_list
@@ -203,20 +275,25 @@ def import_vti(filename, voxel_length=None, import_ws=True):
 def import_weave_vtu(filename, from_texgen_gui=False):
     """ Import TexGen vtu weave in a Workspace
 
-        :param filename: file path and name
+        The grid shape is read from the file name, which must end in _<nx>_<ny>_<nz>.vtu as written by
+        export_weave_vtu. The workspace keeps the default voxel_length (the TexGen voxel size is not read):
+        set it after importing.
+
+        :param filename: file path and name (the .vtu extension can be omitted)
         :type filename: string
-        :param from_texgen_gui: voxel grid exported from the TexGen GUI (Windows) or from TexGen inside PuMA
+        :param from_texgen_gui: True for a voxel grid exported from the TexGen GUI (Windows), False for one
+            written by export_weave_vtu
         :type from_texgen_gui: bool
         :return: voxelized weave from TexGen
         :rtype: pumapy.Workspace
     """
 
     if not path.exists(filename):
-        filename = glob(filename + '*.vtu')
-        if len(filename) == 0:
+        matches = glob(filename + '*.vtu')
+        if len(matches) == 0:
             raise Exception("File " + filename + " not found.")
         else:
-            filename = filename[0]
+            filename = matches[0]
     print("Importing " + filename + " ... ", end='')
 
     reader = vtkXMLUnstructuredGridReader()
@@ -241,7 +318,7 @@ def import_weave_vtu(filename, from_texgen_gui=False):
             orientation = vtk_to_numpy(vtkobject.GetCellData().GetArray(5))
         else:
             # MODIFIED TEXGEN wrapped in PuMA
-            # Number Of Arrays: 6
+            # Number Of Arrays: 2
             # Array 0 name = YarnIndex  <-- transferring to ws
             # Array 1 name = Orientation  <-- depends on export_orientation in export_weave_vtu
             orientation = vtk_to_numpy(vtkobject.GetCellData().GetArray(1))
@@ -278,7 +355,7 @@ def import_scalar_field_from_chfem(filename, domain_shape, rotate_domain=True):
 
 
 def import_vector_field_from_chfem(filename, domain_shape, rotate_domain=True, correct_direction=None):
-    """ Import vector field (e.g. heat flux, displacement, velocity) output from 
+    """ Import vector field (e.g. heat flux, displacement, velocity) output from
         CHFEM_GPU CUDA kernels (https://gitlab.com/cortezpedro/chfem_gpu)
 
         :param filename: file path and name of .bin file
@@ -287,7 +364,9 @@ def import_vector_field_from_chfem(filename, domain_shape, rotate_domain=True, c
         :type domain_shape: (int, int, int)
         :param rotate_domain: rotate the domain to be in the same format as export
         :type rotate_domain: bool
-        :param correct_direction: correct orientation field according to simulation direction, expects 'x', 'y', or 'z'
+        :param correct_direction: simulation direction ('x', 'y', or 'z') whose solve to convert into
+            PuMA's frame (the chfem frame is x-reflected relative to PuMA's); None returns
+            chfem-frame components
         :type correct_direction: str
         :return: vector field (x,y,z,3)
         :rtype: np.ndarray
@@ -299,21 +378,17 @@ def import_vector_field_from_chfem(filename, domain_shape, rotate_domain=True, c
     orientation[:, :, :, 0] = chpack_domain[0::3].reshape(converted_shape)
     orientation[:, :, :, 1] = chpack_domain[1::3].reshape(converted_shape)
     orientation[:, :, :, 2] = chpack_domain[2::3].reshape(converted_shape)
-    
+
     if correct_direction is not None:
+        correct_direction = str(correct_direction).lower()
+        if correct_direction not in ('x', 'y', 'z'):
+            raise ValueError("correct_direction must be None, 'x', 'y' or 'z'.")
         if correct_direction == 'x':
-            orientation[:, :, :, 0] =   orientation[:, :, :, 0]
             orientation[:, :, :, 1] = - orientation[:, :, :, 1]
             orientation[:, :, :, 2] = - orientation[:, :, :, 2]
-        elif correct_direction == 'y':
+        else:
             orientation[:, :, :, 0] = - orientation[:, :, :, 0]
-            orientation[:, :, :, 1] =   orientation[:, :, :, 1]
-            orientation[:, :, :, 2] =   orientation[:, :, :, 2]
-        elif correct_direction == 'z':
-            orientation[:, :, :, 0] = - orientation[:, :, :, 0]
-            orientation[:, :, :, 1] =   orientation[:, :, :, 1]
-            orientation[:, :, :, 2] =   orientation[:, :, :, 2]
-    
+
     if rotate_domain:
         orientation = np.rot90(orientation, axes=(0, 1))
         orientation = np.rot90(orientation, axes=(1, 2))
@@ -362,7 +437,7 @@ def import_stress_field_from_chfem(filename, domain_shape, rotate_domain=True):
 
 
 def import_sparta_implicit_surfaces(filename, dimension=3, voxel_length=1e-6, import_ws=True, extend_to_boundary=True):
-    """ Function to io sparta implicit surfaces
+    """ Import SPARTA implicit surfaces (.isurf, one byte per voxel)
 
         :param filename: filepath and name
         :type filename: string
@@ -378,8 +453,9 @@ def import_sparta_implicit_surfaces(filename, dimension=3, voxel_length=1e-6, im
         :rtype: pumapy.Workspace or np.ndarray
 
         :Example:
+
         >>> import pumapy as puma
-        >>> ws = puma.import_bin(puma.path_to_example_file("fibers_with_orientation.pumapy"))
+        >>> ws = puma.import_bin(puma.path_to_example_file("fibers_with_orientation.pumapy"), trusted=True)
         Importing ...
         >>> puma.experimental.export_sparta_implicit_surfaces("surfaces", ws)
         Exporting ...
@@ -388,21 +464,19 @@ def import_sparta_implicit_surfaces(filename, dimension=3, voxel_length=1e-6, im
     """
     print("Importing " + filename + " ... ", end='')
 
-    if not path.exists(filename):
-        raise Exception("File " + filename + " not found.")
+    _require_file(filename)
 
     if dimension not in [2, 3]:
         raise Exception("Dimension must be 2 or 3.")
     
     # read sparta binary file
-    f = open(filename, 'r+b')
+    f = open(filename, 'rb')
     b = bytearray(f.read())
     f.close()
     # 2D
     if dimension == 2:
         # extraxt domain size
-        nx = b[0]
-        ny = b[4]
+        nx, ny = struct.unpack_from("2i", b, 0)
         nz = 1
         nparray = np.zeros((nx,ny,nz))
         # extract matrix
@@ -423,9 +497,7 @@ def import_sparta_implicit_surfaces(filename, dimension=3, voxel_length=1e-6, im
     # 3D
     if dimension == 3:
         # extraxt domain size
-        nx = b[0]
-        ny = b[4]
-        nz = b[8]
+        nx, ny, nz = struct.unpack_from("3i", b, 0)
         nparray = np.zeros((nx,ny,nz))
         # extract matrix
         for i in range(nx):
