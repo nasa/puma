@@ -190,6 +190,14 @@ class TestRandomFibers(unittest.TestCase):
         self.assertGreater(len(counts), 10)
         self.assertTrue(all(b > a for a, b in zip(counts, counts[1:])))
 
+    def test_fibers_porosity_long_fibers_small_domain(self):
+        # long fibers clipped by a small domain: the volume each fiber adds inside it varies widely
+        for seed in (0, 4, 8):
+            puma.set_random_seed(seed)
+            ws = puma.generate_random_fibers_isotropic(shape=(50, 50, 50), radius=2, porosity=0.7, length=200,
+                                                       max_iter=6)
+            self.assertLess(abs(ws.porosity() - 0.7), 0.01)
+
 
 class TestTPMS(unittest.TestCase):
 
