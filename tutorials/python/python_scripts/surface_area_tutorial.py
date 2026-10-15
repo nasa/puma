@@ -7,7 +7,7 @@ import pumapy as puma
 
 # ## Tutorial
 # 
-# In this tutorial we demonstrate how to calculate the surface area of a microstructure
+# In this tutorial we demonstrate how to calculate the surface area and the mean intercept length of a microstructure
 
 # We import or generate the microstructure
 
@@ -52,4 +52,23 @@ print("Percent difference from unsegmented: ", (specific_area - specific_area_us
 area, specific_area = puma.compute_surface_area(ws_fiberform, cutoff, flag_gaussian=True)
 print("Segmented Gaussian:",area,specific_area)
 print("Percent difference from unsegmented: ", (specific_area - specific_area_us)/specific_area_us * 100.)
+
+# ### Mean intercept length
+#
+# The mean intercept length is the average length of the void segments that lines along x, y or z cross between two
+# solid walls, a measure of the pore size in each direction. It is computed from the void range only, with
+# puma.compute_mean_intercept_length, and returned in meters:
+
+porosity = puma.compute_volume_fraction(ws_fiberform, (0, 0))  # the domain is segmented now: the void is 0
+mil = puma.compute_mean_intercept_length(ws_fiberform, (0, 0))
+print("Mean intercept length in x, y, z:", mil)
+
+# The mean intercept length is linked to the specific surface area by stereology: a line crosses the solid surface
+# 2 * porosity / MIL times per unit length, and the specific surface area is twice the number of crossings per unit
+# length averaged over all directions. Averaging over the three axes instead gives an estimate: exact on average for
+# randomly oriented surfaces, only approximate for anisotropic samples such as this one:
+
+specific_area_mil = 4. / 3. * porosity * (1. / mil[0] + 1. / mil[1] + 1. / mil[2])
+print("Specific surface area from the mean intercept lengths:", specific_area_mil)
+print("Percent difference from unsegmented: ", (specific_area_mil - specific_area_us)/specific_area_us * 100.)
 

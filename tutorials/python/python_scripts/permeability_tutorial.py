@@ -25,8 +25,9 @@ notebook = False  # when running locally, actually open pyvista window
 # 
 # 
 # The permeability is one of the most demanding material property computations in PuMA, both in memory and in runtime
-# (every solver prints an estimate of its memory requirement before starting). For this reason, several solver types
-# and options are available to tailor the use of this function to the specific requirement. Three different solver
+# (every solver prints an estimate of its memory requirement before starting, and puma.estimate_max_memory computes it
+# in advance). For this reason, several solver types and options are available to tailor the use of this function to
+# the specific requirement. Three different solver
 # types can be used: a direct sparse solver (solver_type='direct') and two iterative solvers, the MINimum RESidual
 # (solver_type='minres', the default) and the Conjugate Gradient (solver_type='cg'). The system solved is symmetric but
 # indefinite: minres stops on its own backward error estimate, so the true residual can exceed the requested tolerance
@@ -129,8 +130,9 @@ print("Diagonal permeabilities, aligned with the XZ plane:", np.diag(keff2))
 
 # As you can see, the diagonal permeabilities in the first case are similar to each other, whereas the permeability in
 # the y direction for the second sample, i.e. across the planes of the fibers, is significantly lower than in the other
-# two directions, which is a direct cause of the fiber orientation. Since the permeability also depends strongly on the
-# porosity, compare the directions within each sample rather than the values of the two samples.
+# two directions, which is a direct consequence of the fiber orientation. Since the two samples have about the same
+# porosity, their permeabilities can also be compared with each other, keeping in mind that at this small size the
+# random fiber placement also differs between them.
 #
 # We can now visualize their output velocity fields as:
 

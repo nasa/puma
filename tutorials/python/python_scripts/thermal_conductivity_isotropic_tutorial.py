@@ -60,7 +60,12 @@ cond_map.add_material((90, 255), 12)
 #.     isotropic finite volume and of the finite element methods
 #.  9. method - whether to use finite volume ("fv", default) or finite element ("fe") solver
 #.  10. prescribed_bc - has to be of type IsotropicConductivityBC, and it provides a more flexible way of specifying
-#.     dirichlet BC, which can be imposed on any voxel of the domain (direction has to be set to '')
+#.     dirichlet BC, which can be imposed on any voxel of the domain (direction has to be set to '', see below)
+
+# Before solving, every solver prints an estimate of the extra memory it needs. The same estimate can be computed in
+# advance with puma.estimate_max_memory, which returns it in bytes, e.g. to check whether a larger domain fits:
+
+puma.estimate_max_memory('isotropic_conductivity', (500, 500, 500), solver_type='cg')
 
 # Here we solve the plate problem (side_bc='s'):
 k_eff_x, T_x, q_x = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'x', 's', tolerance=1e-4, solver_type='cg', matrix_free=True, method='fv')
@@ -81,6 +86,32 @@ p.show()
 
 # Visualizing the flux magnitude: 
 puma.render_volume(np.linalg.norm(q_x, axis=3), notebook=notebook, cmap='jet')
+
+# ### Prescribed temperatures
+#
+# Instead of a simulation direction, temperatures can be prescribed on any set of voxels with an
+# IsotropicConductivityBC, passed as prescribed_bc with direction=''. Its dirichlet array has the shape of the domain:
+# each voxel holds its prescribed temperature, or np.inf (the default) if the solver has to compute it. The side_bc
+# applies to the boundary faces ('s': no heat flows across them, 'p': periodic). The plate problem solved above with
+# direction='x' and side_bc='s' is the same as holding the x -ve face at 0 and the x +ve face at 1. Here, instead, a
+# square heater in the middle of the x -ve face is held at 1, and the x +ve face at 0:
+
+bc = puma.IsotropicConductivityBC(ws_fiberform)
+bc.dirichlet[0, 30:70, 30:70] = 1  # a heater covering 16% of the x -ve face is held at 1
+bc.dirichlet[-1] = 0  # the x +ve face is held at 0
+k_eff_bc, T_bc, q_bc = puma.compute_thermal_conductivity(ws_fiberform, cond_map, '', 's', prescribed_bc=bc, tolerance=1e-4, solver_type='cg')
+
+# With prescribed temperatures, the returned conductivity is not an effective property (it is computed as for
+# direction='x'): the results are the temperature and flux fields. For example, the heat flowing through the middle x
+# slice, compared with the plate problem (where it flows the other way), shows how much heat the smaller heater passes
+# through the sample. The heat enters only through the voxels the heater touches, so the result depends on where it
+# sits: about a third of the voxels under this heater are carbon fibers, which spread the heat sideways, whereas the
+# same square on the x +ve face covers only air and passes about 5% of the heat of the plate problem.
+
+print("Heat flow with the heater, relative to the plate problem:", abs(q_bc[50, :, :, 0].sum() / q_x[50, :, :, 0].sum()))
+
+# Visualizing the temperature field:
+puma.render_volume(T_bc, solid_color=None, notebook=notebook, cmap='jet')
 
 # Below is an example of a thermal conductivity simulation, but now performed on a segmented image in order to show an
 # alternative option. Segmenting with the same threshold gives every voxel the same conductivity as above, but this

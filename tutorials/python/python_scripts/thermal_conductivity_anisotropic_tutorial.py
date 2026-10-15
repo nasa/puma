@@ -63,6 +63,20 @@ print("[", k_eff_x[0], k_eff_y[0], k_eff_z[0], "]")
 print("[", k_eff_x[1], k_eff_y[1], k_eff_z[1], "]")
 print("[", k_eff_x[2], k_eff_y[2], k_eff_z[2], "]")
 
+# The MPFA solver also accepts prescribed temperatures, through an AnisotropicConductivityBC passed as prescribed_bc
+# with direction=''. Unlike the isotropic solver, it takes them on the vertices of the boundary faces: xfaces has shape
+# (2, Y+1, Z+1) and holds the x -ve and x +ve faces, and yfaces and zfaces are analogous. The vertices left at np.nan
+# (the default) keep the side_bc. Here a square heater in the middle of the x -ve face is held at 1, the rest of that
+# face is insulated (side_bc='s'), and the x +ve face is held at 0:
+
+bc = puma.AnisotropicConductivityBC(ws_fiberform)
+bc.xfaces[0, 30:71, 30:71] = 1  # 41 x 41 vertices: the corners of the 40 x 40 voxels of the heater
+bc.xfaces[1] = 0
+k_eff_bc, T_bc, q_bc = puma.compute_thermal_conductivity(ws_fiberform, cond_map, '', 's', prescribed_bc=bc, tolerance=1e-4)
+
+# Visualizing the temperature field:
+puma.render_volume(T_bc, solid_color=None, notebook=notebook, cmap='jet')
+
 # If the local phases are isotropic, the anisotropic solver can still be used (although it would not be convenient
 # because it is slower). As proof that the two solvers are actually giving the same answer, we could run the following case,
 # in which we compute the orientation and then set the same conductivity to both the conductivity components (i.e. along

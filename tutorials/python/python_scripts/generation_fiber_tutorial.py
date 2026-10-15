@@ -27,6 +27,7 @@ allow_intersect = True  # optional (default=True), allow intersection between th
                         # randomly proposed fibers are rejected if they intersect any other fiber - use with relatively high porosity for reasonable runtimes
 segmented = True  # assign unique IDs to each fiber (if set to False, range will be from 0-255)
 
+puma.set_random_seed(1)  # optional: calling it with the same seed before a generator gives the same structure again
 ws_fibers_isotropic = puma.generate_random_fibers_isotropic(size, radius, nFibers, porosity, length, max_iter=max_iter,
                                                             allow_intersect=allow_intersect, segmented=segmented)
 

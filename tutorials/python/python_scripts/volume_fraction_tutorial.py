@@ -19,17 +19,17 @@ ws_fiberform = puma.import_3Dtiff(puma.path_to_example_file("200_fiberform.tif")
 
 ws_fiberform.voxel_length = 1.3e-6  # setting the voxel length in meters
 
-#  In a segmented domain, each phase is defined by a single grayscale value (i.e. 0 for void and 1 for solid). In an
-#  unsegmented domain, the material phases are specified by a range of grayscale value. In the case of the imported
-#  tomography, the void range is  [0,89] and the solid range is [90,255], as shown by the plotted slice below:
+# In a segmented domain, each phase is defined by a single grayscale value (i.e. 0 for void and 1 for solid). In an
+# unsegmented domain, the material phases are specified by a range of grayscale value. In the case of the imported
+# tomography, the void range is [0,89] and the solid range is [90,255], as shown by the plotted slice below:
 
 puma.plot_slices(ws_fiberform)
 
-cutoff_solid = (90, 255)  # specifying the grayscale range of the phase of interest
-cutoff_void = (0, 89)  # specifying the grayscale range of the phase of interest
-
 # To calculate the volume fractions of each material phase, we will use the puma.compute_volume_fraction function and
 # specify the grayscale range of each material:
+
+cutoff_solid = (90, 255)  # specifying the grayscale range of the phase of interest
+cutoff_void = (0, 89)  # specifying the grayscale range of the phase of interest
 
 vf_void = puma.compute_volume_fraction(ws_fiberform, cutoff_void)
 vf_solid = puma.compute_volume_fraction(ws_fiberform, cutoff_solid)
