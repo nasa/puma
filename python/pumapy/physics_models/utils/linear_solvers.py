@@ -86,19 +86,6 @@ class PropertySolver:
         elif self.solver_type == 'minres' and self.solver_type in self.allowed_solvers:
             self.x, info = minres(self.Amat, self.bvec, x0=self.initial_guess, M=self.M,
                                   rtol=self.tolerance, maxiter=self.maxiter, callback=self.callback)
-            # MINRES rtol controls backward error ||r||/(||A||*||x||), not ||r||/||b||.
-            # For ill-conditioned systems this can be much looser than expected.
-            if info == 0:
-                bnorm = np.linalg.norm(self.bvec)
-                if bnorm > 0:
-                    rel_res = np.linalg.norm(self.Amat @ self.x - self.bvec) / bnorm
-                    if rel_res > 10 * self.tolerance:
-                        alts = " or ".join("'{0}'".format(s) for s in ('cg', 'bicgstab')
-                                           if s in self.allowed_solvers) or "'direct'"
-                        print_warning(f"MINRES converged but the true relative residual ({rel_res:.2e}) "
-                                      f"exceeds the requested tolerance ({self.tolerance:.0e}) by "
-                                      f"{rel_res / self.tolerance:.0f}x. Consider using {alts} "
-                                      f"solver, or tightening the tolerance.")
 
         elif self.solver_type == 'cg' and self.solver_type in self.allowed_solvers:
             self.x, info = cg(self.Amat, self.bvec, x0=self.initial_guess, M=self.M,
@@ -122,14 +109,26 @@ class PropertySolver:
         elif info < 0:
             raise Exception("Solver illegal input or breakdown")
 
+        done = " ... Done"
+        if self.solver_type != 'direct':
+            # solvers stop on their own residual estimates; bicgstab's last displayed one can be half an iteration old
+            rel_res = np.linalg.norm(self.Amat @ self.x - self.bvec) / np.linalg.norm(self.bvec)
+            done = " ... Done (relative residual {:.1e}, tolerance {:.1e})".format(rel_res, self.tolerance)
+            # MINRES rtol controls backward error ||r||/(||A||*||x||), not ||r||/||b||.
+            # For ill-conditioned systems this can be much looser than expected.
+            if self.solver_type == 'minres' and rel_res > 10 * self.tolerance:
+                alts = " or ".join("'{0}'".format(s) for s in ('cg', 'bicgstab')
+                                   if s in self.allowed_solvers) or "'direct'"
+                if self.callback is not None and self.callback.niter > 0:
+                    print()  # end the progress line
+                print_warning(f"MINRES converged but the true relative residual ({rel_res:.2e}) "
+                              f"exceeds the requested tolerance ({self.tolerance:.0e}) by "
+                              f"{rel_res / self.tolerance:.0f}x. Consider using {alts} "
+                              f"solver, or tightening the tolerance.")
+
         if self.del_matrices:
             del self.Amat, self.bvec, self.initial_guess, self.M
-        if (self.solver_type != 'direct'
-                and self.callback is not None
-                and self.callback.niter == 0):
-            print(" (converged from initial guess, 0 iterations) ... Done")
-        else:
-            print(" ... Done")
+        print(done)
 
 
 class SolverDisplay(object):
