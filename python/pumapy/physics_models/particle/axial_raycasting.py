@@ -6,23 +6,24 @@ _CHUNK_SIZE = 1024
 
 
 class AxialRayCasting:
-    """Cast one ray per source along the +direction axis; record the distance
-    in voxels to the first solid voxel encountered.
+    """Cast one ray per source along the +direction axis from the centre of
+    the source voxel; record the distance in voxels to the face of the first
+    solid voxel encountered.
 
     The matrix is expected to be binarized with ``0`` marking void voxels
-    and any non-zero value marking solid. Periodic continuation: when the
-    1-D slice along the cast direction is entirely void at the source's
-    in-plane coordinate, the ray travels forever under periodic boundary
-    conditions and the recorded distance is ``np.inf``. Source voxels must
-    lie inside the matrix and must be void; both conditions are enforced
-    by ``error_check``.
+    and any non-zero value marking solid. Periodic continuation: a ray that
+    meets no solid within one domain length along the cast axis never does;
+    it is recorded as censored at that length (``hit_mask`` False). Source
+    voxels must lie inside the matrix and must be void; both conditions are
+    enforced by ``error_check``.
     """
 
     def __init__(self, matrix, source_locations, direction):
         self.matrix = matrix
         self.source_locations = source_locations
         self.direction = direction
-        self.ray_distances = None
+        self.ray_lengths = None
+        self.hit_mask = None
 
     def error_check(self):
         if not isinstance(self.matrix, np.ndarray) or self.matrix.ndim != 3:
@@ -70,7 +71,8 @@ class AxialRayCasting:
             axis_dim = nz
 
         offsets = np.arange(axis_dim)
-        self.ray_distances = np.empty(n_total, dtype=float)
+        self.ray_lengths = np.empty(n_total, dtype=float)
+        self.hit_mask = np.empty(n_total, dtype=bool)
 
         for start in range(0, n_total, _CHUNK_SIZE):
             end = min(start + _CHUNK_SIZE, n_total)
@@ -94,6 +96,7 @@ class AxialRayCasting:
             hit_idx = np.argmax(hit_mask, axis=1)
             no_hit = ~hit_mask[np.arange(n_chunk), hit_idx]
 
-            chunk_distances = hit_idx.astype(float)
-            chunk_distances[no_hit] = np.inf
-            self.ray_distances[start:end] = chunk_distances
+            chunk_lengths = hit_idx - 0.5
+            chunk_lengths[no_hit] = axis_dim
+            self.ray_lengths[start:end] = chunk_lengths
+            self.hit_mask[start:end] = ~no_hit

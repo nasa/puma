@@ -1,14 +1,14 @@
 """Spherical and axial radiation extinction solvers."""
 import numpy as np
-from matplotlib import pyplot as plt
 
 from pumapy.utilities.workspace import Workspace
 from pumapy.utilities.logger import print_warning
 from pumapy.physics_models.particle.raycasting import RayCasting
 from pumapy.physics_models.particle.axial_raycasting import AxialRayCasting
-from pumapy.physics_models.particle.extinction_fit import (
-    _fit_single_direction_impl, _compute_curves_and_fit,
-)
+from pumapy.physics_models.particle.extinction_fit import censored_exponential_rate, plot_survival
+
+# censored fraction above which a warning is printed
+_CENSORED_WARNING_FRACTION = 0.01
 
 
 def _binarize_void(matrix, void_cutoff):
@@ -17,35 +17,43 @@ def _binarize_void(matrix, void_cutoff):
     return np.where(void_mask, 0, 1).astype(matrix.dtype)
 
 
+def _warn_censoring(hit_mask, limit):
+    censored = 1. - np.count_nonzero(hit_mask) / hit_mask.size
+    if censored == 1.:
+        print_warning("No ray hit the solid within {}: returning beta = 0 (no extinction observed).".format(limit))
+    elif censored > _CENSORED_WARNING_FRACTION:
+        print_warning("{:.2%} of the rays did not hit the solid within {}: beta depends on this limit unless the "
+                      "free paths are exponential.".format(censored, limit))
+
+
 class SphericalRadiationSolver:
     """Spherical-sampling radiation extinction.
 
     Each source emits ``particles_number`` rays along a deterministic
-    quasi-uniform Fibonacci/golden-ratio spherical lattice. Ray distances
-    are projected onto x/y/z and beta is fit per axis via the shared
-    Beer-Lambert primitive. The only randomness in this mode is the
-    selection of source voxels from the void phase, which is driven by a
-    per-solver ``np.random.Generator`` so a fixed ``random_seed`` makes
-    runs reproducible.
+    quasi-uniform Fibonacci/golden-ratio spherical lattice; their full
+    lengths give one censored exponential rate for all directions. The only
+    randomness in this mode is the selection of source voxels from the void
+    phase, which is driven by a per-solver ``np.random.Generator`` so a
+    fixed ``random_seed`` makes runs reproducible.
     """
 
     def __init__(self, workspace, void_cutoff, sources_number, particles_number,
-                 boundary_behavior, bin_density, export_pathname,
-                 random_seed=None):
+                 boundary_behavior, export_pathname, random_seed=None):
         self.workspace = workspace
         self.matrix = np.copy(workspace.matrix)
         self.void_cutoff = void_cutoff
         self.sources_number = sources_number
         self.particles_number = particles_number
         self.boundary_behavior = boundary_behavior
-        self.bin_density = bin_density
         self.export_pathname = export_pathname
         self.rng = np.random.default_rng(random_seed)
         self.X = None
         self.Y = None
         self.Z = None
-        self.beta = [None, None, None]
-        self.beta_std = [None, None, None]
+        self.beta = None
+        self.beta_std = None
+        self.ray_lengths = None
+        self.hit_mask = None
 
     def error_check(self):
         if not isinstance(self.workspace, Workspace):
@@ -53,6 +61,8 @@ class SphericalRadiationSolver:
         if self.boundary_behavior not in (0, 1):
             raise Exception("boundary_behavior must be 0 (kill) or 1 (periodic), got {!r}.".format(
                 self.boundary_behavior))
+        if self.sources_number < 1:
+            raise Exception("sources_number must be at least 1, got {!r}.".format(self.sources_number))
         self.X = self.workspace.matrix.shape[0]
         self.Y = self.workspace.matrix.shape[1]
         self.Z = self.workspace.matrix.shape[2]
@@ -90,58 +100,25 @@ class SphericalRadiationSolver:
         simulation.generate_spherical_walkers()
         simulation.expand_sources()
 
-        rays_distances = simulation.rays_distances
-        per_axis_curves = []
-        for dim in range(3):
-            finite = rays_distances[:, dim][np.isfinite(rays_distances[:, dim])]
-            # support derived from the data, matching the axial fitter (walks
-            # accumulate up to twice the domain diagonal)
-            support = float(finite.max()) * 1.01
-            if support <= 0.0:
-                support = 1.0
-            bins, midpoints, exp_curve_rays, beta_voxels, beta_std_voxels = (
-                _compute_curves_and_fit(finite, support, self.bin_density)
-            )
-            self.beta[dim] = beta_voxels / self.workspace.voxel_length
-            self.beta_std[dim] = beta_std_voxels / self.workspace.voxel_length
-            per_axis_curves.append((bins, midpoints, exp_curve_rays, beta_voxels))
+        voxel_length = self.workspace.voxel_length
+        per_source = (sources.shape[0], self.particles_number)
+        beta, beta_std = censored_exponential_rate(simulation.hit_mask.reshape(per_source).sum(axis=1),
+                                                   simulation.ray_lengths.reshape(per_source).sum(axis=1),
+                                                   np.count_nonzero(self.matrix == 0))
+        self.beta = beta / voxel_length
+        self.beta_std = beta_std / voxel_length
+        self.ray_lengths = simulation.ray_lengths * voxel_length
+        self.hit_mask = simulation.hit_mask
 
+        _warn_censoring(self.hit_mask, "the travel limit (twice the domain diagonal)" if self.boundary_behavior == 1
+                        else "the travel limit or before leaving the domain")
         if self.export_pathname is not None:
-            self._render_three_panel_plot(per_axis_curves)
-
-        return rays_distances
-
-    def _render_three_panel_plot(self, per_axis_curves):
-        dirs = ['x', 'y', 'z']
-        fig, ax = plt.subplots(1, 3, figsize=(13, 4))
-        fig.tight_layout(pad=4, w_pad=3, h_pad=0)
-        for dim in range(3):
-            bins, midpoints, exp_curve_rays, beta_voxels = per_axis_curves[dim]
-            exp_curve_fit = np.exp(-beta_voxels * bins)
-            ax[dim].plot(midpoints, exp_curve_rays, 'k-', label="Ray lengths " + dirs[dim])
-            ax[dim].plot(bins, exp_curve_fit, 'r-', label="Exp. fit " + dirs[dim])
-            ax[dim].set_xlim(0, 0.7 * bins[-1])
-            ax[dim].set_ylim(0, 1)
-            ax[dim].set_aspect(1.0 / ax[dim].get_data_ratio())
-            ax[dim].set_xlabel("Ray length (voxels)")
-            ax[dim].set_ylabel("I(s)/I_0")
-            ax[dim].grid()
-            ax[dim].legend(loc="upper right")
-            ax[dim].set_title("beta: {:.1f} +/- {:.1f}"
-                              .format(self.beta[dim], self.beta_std[dim]))
-        fig.suptitle("Radiation simulation with {} sources and {} rays"
-                     .format(self.sources_number, self.particles_number))
-        fig.savefig(self.export_pathname)
-        plt.close(fig)
+            plot_survival(self.ray_lengths, self.hit_mask, self.beta, self.beta_std, self.export_pathname,
+                          "{} sources x {} rays".format(sources.shape[0], self.particles_number))
 
     def log_output(self):
         self.workspace.log.log_section("Finished Radiation Simulation")
-        self.workspace.log.log_line(
-            "Extinction coefficient beta: ["
-            + str(self.beta[0]) + " +/- " + str(self.beta_std[0]) + ", "
-            + str(self.beta[1]) + " +/- " + str(self.beta_std[1]) + ", "
-            + str(self.beta[2]) + " +/- " + str(self.beta_std[2]) + "]"
-        )
+        self.workspace.log.log_line("Extinction coefficient beta: {} +/- {}".format(self.beta, self.beta_std))
         self.workspace.log.write_log()
 
 
@@ -149,26 +126,26 @@ class AxialRadiationSolver:
     """Axial-sampling radiation extinction along a single direction.
 
     One ray per source is cast along the +direction axis until it hits a
-    solid voxel under periodic boundary conditions. Distances feed
-    ``_fit_single_direction_impl``, which returns ``(beta, beta_std)`` in
-    inverse physical units. Source-voxel selection is driven by a
-    per-solver ``np.random.Generator`` so a fixed ``random_seed`` makes
-    runs reproducible.
+    solid voxel under periodic boundary conditions, or is censored after one
+    domain length. Source-voxel selection is driven by a per-solver
+    ``np.random.Generator`` so a fixed ``random_seed`` makes runs
+    reproducible.
     """
 
     def __init__(self, workspace, void_cutoff, direction, sources_number,
-                 bin_density, export_pathname, random_seed=None):
+                 export_pathname, random_seed=None):
         self.workspace = workspace
         self.matrix = np.copy(workspace.matrix)
         self.void_cutoff = void_cutoff
         self.direction = direction
         self.sources_number = sources_number
-        self.bin_density = bin_density
         self.export_pathname = export_pathname
         self.rng = np.random.default_rng(random_seed)
         self.source_locations = None
         self.beta = None
         self.beta_std = None
+        self.ray_lengths = None
+        self.hit_mask = None
 
     def error_check(self):
         if not isinstance(self.workspace, Workspace):
@@ -210,15 +187,20 @@ class AxialRadiationSolver:
         tracer = AxialRayCasting(self.matrix, self.source_locations, self.direction)
         tracer.error_check()
         tracer.expand_sources()
-        ray_distances = tracer.ray_distances
 
-        self.beta, self.beta_std = _fit_single_direction_impl(
-            ray_distances, self.workspace.voxel_length,
-            bin_density=self.bin_density,
-            export_pathname=self.export_pathname,
-            title="direction " + self.direction,
-        )
-        return ray_distances
+        voxel_length = self.workspace.voxel_length
+        beta, beta_std = censored_exponential_rate(tracer.hit_mask, tracer.ray_lengths,
+                                                   np.count_nonzero(self.matrix == 0))
+        self.beta = beta / voxel_length
+        self.beta_std = beta_std / voxel_length
+        self.ray_lengths = tracer.ray_lengths * voxel_length
+        self.hit_mask = tracer.hit_mask
+
+        _warn_censoring(self.hit_mask, "one domain length along {} (the sample is short along this axis, or has "
+                                       "straight open channels)".format(self.direction))
+        if self.export_pathname is not None:
+            plot_survival(self.ray_lengths, self.hit_mask, self.beta, self.beta_std, self.export_pathname,
+                          "direction {}, {} rays".format(self.direction, self.source_locations.shape[0]))
 
     def log_output(self):
         self.workspace.log.log_section(
