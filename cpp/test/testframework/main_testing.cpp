@@ -10,6 +10,7 @@
 std::vector<int> parseInputs(int argc, char** argv);
 void printTests(std::vector<TestResult> failedTests, int numTests);
 
+// exit status: 0 when every test passes, 1 when a test fails, 2 when the arguments are rejected
 int main(int argc, char** argv) {
 
     MasterTest tester;
@@ -32,24 +33,24 @@ int main(int argc, char** argv) {
 
                     if(split.size()!=2) {
                         std::cout << "Invalid Inputs - Use '-h' for help or -a for all" << std::endl;
-                        return 0;
+                        return 2;
                     }
                     int begin = atoi(split[0].c_str());
                     int end = atoi(split[1].c_str());
 
                     if( begin==0 && strcmp(split[0].c_str(),"0") ) { //split[0] was not valid integer
                         std::cout << "Invalid Inputs - Use '-h' for help or -a for all" << std::endl;
-                        return 0;
+                        return 2;
                     }
 
                     if( end==0 && strcmp(split[1].c_str(),"0") ) { //split[1] was not valid integer
                         std::cout << "Invalid Inputs - Use '-h' for help or -a for all" << std::endl;
-                        return 0;
+                        return 2;
                     }
 
                     if( begin>end || begin<0 ) {
                         std::cout << "Invalid Inputs - Use '-h' for help or -a for all" << std::endl;
-                        return 0;
+                        return 2;
                     }
 
                     for(int index=begin; index<=end; index++) {
@@ -63,7 +64,7 @@ int main(int argc, char** argv) {
                             indexSet.insert( index );
                         } else {
                             std::cout << "Invalid Inputs - Use '-h' for help or -a for all" << std::endl;
-                            return 0;
+                            return 2;
                         }
                     } else {
                         indexSet.insert( index );
@@ -78,7 +79,7 @@ int main(int argc, char** argv) {
 
     if( !tester.validSubTests(testIndices) ) {
         std::cout << "Invalid SubTest Indices" << std::endl;
-        return 0;
+        return 2;
     }
 
     std::vector<TestResult> failedTests;
@@ -93,7 +94,7 @@ int main(int argc, char** argv) {
 
     printTests(failedTests, numTests);
 
-    return 0;
+    return failedTests.empty() ? 0 : 1;
 }
 
 
