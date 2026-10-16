@@ -47,6 +47,9 @@ puma::Vec3<double> EJ_Tortuosity::compute() {
 
     EJ_Diffusion solver(T,&kMatrix,dir,solverTol,solverMaxIt,print,segWS->printer, numThreads);
     Tortuosity = solver.compute_DiffusionCoefficient();
+    if(Tortuosity.x == -1 && Tortuosity.y == -1 && Tortuosity.z == -1) { // the solve failed
+        return Tortuosity;
+    }
 
     double porosity = puma::compute_VolumeFraction(segWS,voidSpace,numThreads);
 

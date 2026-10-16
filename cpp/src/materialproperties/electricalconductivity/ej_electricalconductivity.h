@@ -23,7 +23,7 @@ namespace puma {
  * \param solverMaxIt an integer specifying the maximum number of iterations the solver may execute before exiting.
  * \param print a boolean which specifies whether the the number of iterations and residual are printed after each iteration of the solver.
  * \param numThreads an integer which specifies the number of threads used for the simulation.
- * \return a puma vector containing the Electrical conductivity in the x, y, and z directions.
+ * \return a puma vector containing the Electrical conductivity in the x, y, and z directions, or (-1, -1, -1) if the input is invalid or the solve fails (T is then not valid).
  */
     puma::Vec3<double> compute_EJElectricalConductivity(Workspace *grayWS, puma::Matrix<double> *T, const std::map<int, double>& matCond,
                                                      char dir, double solverTol, int solverMaxIt, bool print, int numThreads = 0);

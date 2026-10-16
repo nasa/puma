@@ -431,13 +431,14 @@ bool FV_anisotropic_Diffusion::computeEMatrix() {
 
 bool FV_anisotropic_Diffusion::runIterativeSolver(FV_anisotropic_AMatrix *A) {
     if (solverType == "bicgstab"){
-        IterativeSolver::BiCGSTAB(A,T,solverTol,solverMaxIt,print,numThreads);
+        return IterativeSolver::BiCGSTAB(A,T,solverTol,solverMaxIt,print,numThreads);
     }
     else if (solverType == "cg") {
-        IterativeSolver::ConjugateGradient(A,T,solverTol,solverMaxIt,print,numThreads);
+        return IterativeSolver::ConjugateGradient(A,T,solverTol,solverMaxIt,print,numThreads);
     }
 
-    return true;
+    std::cout << "Finite Volume Anisotropic Diffusion Error: Invalid Iterative Solver" << std::endl;
+    return false;
 }
 
 

@@ -55,6 +55,9 @@ puma::Vec3<double> FV_Tortuosity::compute() {
 
     FV_Diffusion solver(T,&kMatrix,sideBC,solverType,dir,solverTol,solverMaxIt,print,segWS->printer,numThreads);
     Tortuosity = solver.compute_DiffusionCoefficient();
+    if(Tortuosity.x == -1 && Tortuosity.y == -1 && Tortuosity.z == -1) { // the solve failed
+        return Tortuosity;
+    }
 
     double porosity = puma::compute_VolumeFraction(segWS,voidSpace,numThreads);
 

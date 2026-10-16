@@ -29,7 +29,7 @@ namespace puma {
     \param solverMaxIt maximum solver iteration
     \param print whether to print progress, optional
     \param numThreads number to threads to use, optional
-    \return the row of conductivity in the effective conductivity tensor, depending on the dir ('x' --> first row, and so on)
+    \return the row of conductivity in the effective conductivity tensor, depending on the dir ('x' --> first row, and so on), or (-1, -1, -1) if the input is invalid or the solve fails (T and q are then not valid)
     */
     puma::Vec3<double> compute_FVanisotropicThermalConductivity(Workspace *grayWS, puma::Matrix<double> *T, puma::MatVec3<double> *q, const std::map<int, std::vector<double> >& matCond,
                                                                 std::string method, std::string sideBC, std::string solverType, char dir, double solverTol,
@@ -49,7 +49,7 @@ namespace puma {
     \param solverMaxIt maximum solver iteration
     \param print whether to print progress, optional
     \param numThreads number to threads to use, optional
-    \return the row of conductivity in the effective conductivity tensor, depending on the dir ('x' --> first row, and so on)
+    \return the row of conductivity in the effective conductivity tensor, depending on the dir ('x' --> first row, and so on), or (-1, -1, -1) if the input is invalid or the solve fails (T and q are then not valid)
     */
     puma::Vec3<double> compute_FVanisotropicThermalConductivity(Workspace *grayWS, puma::Matrix<double> *T, puma::MatVec3<double> *q, const std::map<int, std::vector<double> >& matCond,
                                                                 std::string method, std::string sideBC, puma::Matrix<double> *prescribedBC, std::string solverType, char dir, double solverTol,
@@ -69,7 +69,7 @@ namespace puma {
     \param solverMaxIt maximum solver iteration
     \param print whether to print progress, optional
     \param numThreads number to threads to use, optional
-    \return the row of conductivity in the effective conductivity tensor, depending on the dir ('x' --> first row, and so on)
+    \return the row of conductivity in the effective conductivity tensor, depending on the dir ('x' --> first row, and so on), or (-1, -1, -1) if the input is invalid or the solve fails (T and q are then not valid)
     */
     puma::Vec3<double> compute_FVanisotropicThermalConductivity(Workspace *grayWS, puma::Matrix<double> *T, puma::MatVec3<double> *q, const std::map<int, std::vector<double> >& matCond,
                                                                 puma::MatVec3<double> *direction, std::string method, std::string sideBC, std::string solverType, char dir, double solverTol,
@@ -90,7 +90,7 @@ namespace puma {
     \param solverMaxIt maximum solver iteration
     \param print whether to print progress, optional
     \param numThreads number to threads to use, optional
-    \return the row of conductivity in the effective conductivity tensor, depending on the dir ('x' --> first row, and so on)
+    \return the row of conductivity in the effective conductivity tensor, depending on the dir ('x' --> first row, and so on), or (-1, -1, -1) if the input is invalid or the solve fails (T and q are then not valid)
     */
     puma::Vec3<double> compute_FVanisotropicThermalConductivity(Workspace *grayWS, puma::Matrix<double> *T, puma::MatVec3<double> *q, const std::map<int, std::vector<double>>& matCond,
                                                                 puma::MatVec3<double> *direction, std::string method, std::string sideBC, puma::Matrix<double> *prescribedBC,
