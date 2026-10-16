@@ -250,18 +250,11 @@ bool FV_anisotropic_ThermalConductivity::logInput() {
     for (auto & it : matCond) {
         logger->appendLogItem("Material ");
         logger->appendLogItem(it.first);
-        logger->appendLogItem(" Conductivity: ");
-        logger->appendLogItem(it.second[0]);
-        logger->appendLogItem(" ");
-        logger->appendLogItem(it.second[1]);
-        logger->appendLogItem(" ");
-        logger->appendLogItem(it.second[2]);
-        logger->appendLogItem(" ");
-        logger->appendLogItem(it.second[3]);
-        logger->appendLogItem(" ");
-        logger->appendLogItem(it.second[4]);
-        logger->appendLogItem(" ");
-        logger->appendLogItem(it.second[5]);
+        logger->appendLogItem(" Conductivity:");
+        for (double k : it.second) {
+            logger->appendLogItem(" ");
+            logger->appendLogItem(k);
+        }
         logger->newLine();
     }
     logger->writeLog();
@@ -363,15 +356,16 @@ bool FV_anisotropic_ThermalConductivity::errorCheck(std::string *errorMessage) {
     }
 
     // Checking that, for all the places where we have 2 entries in matCond
-    // we have a valid direction matrix with magnitude==1, necessary for the tensor rotation
+    // we have a valid direction matrix with magnitude 1, or 2 where fibers intersect
     bool check = true;
     omp_set_num_threads(numThreads);
-#pragma omp parallel for
+#pragma omp parallel for reduction(&&:check)
     for (long i=0; i<segWS->X(); i++) {
         for (long j = 0; j < segWS->Y(); j++) {
             for (long k = 0; k < segWS->Z(); k++) {
                 if(matCond[segWS->at(i, j, k)].size() == 2) {
-                    if(direction->at(i, j, k).magnitude() < 0.9){
+                    double magnitude = direction->at(i, j, k).magnitude();
+                    if(!(magnitude >= 0.9 && magnitude <= 1.1) && !(magnitude >= 1.8 && magnitude <= 2.2)){
                         check = false;
                     }
                 }
@@ -379,7 +373,7 @@ bool FV_anisotropic_ThermalConductivity::errorCheck(std::string *errorMessage) {
         }
     }
     if(!check){
-        *errorMessage = "Missing parts of the orientation field";
+        *errorMessage = "Orientation field needs magnitude 1, or 2 where fibers intersect";
         return false;
     }
 

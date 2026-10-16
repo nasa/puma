@@ -22,7 +22,7 @@ int main (int argc, char **argv){
     puma::MatVec3<double> q;
     map<int, vector<double>> matCond;
     matCond[89] = {0.0257}; // air conductivity
-    matCond[255] = {15, 8}; // approximation to fiber conductivity, here considered isotropic as an example
+    matCond[255] = {15, 8}; // fiber conductivity: 15 along the fiber, 8 across it
 
 // Running simulation in three directions
     puma::Vec3<double> kx = puma::compute_FVanisotropicThermalConductivity(&ws, &T, &q, matCond, &tangents, "mpfa", "symmetric","bicgstab",'x',1e-3,10000,true);
