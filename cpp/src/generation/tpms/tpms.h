@@ -27,7 +27,7 @@ class Generate_TPMS : public Generate
 {
 public:
 
-    Generate_TPMS(puma::Workspace *sphereWS, TPMSInput input);
+    Generate_TPMS(puma::Workspace *tpmsWS, TPMSInput input);
     bool generate();
 
 

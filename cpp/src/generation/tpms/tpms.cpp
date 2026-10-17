@@ -52,7 +52,6 @@ bool Generate_TPMS::TPMSGenerationHelper() {
     double qMax = input.qMax;
 
     puma::Matrix<double> mat(input.xSize,input.ySize,input.zSize);
-    tpmsWS->matrix.resize(input.xSize,input.ySize,input.zSize);
 
 #pragma omp parallel for
     for(int i=0;i<input.xSize;i++) {
@@ -74,7 +73,7 @@ bool Generate_TPMS::TPMSGenerationHelper() {
                     mat(i, j, k) =
                             std::cos(w * i) * std::sin(w * j) +
                             std::cos(w * j) * std::sin(w * k) +
-                            std::cos(w * k) * std::cos(w * i) + q;
+                            std::cos(w * k) * std::sin(w * i) + q;
                 }
                 else if(input.equation == 2) {
                     mat(i, j, k) =
@@ -84,18 +83,19 @@ bool Generate_TPMS::TPMSGenerationHelper() {
         }
     }
 
-
-    std::cout << mat.max() << " " << mat.min() << std::endl;
-
     for(long i=0;i<mat.size();i++) {
         if(mat(i) < 0.8) mat(i)=0.8;
         if(mat(i) > 1.2) mat(i)=1.2;
     }
 
-     std::cout << mat.max() << " " << mat.min() << std::endl;
+    if(!(mat.max() > mat.min())) {
+        std::cout << "Error in TPMS Generation: the field is uniform after clipping to [0.8, 1.2], choose another q or w" << std::endl;
+        return false;
+    }
 
     mat.normalize(0,255);
 
+    tpmsWS->matrix.resize(input.xSize,input.ySize,input.zSize);
 
 #pragma omp parallel for
     for(int i=0;i<input.xSize;i++) {
@@ -121,8 +121,8 @@ bool Generate_TPMS::errorCheck(std::string *errorMessage) {
         (*errorMessage) = "ySize invalid. Must be >0";
         return false;
     }
-    if(input.zSize <= 0) {
-        (*errorMessage) = "zSize invalid. Must be >0";
+    if(input.zSize <= 1) {
+        (*errorMessage) = "zSize invalid. Must be >1";
         return false;
     }
     if(input.wMin <= 0) {
@@ -130,7 +130,7 @@ bool Generate_TPMS::errorCheck(std::string *errorMessage) {
         return false;
     }
     if(input.wMax < input.wMin) {
-        (*errorMessage) = "wMin invalid. Must be >=0";
+        (*errorMessage) = "wMax invalid. Must be >=wMin";
         return false;
     }
     if(input.qMin <= 0) {
@@ -138,7 +138,7 @@ bool Generate_TPMS::errorCheck(std::string *errorMessage) {
         return false;
     }
     if(input.qMax < input.qMin) {
-        (*errorMessage) = "qMax invalid. Must be >=0";
+        (*errorMessage) = "qMax invalid. Must be >=qMin";
         return false;
     }
 
