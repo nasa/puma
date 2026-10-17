@@ -599,9 +599,9 @@ std::vector<double> TortuosityParticles::nextEdgeIntersection(int i){
     if(walkers[i].zDir>0){nZ = walkers[i].zVox+1;} else{nZ = walkers[i].zVox;}
 
     //Step 2: Settng tX, tY, and tZ to be the time to reach the next interface in each direction
-    tX = (nX-walkers[i].xPos)/walkers[i].xDir;//time to get to x wall
-    tY = (nY-walkers[i].yPos)/walkers[i].yDir;//time to get to y wall
-    tZ = (nZ-walkers[i].zPos)/walkers[i].zDir;//time to get to z wall
+    tX = walkers[i].xDir != 0 ? (nX-walkers[i].xPos)/walkers[i].xDir : INFINITY;//time to get to x wall
+    tY = walkers[i].yDir != 0 ? (nY-walkers[i].yPos)/walkers[i].yDir : INFINITY;//time to get to y wall
+    tZ = walkers[i].zDir != 0 ? (nZ-walkers[i].zPos)/walkers[i].zDir : INFINITY;//time to get to z wall
 
     //Step 3: Setting the next position of the walker based on the nearest interface
     if(tX<=tY&&tX<=tZ){//if the x wall is the closest
@@ -698,6 +698,25 @@ bool TortuosityParticles::logOutput() {
 bool TortuosityParticles::errorCheck(std::string *errorMessage) {
     if(segWS->matrix.size() == 0) {
         *errorMessage = "Empty Material Matrix";
+        return false;
+    }
+
+    if(X < 2 || Y < 2 || Z < 2) {
+        *errorMessage = "Invalid dimensions. Must be >=2 in each direction to place the walkers";
+        return false;
+    }
+
+    // walkers start in void voxels, the last layer in each direction excluded
+    bool startVoxel = false;
+    for(int i=0;i<X-1 && !startVoxel;i++){
+        for(int j=0;j<Y-1 && !startVoxel;j++){
+            for(int k=0;k<Z-1 && !startVoxel;k++){
+                startVoxel = segWS->operator()(i,j,k) == voidValue;
+            }
+        }
+    }
+    if(!startVoxel) {
+        *errorMessage = "No void voxel to start the walkers in";
         return false;
     }
 

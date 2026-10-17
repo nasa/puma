@@ -59,6 +59,7 @@ typedef struct{
 namespace puma {
 
 
+//! every field is -1 if the input is invalid or no walker can be placed
 typedef struct
 {
     puma::Vec3<double> tortuosity;
@@ -105,7 +106,7 @@ private:
     long periodicVoxels(int xVox, int yVox, int zVox, int *reverseX , int *reverseY , int *reverseZ);
 
 
-    Voxel *voxels;
+    std::vector<Voxel> voxels;
 
     double meanFreePath;
 

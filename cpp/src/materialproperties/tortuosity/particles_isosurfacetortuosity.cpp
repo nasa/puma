@@ -87,6 +87,22 @@ bool TortuosityParticles_Isosurface::solve(){
 
     generateSurfaces();
 
+    // walkers start in void cells that the surface does not cross
+    bool startCell = false;
+    for(int i=0;i<X-2 && !startCell;i++){
+        for(int j=0;j<Y-2 && !startCell;j++){
+            for(int k=0;k<Z-2 && !startCell;k++){
+                long cell = (long)Z*(Y*i + j) + k;
+                short val = grayWS->matrix.at(cell);
+                startCell = voxels[cell].triangles.empty() && val >= cutoff.first && val <= cutoff.second;
+            }
+        }
+    }
+    if(!startCell){
+        grayWS->printer->print("Tortuosity Particles Error: no void cell away from the surface to start the walkers in");
+        return false;
+    }
+
     grayWS->printer->print("Completed");
     grayWS->printer->print("Computing Mean Intercept Length ... " );
 
@@ -127,7 +143,7 @@ bool TortuosityParticles_Isosurface::generateSurfaces() {
 
     //generating the array for the vectors
     puma::Timer time;
-    voxels = new Voxel[grayWS->size()];
+    voxels.assign(grayWS->size(), Voxel());
 
 //    int count = 0;
 
@@ -544,6 +560,7 @@ bool TortuosityParticles_Isosurface::randomWalk(int i, double walkLength){
                     walkers[i].xPos=intersectLocation.x+walkers[i].xVox;
                     walkers[i].yPos=intersectLocation.y+walkers[i].yVox;
                     walkers[i].zPos=intersectLocation.z+walkers[i].zVox;
+                    walkers[i].deltaRw += sqrt((walkers[i].xPos-Xo)*(walkers[i].xPos-Xo)+(walkers[i].yPos-Yo)*(walkers[i].yPos-Yo)+(walkers[i].zPos-Zo)*(walkers[i].zPos-Zo));
 
                     if(walkers[i].xPos==walkers[i].lastXCollision&&walkers[i].yPos==walkers[i].lastYCollision&&walkers[i].zPos==walkers[i].lastZCollision){
                         grayWS->printer->print(puma::StringBuilder() << "Numerical Error #3: Triangle Collision Error - Due to MC");
@@ -602,13 +619,10 @@ bool TortuosityParticles_Isosurface::randomWalk(int i, double walkLength){
                 }
 
             }
+            // the interval ends within this free path: count the path so far, the next interval takes it back
             if((walkers[i].walkTime+(walkers[i].deltaRw*voxelLength/walkers[i].velocity))>(walkLength*voxelLength/meanVelocity))
             {
-                double extraTime=(walkers[i].walkTime+(walkers[i].deltaRw*voxelLength/walkers[i].velocity))-(walkLength*voxelLength/meanVelocity);
-                walkers[i].xPos -= extraTime*walkers[i].velocity*walkers[i].xDir;//interpolating the end point within the voxel
-                walkers[i].yPos -= extraTime*walkers[i].velocity*walkers[i].yDir;
-                walkers[i].zPos -= extraTime*walkers[i].velocity*walkers[i].zDir;
-                walkers[i].walkTime=(walkLength*voxelLength/meanVelocity);
+                walkers[i].walkTime+=(walkers[i].deltaRw*voxelLength/walkers[i].velocity);
                 stepping=false;
             }
         }
@@ -850,9 +864,9 @@ std::vector<double> TortuosityParticles_Isosurface::nextEdgeIntersection(int i){
     if(walkers[i].zDir>0){nZ = walkers[i].zVox+1;} else{nZ = walkers[i].zVox;}
 
     //Step 2: Settng tX, tY, and tZ to be the time to reach the next interface in each direction
-    tX = (nX-walkers[i].xPos)/walkers[i].xDir;//time to get to x wall
-    tY = (nY-walkers[i].yPos)/walkers[i].yDir;//time to get to y wall
-    tZ = (nZ-walkers[i].zPos)/walkers[i].zDir;//time to get to z wall
+    tX = walkers[i].xDir != 0 ? (nX-walkers[i].xPos)/walkers[i].xDir : INFINITY;//time to get to x wall
+    tY = walkers[i].yDir != 0 ? (nY-walkers[i].yPos)/walkers[i].yDir : INFINITY;//time to get to y wall
+    tZ = walkers[i].zDir != 0 ? (nZ-walkers[i].zPos)/walkers[i].zDir : INFINITY;//time to get to z wall
 
     //Step 3: Setting the next position of the walker based on the nearest interface
     if(tX<=tY&&tX<=tZ){//if the x wall is the closest
@@ -896,13 +910,13 @@ bool TortuosityParticles_Isosurface::segmentTriangle(puma::Vec3<double> *S1, pum
     a = (n.dot(w0))*-1;
     b = n.dot(dir);
 
-    if (fabs(b) < 0.00000001) {
-        return a == 0;
+    if (fabs(b) < 0.00000001) { // parallel to the triangle's plane: no crossing point
+        return false;
     }
 
     r = a / b;
 
-    if (r < 0.0){return false;}
+    if (r < 0.0 || r > 1.0){return false;}
 
     Intersect->operator =( *S1 + (dir * r));
 
@@ -1004,18 +1018,18 @@ bool TortuosityParticles_Isosurface::errorCheck(std::string *errorMessage) {
         return false;
     }
 
-    if(grayWS->X() < 2) {
-        *errorMessage = "Invalid X dimension. Must be >=2 in each direction for the marching cubes to work";
+    if(grayWS->X() < 3) {
+        *errorMessage = "Invalid X dimension. Must be >=3 in each direction to place the walkers";
         return false;
     }
 
-    if(grayWS->Y() < 2) {
-        *errorMessage = "Invalid Y dimension. Must be >=2 in each direction for the marching cubes to work";
+    if(grayWS->Y() < 3) {
+        *errorMessage = "Invalid Y dimension. Must be >=3 in each direction to place the walkers";
         return false;
     }
 
-    if(grayWS->Z() < 2) {
-        *errorMessage = "Invalid Z dimension. Must be >=2 in each direction for the marching cubes to work";
+    if(grayWS->Z() < 3) {
+        *errorMessage = "Invalid Z dimension. Must be >=3 in each direction to place the walkers";
         return false;
     }
 

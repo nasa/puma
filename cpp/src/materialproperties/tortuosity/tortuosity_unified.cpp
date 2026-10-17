@@ -32,6 +32,9 @@ puma::TortuosityUnifiedReturn puma::compute_TortuosityUnified_particle(puma::Wor
     // First doing a continuum particle solve
     TortuosityParticles_Isosurface continuumSolver(grayWS,cutoff,numParticles,meanFreePath,velocity,randomSeed,totalLength,numThreads);
     puma::TortuosityReturn continuumReturn = continuumSolver.compute();
+    if (continuumReturn.meanInterceptLength == -1) {
+        return errorReturn();
+    }
     puma::Vec3<double> tortuosity = continuumReturn.tortuosity;  // Tortuosity value is the continuum tortuosity
 
 
@@ -39,6 +42,9 @@ puma::TortuosityUnifiedReturn puma::compute_TortuosityUnified_particle(puma::Wor
     meanFreePath = totalLength; // to force into free-molecular
     TortuosityParticles_Isosurface rarefiedSolver(grayWS,cutoff,numParticles,meanFreePath,velocity,randomSeed,totalLength,numThreads);
     puma::TortuosityReturn rarefiedReturn = rarefiedSolver.compute();
+    if (rarefiedReturn.meanInterceptLength == -1) {
+        return errorReturn();
+    }
 
     double porosity = puma::compute_VolumeFraction(grayWS,cutoff, numThreads);
     std::cout << "Porosity: " << porosity << std::endl;
@@ -86,6 +92,9 @@ puma::TortuosityUnifiedReturn puma::compute_TortuosityUnified(puma::Workspace *g
 
     TortuosityParticles_Isosurface solver(grayWS,cutoff,numParticles,meanFreePath,velocity,randomSeed,totalLength,numThreads);
     puma::TortuosityReturn rarefiedReturn = solver.compute();
+    if (rarefiedReturn.meanInterceptLength == -1) {
+        return errorReturn();
+    }
 
     double porosity = puma::compute_VolumeFraction(grayWS,cutoff, numThreads);
     std::cout << "Porosity: " << porosity << std::endl;
