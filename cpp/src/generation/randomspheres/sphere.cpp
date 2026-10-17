@@ -86,7 +86,7 @@ bool Sphere::doesSphereIntersect(puma::Workspace *sphereWS) {
     int kMin=getZMin();
     int kMax=getZMax();
 
-#pragma omp parallel for
+#pragma omp parallel for reduction(||:intersected)
     for(int i=iMin;i<iMax;i++){
         for(int j=jMin;j<jMax;j++){
             for(int k=kMin;k<kMax;k++){
@@ -130,32 +130,36 @@ bool Sphere::addSphereToDomain(puma::Workspace *sphereWS) {
     int kMin=getZMin();
     int kMax=getZMax();
 
+    // stamp in slabs at most the domain wide: a wider box wraps onto itself and threads would share voxels
+    for(int iStart=iMin;iStart<iMax;iStart+=sphereWS->X()){
+        int iEnd=std::min(iStart+(int)sphereWS->X(),iMax);
 #pragma omp parallel for
-    for(int i=iMin;i<iMax;i++){
-        for(int j=jMin;j<jMax;j++){
-            for(int k=kMin;k<kMax;k++){
+        for(int i=iStart;i<iEnd;i++){
+            for(int j=jMin;j<jMax;j++){
+                for(int k=kMin;k<kMax;k++){
 
-                //periodic boundary conditions on sphere
-                int i2=i;
-                int j2=j;
-                int k2=k;
+                    //periodic boundary conditions on sphere
+                    int i2=i;
+                    int j2=j;
+                    int k2=k;
 
-                while(i2<0||j2<0||k2<0||i2>=sphereWS->X()||j2>=sphereWS->Y()||k2>=sphereWS->Z()){
-                    if(i2<0) i2=i2+(sphereWS->X());
-                    if(j2<0) j2=j2+(sphereWS->Y());
-                    if(k2<0) k2=k2+(sphereWS->Z());
-                    if(i2>=sphereWS->X()) i2=i2-(sphereWS->X());
-                    if(j2>=sphereWS->Y()) j2=j2-(sphereWS->Y());
-                    if(k2>=sphereWS->Z()) k2=k2-(sphereWS->Z());
+                    while(i2<0||j2<0||k2<0||i2>=sphereWS->X()||j2>=sphereWS->Y()||k2>=sphereWS->Z()){
+                        if(i2<0) i2=i2+(sphereWS->X());
+                        if(j2<0) j2=j2+(sphereWS->Y());
+                        if(k2<0) k2=k2+(sphereWS->Z());
+                        if(i2>=sphereWS->X()) i2=i2-(sphereWS->X());
+                        if(j2>=sphereWS->Y()) j2=j2-(sphereWS->Y());
+                        if(k2>=sphereWS->Z()) k2=k2-(sphereWS->Z());
+                    }
+
+                    short gray = getGrayValue(i,j,k);
+
+                    if(gray > sphereWS->matrix(i2,j2,k2)){ // only modify the value at (i2,j2,k2) if the new value is higher than the previous value that was stored there
+                        sphereWS->matrix(i2,j2,k2)=(short)gray;
+                    }
+
+
                 }
-
-                short gray = getGrayValue(i,j,k);
-
-                if(gray > sphereWS->matrix(i2,j2,k2)){ // only modify the value at (i2,j2,k2) if the new value is higher than the previous value that was stored there
-                    sphereWS->matrix(i2,j2,k2)=(short)gray;
-                }
-
-
             }
         }
     }
