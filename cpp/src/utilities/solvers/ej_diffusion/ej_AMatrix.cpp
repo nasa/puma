@@ -1,8 +1,11 @@
 #include "ej_AMatrix.h"
 
+#include <cctype>
+
 
 EJ_AMatrix::EJ_AMatrix(puma::Matrix<double> *kMat, char dir, int numThreads)
 {
+    dir = (char) std::tolower((unsigned char) dir); // callers accept 'X', 'Y', 'Z'
     this->kMat = kMat;
     this->dir = dir;
     this->numThreads = numThreads;
