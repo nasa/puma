@@ -131,14 +131,6 @@ bool TortuosityParticles_Isosurface::solve(){
 }
 
 
-double manipulateGrayscaleMatrix(puma::Matrix<float> *Matrix, puma::Cutoff cutoff){
-
-    double average = (double)(cutoff.first+cutoff.second)/2;
-    Matrix->flipAroundValue((float)average);
-    return cutoff.first;
-
-}
-
 bool TortuosityParticles_Isosurface::generateSurfaces() {
 
     //generating the array for the vectors
@@ -164,10 +156,19 @@ bool TortuosityParticles_Isosurface::generateSurfaces() {
                 newWork.at(6)=grayWS->matrix.at((long)Z*(Y*(i+1) + j+1) + k);
                 newWork.at(7)=grayWS->matrix.at((long)Z*(Y*(i+1) + j+1) + k+1);
 
-                double isoVal = manipulateGrayscaleMatrix(&newWork, cutoff);
-
-                MarchingCubes mc(&newWork, &voxels[(long)Z*(Y*(i) + j) + k].triangles);
-                mc.run( isoVal ) ;
+                // marching cubes at each cutoff bound, positive in the voids
+                puma::Matrix<float> lower(2,2,2), upper(2,2,2);
+                for(int n=0;n<8;n++){
+                    lower.at(n) = newWork.at(n) - cutoff.first;
+                    upper.at(n) = cutoff.second - newWork.at(n);
+                }
+                std::vector< puma::Triangle<float> > &triangles = voxels[(long)Z*(Y*(i) + j) + k].triangles;
+                std::vector< puma::Triangle<float> > upperTriangles;
+                MarchingCubes lowerMC(&lower, &triangles);
+                lowerMC.run(0);
+                MarchingCubes upperMC(&upper, &upperTriangles);
+                upperMC.run(0);
+                triangles.insert(triangles.end(), upperTriangles.begin(), upperTriangles.end());
 
 //                count += voxels[(long)Z*(Y*(i) + j) + k].triangles.size();
 

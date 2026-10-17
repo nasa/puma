@@ -8,6 +8,7 @@ public:
     ParticlesCuberilleTortuosity_Test() {
         testSuiteName = "ParticlesCuberilleTortuosity_Test";
 
+        tests.push_back(test_isosurfaceSlab);
         tests.push_back(test_noStartVoxel);
         tests.push_back(test_isosurfaceOpenDomain);
     }

@@ -69,6 +69,9 @@ typedef struct
 
 } TortuosityReturn;
 
+//! cutoff selects the void gray values; the pore surface is the marching-cubes reconstruction of the gray values at
+//! both cutoff bounds. Integer bounds are widened by 0.5 (Cutoff(0,127) is (-0.5, 127.5)), so on 0/255 data the
+//! surface lies midway between void and solid voxels; an off-center bound moves it toward the closer phase value.
 TortuosityReturn compute_particle_isosurface_Tortuosity(puma::Workspace *grayWS, puma::Cutoff cutoff, int numParticles, double meanFreePath, double meanVelocity,
                                                           int randomSeed, double totalLength,  int numThreads);
 
