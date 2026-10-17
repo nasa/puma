@@ -22,6 +22,10 @@ puma::Vec3<double> puma::compute_FVElectricalConductivity(Workspace *grayWS, pum
         lowCutOff = it.first+1;
         matId++;
     }
+    if (grayWS->min() < 0 || grayWS->max() >= lowCutOff) {
+        segWS.printer->error("Finite Volume Electrical Conductivity Error: MatCond does not cover every gray value");
+        return puma::Vec3<double>(-1,-1,-1);
+    }
 
     FV_ElectricalConductivity cond(&segWS,T,condPairs,std::move(sideBC),std::move(solverType),dir,solverTol,solverMaxIt, print,numThreads);
     return cond.compute();

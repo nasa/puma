@@ -39,6 +39,7 @@ puma::Vec3<double> EJ_Tortuosity::compute() {
 
     std::map<int,double> matCond;
     matCond.insert( std::pair<int,double>(voidSpace,1.0) );
+    matCond.insert( std::pair<int,double>(0,0.0) ); // solid
 
     puma::Matrix<double> kMatrix(segWS->X(),segWS->Y(),segWS->Z());
     EJ_Diffusion::computeKMatrix(segWS,matCond,&kMatrix,numThreads);

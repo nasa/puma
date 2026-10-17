@@ -16,7 +16,7 @@ namespace puma {
 /*!
  * \param grayWS a grayscale workspace containing the domain.
  * \param T a pointer to a puma matrix to store the resulting temperature field.
- * \param matCond a map containing the ID's for each material and their corresponding thermal conductivities.
+ * \param matCond the thermal conductivity of each material, keyed by the highest gray value of its range; the ranges start at 0 and must cover every gray value of grayWS.
  * \param sideBC a string specifying the boundary conditions on the sides of the domain (should be 'periodic' or 'symmetric').
  * \param solverType a string specifying the iterative solver used in the simulation (should be 'conjugateGradient' or 'bicgstab').
  * \param dir a char specifying which direction to run the simulation in (should be 'x', 'y', or 'z').

@@ -20,7 +20,7 @@ namespace puma {
     \param grayWS input workspace
     \param T Temperature field
     \param q Flux field
-    \param matCond Local conductivity of the phases
+    \param matCond Local conductivity of the phases, keyed by the highest gray value of each phase's range; the ranges start at 0 and must cover every gray value of grayWS
     \param method which discretization method to use ('mpfa', 'empfa')
     \param sideBC what side boundary conditions ('p'eriodic, 's'ymmetric)
     \param solverType which iterative solver to use ('cg', 'bicgstab')
@@ -39,7 +39,7 @@ namespace puma {
     \param grayWS input workspace
     \param T Temperature field
     \param q Flux field
-    \param matCond Local conductivity of the phases
+    \param matCond Local conductivity of the phases, keyed by the highest gray value of each phase's range; the ranges start at 0 and must cover every gray value of grayWS
     \param method which discretization method to use ('mpfa', 'empfa')
     \param sideBC what side boundary conditions ('p'eriodic, 's'ymmetric)
     \param prescribedBC impose custom dirichlet BC impose on the sides. It has to be of size 2 in the simulation direction, e.g. prescribedBC(2, Y, Z, 0) for dirichlet on X sides when dir='x'
@@ -59,7 +59,7 @@ namespace puma {
     \param grayWS input workspace
     \param T Temperature field
     \param q Flux field
-    \param matCond Local conductivity of the phases
+    \param matCond Local conductivity of the phases, keyed by the highest gray value of each phase's range; the ranges start at 0 and must cover every gray value of grayWS
     \param direction the local orientation field of the {k_axial, k_radial} materials: unit vectors (magnitude 0.9 to 1.1, normalized), or magnitude 1.8 to 2.2 at fiber crossings, which are isotropic with k_axial
     \param method which discretization method to use ('mpfa', 'empfa')
     \param sideBC what side boundary conditions ('p'eriodic, 's'ymmetric)
@@ -79,7 +79,7 @@ namespace puma {
     \param grayWS input workspace
     \param T Temperature field
     \param q Flux field
-    \param matCond Local conductivity of the phases
+    \param matCond Local conductivity of the phases, keyed by the highest gray value of each phase's range; the ranges start at 0 and must cover every gray value of grayWS
     \param direction the local orientation field of the {k_axial, k_radial} materials: unit vectors (magnitude 0.9 to 1.1, normalized), or magnitude 1.8 to 2.2 at fiber crossings, which are isotropic with k_axial
     \param method which discretization method to use ('mpfa', 'empfa')
     \param sideBC what side boundary conditions ('p'eriodic, 's'ymmetric)

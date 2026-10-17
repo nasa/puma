@@ -36,6 +36,10 @@ puma::Vec3<double> puma::compute_FVanisotropicThermalConductivity(Workspace *gra
         lowCutOff = it.first+1;
         matId++;
     }
+    if (grayWS->min() < 0 || grayWS->max() >= lowCutOff) {
+        std::cout << "Finite Volume Thermal Conductivity Error: MatCond does not cover every gray value" << std::endl;
+        return puma::Vec3<double>(-1,-1,-1);
+    }
 
     puma::MatVec3<double> direction(1,1,1,puma::Vec3<double>(0.,0.,0.));
     puma::Matrix<double> prescribedBC(1,1,1);
@@ -78,6 +82,10 @@ puma::Vec3<double> puma::compute_FVanisotropicThermalConductivity(Workspace *gra
         condPairs[matId] = it.second;
         lowCutOff = it.first+1;
         matId++;
+    }
+    if (grayWS->min() < 0 || grayWS->max() >= lowCutOff) {
+        std::cout << "Finite Volume Thermal Conductivity Error: MatCond does not cover every gray value" << std::endl;
+        return puma::Vec3<double>(-1,-1,-1);
     }
 
     puma::MatVec3<double> direction(1,1,1,puma::Vec3<double>(0.,0.,0.));
@@ -132,6 +140,10 @@ puma::Vec3<double> puma::compute_FVanisotropicThermalConductivity(Workspace *gra
         lowCutOff = it.first+1;
         matId++;
     }
+    if (grayWS->min() < 0 || grayWS->max() >= lowCutOff) {
+        std::cout << "Finite Volume Thermal Conductivity Error: MatCond does not cover every gray value" << std::endl;
+        return puma::Vec3<double>(-1,-1,-1);
+    }
 
     puma::Matrix<double> prescribedBC(1,1,1);
     FV_anisotropic_ThermalConductivity cond(&segWS,T,q,condPairs,direction,std::move(method),std::move(sideBC),&prescribedBC,std::move(solverType),dir,solverTol,solverMaxIt,print,numThreads);
@@ -184,6 +196,10 @@ puma::Vec3<double> puma::compute_FVanisotropicThermalConductivity(Workspace *gra
         condPairs[matId] = it.second;
         lowCutOff = it.first+1;
         matId++;
+    }
+    if (grayWS->min() < 0 || grayWS->max() >= lowCutOff) {
+        std::cout << "Finite Volume Thermal Conductivity Error: MatCond does not cover every gray value" << std::endl;
+        return puma::Vec3<double>(-1,-1,-1);
     }
 
     FV_anisotropic_ThermalConductivity cond(&segWS,T,q,condPairs,direction,std::move(method),std::move(sideBC),prescribedBC,std::move(solverType),dir,solverTol,solverMaxIt,print,numThreads);
