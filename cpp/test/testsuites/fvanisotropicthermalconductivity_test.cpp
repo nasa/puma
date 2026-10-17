@@ -86,6 +86,7 @@ public:
         tests.push_back(test_orientedOblique);
         tests.push_back(test_orientedCrossing);
         tests.push_back(test_wrongOrientationMagnitude2);
+        tests.push_back(test_smallConductivities);
     }
 
 
@@ -2162,7 +2163,7 @@ public:
 
         // Running simulation in three directions
         puma::Vec3<double> k;
-        k = puma::compute_FVanisotropicThermalConductivity(&ws, &T, &q, matCond, &tangents, "mpfa", "symmetric","bicgstab",'x',1,10000,false);
+        k = puma::compute_FVanisotropicThermalConductivity(&ws, &T, &q, matCond, &tangents, "mpfa", "symmetric","bicgstab",'x',0.2,10000,false);
         if(!assertEquals(0.267087,k.x, 1e-5, &result)) {
             return result;
         }
@@ -2173,7 +2174,7 @@ public:
             return result;
         }
 
-        k = puma::compute_FVanisotropicThermalConductivity(&ws, &T, &q, matCond, &tangents, "mpfa", "symmetric","bicgstab",'y',1,10000,false);
+        k = puma::compute_FVanisotropicThermalConductivity(&ws, &T, &q, matCond, &tangents, "mpfa", "symmetric","bicgstab",'y',0.2,10000,false);
         if(!assertEquals(-0.0330823,k.x, 1e-5, &result)) {
             return result;
         }
@@ -2184,7 +2185,7 @@ public:
             return result;
         }
 
-        k = puma::compute_FVanisotropicThermalConductivity(&ws, &T, &q, matCond, &tangents, "mpfa", "symmetric","bicgstab",'z',1,10000,false);
+        k = puma::compute_FVanisotropicThermalConductivity(&ws, &T, &q, matCond, &tangents, "mpfa", "symmetric","bicgstab",'z',0.2,10000,false);
         if(!assertEquals(-0.0300182,k.x, 1e-5, &result)) {
             return result;
         }
@@ -2755,6 +2756,30 @@ public:
             return result;
         }
         if(!assertEquals(-1.,kx.z, &result)) {
+            return result;
+        }
+
+        return result;
+    }
+
+    static TestResult test_smallConductivities() {
+
+        std::string suiteName = "FVanisotropicThermalConductivity_Test";
+        std::string testDescription = "conductivities of order 1e-6 give the series laminate value within 1%";
+        TestResult result(suiteName, __FUNCTION__, testDescription);
+
+        puma::Workspace grayWS(10,6,6,0,1e-6,false);
+        grayWS.matrix.set(5,9,0,5,0,5,255);
+        puma::Matrix<double> T;
+        puma::MatVec3<double> q;
+        std::map<int, std::vector<double>> matCond{{0, {1e-6}}, {255, {1e-5}}};
+
+        puma::Vec3<double> k = puma::compute_FVanisotropicThermalConductivity(&grayWS, &T, &q, matCond, "mpfa", "symmetric","bicgstab",'x',1e-5,10000,false);
+        if(!assertEquals(1., k.x / 1.818181818e-6, 1e-2, &result)) {
+            return result;
+        }
+        k = puma::compute_FVanisotropicThermalConductivity(&grayWS, &T, &q, matCond, "mpfa", "symmetric","cg",'x',1e-5,10000,false);
+        if(!assertEquals(1., k.x / 1.818181818e-6, 1e-2, &result)) {
             return result;
         }
 

@@ -1,5 +1,7 @@
 #include "fv_anisotropic_diffusion.h"
 
+#include <algorithm>
+
 
 bool FV_anisotropic_Diffusion::computeKMatrix(puma::Workspace *segWS, std::map<int, std::vector<double>> matCond, puma::Matrix< std::vector<double> > *kMat,
                                               puma::MatVec3<double> *direction, bool print, int numThreads) {
@@ -412,11 +414,19 @@ bool FV_anisotropic_Diffusion::computeEMatrix() {
 
 
 bool FV_anisotropic_Diffusion::runIterativeSolver(FV_anisotropic_AMatrix *A) {
+    // the residual scales with the conductivities: normalize the stopping criterion by the largest entry
+    double kMax = 0;
+    for (long i = 0; i < kMat->size(); i++) {
+        for (double k : (*kMat)(i)) {
+            kMax = std::max(kMax, std::fabs(k));
+        }
+    }
+    double tol = kMax > 0 ? solverTol * kMax : solverTol;
     if (solverType == "bicgstab"){
-        return IterativeSolver::BiCGSTAB(A,T,solverTol,solverMaxIt,print,numThreads);
+        return IterativeSolver::BiCGSTAB(A,T,tol,solverMaxIt,print,numThreads);
     }
     else if (solverType == "cg") {
-        return IterativeSolver::ConjugateGradient(A,T,solverTol,solverMaxIt,print,numThreads);
+        return IterativeSolver::ConjugateGradient(A,T,tol,solverMaxIt,print,numThreads);
     }
 
     std::cout << "Finite Volume Anisotropic Diffusion Error: Invalid Iterative Solver" << std::endl;

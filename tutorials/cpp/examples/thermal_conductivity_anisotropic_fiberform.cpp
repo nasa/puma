@@ -25,9 +25,9 @@ int main (int argc, char **argv){
     matCond[255] = {15, 8}; // fiber conductivity: 15 along the fiber, 8 across it
 
 // Running simulation in three directions
-    puma::Vec3<double> kx = puma::compute_FVanisotropicThermalConductivity(&ws, &T, &q, matCond, &tangents, "mpfa", "symmetric","bicgstab",'x',1e-3,10000,true);
-    puma::Vec3<double> ky = puma::compute_FVanisotropicThermalConductivity(&ws, &T, &q, matCond, &tangents, "mpfa", "symmetric","bicgstab",'y',1e-3,10000,true);
-    puma::Vec3<double> kz = puma::compute_FVanisotropicThermalConductivity(&ws, &T, &q, matCond, &tangents, "mpfa", "symmetric","bicgstab",'z',1e-3,10000,true);
+    puma::Vec3<double> kx = puma::compute_FVanisotropicThermalConductivity(&ws, &T, &q, matCond, &tangents, "mpfa", "symmetric","bicgstab",'x',5e-5,10000,true);
+    puma::Vec3<double> ky = puma::compute_FVanisotropicThermalConductivity(&ws, &T, &q, matCond, &tangents, "mpfa", "symmetric","bicgstab",'y',5e-5,10000,true);
+    puma::Vec3<double> kz = puma::compute_FVanisotropicThermalConductivity(&ws, &T, &q, matCond, &tangents, "mpfa", "symmetric","bicgstab",'z',5e-5,10000,true);
 
     cout << endl << "Conductivity: " << endl;
     cout << "kxx " << kx.x << " kxy " << kx.y << " kxz " << kx.z << endl;

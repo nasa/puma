@@ -25,7 +25,7 @@ namespace puma {
     \param sideBC what side boundary conditions ('p'eriodic, 's'ymmetric)
     \param solverType which iterative solver to use ('cg', 'bicgstab')
     \param dir in what direction the conductivity has to be homogenized ('x', 'y', 'z')
-    \param solverTol the solver tolerance
+    \param solverTol the solver tolerance, applied to the residual norm divided by the largest conductivity entry
     \param solverMaxIt maximum solver iteration
     \param print whether to print progress, optional
     \param numThreads number to threads to use, optional
@@ -45,7 +45,7 @@ namespace puma {
     \param prescribedBC impose custom dirichlet BC impose on the sides. It has to be of size 2 in the simulation direction, e.g. prescribedBC(2, Y, Z, 0) for dirichlet on X sides when dir='x'
     \param solverType which iterative solver to use ('cg', 'bicgstab')
     \param dir in what direction the conductivity has to be homogenized ('x', 'y', 'z')
-    \param solverTol the solver tolerance
+    \param solverTol the solver tolerance, applied to the residual norm divided by the largest conductivity entry
     \param solverMaxIt maximum solver iteration
     \param print whether to print progress, optional
     \param numThreads number to threads to use, optional
@@ -65,7 +65,7 @@ namespace puma {
     \param sideBC what side boundary conditions ('p'eriodic, 's'ymmetric)
     \param solverType which iterative solver to use ('cg', 'bicgstab')
     \param dir in what direction the conductivity has to be homogenized ('x', 'y', 'z')
-    \param solverTol the solver tolerance
+    \param solverTol the solver tolerance, applied to the residual norm divided by the largest conductivity entry
     \param solverMaxIt maximum solver iteration
     \param print whether to print progress, optional
     \param numThreads number to threads to use, optional
@@ -86,7 +86,7 @@ namespace puma {
     \param prescribedBC impose custom dirichlet BC impose on the sides. It has to be of size 2 in the simulation direction, e.g. prescribedBC(2, Y, Z, 0) for dirichlet on X sides when dir='x'
     \param solverType which iterative solver to use ('cg', 'bicgstab')
     \param dir in what direction the conductivity has to be homogenized ('x', 'y', 'z')
-    \param solverTol the solver tolerance
+    \param solverTol the solver tolerance, applied to the residual norm divided by the largest conductivity entry
     \param solverMaxIt maximum solver iteration
     \param print whether to print progress, optional
     \param numThreads number to threads to use, optional

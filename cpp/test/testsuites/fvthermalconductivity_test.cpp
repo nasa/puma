@@ -73,6 +73,7 @@ public:
 //        tests.push_back(test61);
 //        tests.push_back(test62);
         tests.push_back(test_matCondCoverage);
+        tests.push_back(test_smallConductivities);
 
     }
 
@@ -1972,6 +1973,29 @@ public:
         }
         k = puma::compute_FVThermalConductivity(&grayWS, &T, covered,"symmetric","bicgstab",'x',1e-8,10000,false);
         if(!assertEquals(1.818181818,k.x, 1e-6, &result)) {
+            return result;
+        }
+
+        return result;
+    }
+
+    static TestResult test_smallConductivities() {
+
+        std::string suiteName = "FVThermalConductivity_Test";
+        std::string testDescription = "conductivities of order 1e-6 give the series laminate value within 1%";
+        TestResult result(suiteName, __FUNCTION__, testDescription);
+
+        puma::Workspace grayWS(10,6,6,0,1e-6,false);
+        grayWS.matrix.set(5,9,0,5,0,5,255);
+        puma::Matrix<double> T;
+        std::map<int, double> matCond{{0, 1e-6}, {255, 1e-5}};
+
+        puma::Vec3<double> k = puma::compute_FVThermalConductivity(&grayWS, &T, matCond,"symmetric","bicgstab",'x',1e-3,10000,false);
+        if(!assertEquals(1., k.x / 1.818181818e-6, 1e-2, &result)) {
+            return result;
+        }
+        k = puma::compute_FVThermalConductivity(&grayWS, &T, matCond,"symmetric","cg",'x',1e-3,10000,false);
+        if(!assertEquals(1., k.x / 1.818181818e-6, 1e-2, &result)) {
             return result;
         }
 

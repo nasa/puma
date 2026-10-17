@@ -231,8 +231,11 @@ bool FV_Diffusion::setInitialConditions() {
 
 
 bool FV_Diffusion::runIterativeSolver(FV_AMatrix *A) {
+    // the residual scales with the conductivities: normalize the stopping criterion by the largest one
+    double kMax = kMat->max();
+    double tol = kMax > 0 ? solverTol * kMax : solverTol;
     if (solverType.compare("bicgstab") == 0 || solverType.compare("BiCGSTAB") == 0 || solverType.compare("Bicgstab") == 0){
-        return IterativeSolver::BiCGSTAB(A,T,&b,solverTol,solverMaxIt,print, printer, numThreads);
+        return IterativeSolver::BiCGSTAB(A,T,&b,tol,solverMaxIt,print, printer, numThreads);
     }
     else if (solverType.compare("conjugategradient") == 0 || solverType.compare("ConjugateGradient") == 0 ||
              solverType.compare("Conjugategradient") == 0 || solverType.compare("conjugateGradient") == 0 ||
@@ -241,7 +244,7 @@ bool FV_Diffusion::runIterativeSolver(FV_AMatrix *A) {
              solverType.compare("conjugate_gradient") == 0 || solverType.compare("Conjugate_Gradient") == 0 ||
              solverType.compare("Conjugate_gradient") == 0 || solverType.compare("conjugate_Gradient") == 0 ||
              solverType.compare("cg") == 0) {
-        return IterativeSolver::ConjugateGradient_Jacobian(A,T,&b,solverTol,solverMaxIt,print,printer, numThreads);
+        return IterativeSolver::ConjugateGradient_Jacobian(A,T,&b,tol,solverMaxIt,print,printer, numThreads);
     }
 
     printer->print("Finite Volume Diffusion Error: Invalid Iterative Solver" );

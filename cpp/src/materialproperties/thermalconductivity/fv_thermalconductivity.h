@@ -20,7 +20,7 @@ namespace puma {
  * \param sideBC a string specifying the boundary conditions on the sides of the domain (should be 'periodic' or 'symmetric').
  * \param solverType a string specifying the iterative solver used in the simulation (should be 'conjugateGradient' or 'bicgstab').
  * \param dir a char specifying which direction to run the simulation in (should be 'x', 'y', or 'z').
- * \param solverTol a double specifying the convergence criterion for the iterative solver used.
+ * \param solverTol a double specifying the convergence criterion for the iterative solver used, applied to the residual norm divided by the largest conductivity.
  * \param solverMaxIt an integer specifying the maximum number of iterations the solver may execute before exiting.
  * \param print a boolean which specifies whether the the number of iterations and residual are printed after each iteration of the solver.
  * \param numThreads an integer which specifies the number of threads used for the simulation.
@@ -49,7 +49,7 @@ public:
      * \param sideBC a string specifying the boundary conditions on the sides of the domain (should be 'periodic' or 'symmetric').
      * \param solverType a string specifying the iterative solver used in the simulation (should be 'conjugateGradient' or 'bicgstab').
      * \param dir a char specifying which direction to run the simulation in (should be 'x', 'y', or 'z').
-     * \param solverTol a double specifying the convergence criterion for the iterative solver used.
+     * \param solverTol a double specifying the convergence criterion for the iterative solver used, applied to the residual norm divided by the largest conductivity.
      * \param solverMaxIt an integer specifying the maximum number of iterations the solver may execute before exiting.
      * \param print a boolean which specifies whether the the number of iterations and residual are printed after each iteration of the solver.
      * \param numThreads an integer which specifies the number of threads used for the simulation.
