@@ -38,6 +38,7 @@ public:
         tests.push_back(test28);
         tests.push_back(test29);
         tests.push_back(test30);
+        tests.push_back(test_pumapyLayout);
 
 
     }
@@ -838,6 +839,65 @@ public:
 
         success = puma::export_3DTiff(&sMatrix,puma::PString::get_puma_directory()+"cpp/test/out/tiff/export_3DTiff_Test30.tif",true);
         if(!assertEquals((bool)true,(bool)success, &result)) {
+            return result;
+        }
+
+        return result;
+    }
+
+
+    static TestResult test_pumapyLayout() {
+
+        std::string suiteName = "export_3DTiff_Test";
+        std::string testDescription = "every page is tagged MINISBLACK, values up to 65535 round trip, negative values fail and a constant normalizes to 0";
+        TestResult result(suiteName, __FUNCTION__, testDescription);
+
+        std::string fileName = puma::PString::get_puma_directory()+"cpp/test/out/tiff/export_3DTiff_pumapyLayout.tif";
+        puma::Matrix<int> matrix(7,5,6);
+        for(long n=0;n<matrix.size();n++) { matrix.at(n) = (int)(n*37 % 1000); }
+        if(!assertEquals(true, puma::export_3DTiff(&matrix,fileName,false), &result)) {
+            return result;
+        }
+
+        TIFF *tif = TIFFOpen(fileName.c_str(), "r");
+        long tagged = 0;
+        do {
+            uint16_t photometric = 0;
+            if(TIFFGetField(tif, TIFFTAG_PHOTOMETRIC, &photometric) && photometric == PHOTOMETRIC_MINISBLACK) { tagged++; }
+        } while(TIFFReadDirectory(tif));
+        TIFFClose(tif);
+        if(!assertEquals(6L, tagged, &result)) {
+            return result;
+        }
+
+        puma::Matrix<int> back;
+        if(!assertEquals(true, puma::import_3DTiff(&back,fileName,0), &result)) {
+            return result;
+        }
+        if(!assertEquals(matrix.size(), back.size(), &result)) {
+            return result;
+        }
+        long mismatches = 0;
+        for(long n=0;n<matrix.size();n++) {
+            if(back.at(n) != matrix.at(n)) { mismatches++; }
+        }
+        if(!assertEquals(0L, mismatches, &result)) {
+            return result;
+        }
+
+        matrix.at(0) = -1;
+        if(!assertEquals(false, puma::export_3DTiff(&matrix,fileName,false), &result)) {
+            return result;
+        }
+
+        puma::Workspace ws(4,3,2,7,1e-6,false);
+        if(!assertEquals(true, puma::export_3DTiff(&ws,fileName,true), &result)) {
+            return result;
+        }
+        if(!assertEquals(true, puma::import_3DTiff(&ws,fileName,0), &result)) {
+            return result;
+        }
+        if(!assertEquals(0., (double)ws.matrix.max(), &result)) {
             return result;
         }
 

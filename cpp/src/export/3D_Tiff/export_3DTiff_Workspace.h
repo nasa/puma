@@ -20,19 +20,7 @@ private:
     std::string fileName;
     bool normalized;
 
-    int numberOfPages;
-    int width;
-    int height;
-
-    float min;
-    float max;
-    float range;
-
     bool empty;
-
-    bool normalizeArray();
-
-    bool exportHelper();
 
     bool logInput() override;
     bool logOutput() override;

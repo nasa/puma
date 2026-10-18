@@ -17,6 +17,7 @@ public:
         tests.push_back(test5);
         tests.push_back(test6);
         tests.push_back(test7);
+        tests.push_back(test_foreignFile);
     }
 
 
@@ -444,6 +445,32 @@ public:
 
         if(!assertEquals((bool)true,success2, &result)) {
             return result;
+        }
+
+        return result;
+    }
+
+
+    static TestResult test_foreignFile() {
+
+        std::string suiteName = "import_bin_Test";
+        std::string testDescription = "an empty file and files too short for their dimensions are rejected";
+        TestResult result(suiteName, __FUNCTION__, testDescription);
+
+        std::string fileName = puma::PString::get_puma_directory()+"cpp/test/out/bin/foreign.puma";
+        for(const std::string& bytes : {std::string(), std::string("ab"), std::string("abcdefgh")}) {
+            FILE *file = fopen(fileName.c_str(), "wb");
+            fwrite(bytes.data(), 1, bytes.size(), file);
+            fclose(file);
+
+            puma::Workspace ws(1e-6,false);
+            puma::Matrix<double> matrix;
+            if(!assertEquals(false, puma::import_bin(&ws,fileName,0), &result)) {
+                return result;
+            }
+            if(!assertEquals(false, puma::import_bin(&matrix,fileName,0), &result)) {
+                return result;
+            }
         }
 
         return result;
