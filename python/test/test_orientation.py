@@ -30,6 +30,15 @@ class TestOrientationST(unittest.TestCase):
         mean_oz = np.abs(ws.orientation[ws.matrix == 1][:, 2]).mean()
         self.assertGreater(mean_oz, 0.9)
 
+    def test_small_sigma(self):
+        # below sigma 0.125 the derivative kernel has no nonzero samples
+        ws = puma.Workspace.from_shape_value((20, 20, 20), 0)
+        ws.matrix[10, :, 10] = 1
+        with self.assertRaises(Exception):
+            puma.compute_orientation_st(ws, cutoff=(1, 1), sigma=0.124, rho=1.1)
+        puma.compute_orientation_st(ws, cutoff=(1, 1), sigma=0.125, rho=1.1)
+        np.testing.assert_allclose(np.abs(ws.orientation[10, :, 10]), [[0., 1., 0.]] * 20, atol=1e-12)
+
 
 class TestAngularDifferences(unittest.TestCase):
 

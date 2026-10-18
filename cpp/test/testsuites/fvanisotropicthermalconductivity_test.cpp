@@ -2164,35 +2164,35 @@ public:
         // Running simulation in three directions
         puma::Vec3<double> k;
         k = puma::compute_FVanisotropicThermalConductivity(&ws, &T, &q, matCond, &tangents, "mpfa", "symmetric","bicgstab",'x',0.2,10000,false);
-        if(!assertEquals(0.267087,k.x, 1e-5, &result)) {
+        if(!assertEquals(0.2668,k.x, 1e-5, &result)) {
             return result;
         }
-        if(!assertEquals(-0.0291742,k.y, 1e-5, &result)) {
+        if(!assertEquals(-0.0292419,k.y, 1e-5, &result)) {
             return result;
         }
-        if(!assertEquals(-0.0283598,k.z, 1e-5, &result)) {
+        if(!assertEquals(-0.0280827,k.z, 1e-5, &result)) {
             return result;
         }
 
         k = puma::compute_FVanisotropicThermalConductivity(&ws, &T, &q, matCond, &tangents, "mpfa", "symmetric","bicgstab",'y',0.2,10000,false);
-        if(!assertEquals(-0.0330823,k.x, 1e-5, &result)) {
+        if(!assertEquals(-0.0332693,k.x, 1e-5, &result)) {
             return result;
         }
-        if(!assertEquals(0.490065,k.y, 1e-5, &result)) {
+        if(!assertEquals(0.492265,k.y, 1e-5, &result)) {
             return result;
         }
-        if(!assertEquals(0.0689325,k.z, 1e-5, &result)) {
+        if(!assertEquals(0.0696364,k.z, 1e-5, &result)) {
             return result;
         }
 
         k = puma::compute_FVanisotropicThermalConductivity(&ws, &T, &q, matCond, &tangents, "mpfa", "symmetric","bicgstab",'z',0.2,10000,false);
-        if(!assertEquals(-0.0300182,k.x, 1e-5, &result)) {
+        if(!assertEquals(-0.0302268,k.x, 1e-5, &result)) {
             return result;
         }
-        if(!assertEquals(0.0687298,k.y, 1e-5, &result)) {
+        if(!assertEquals(0.0692648,k.y, 1e-5, &result)) {
             return result;
         }
-        if(!assertEquals(0.245633,k.z, 1e-5, &result)) {
+        if(!assertEquals(0.246054,k.z, 1e-5, &result)) {
             return result;
         }
         return result;

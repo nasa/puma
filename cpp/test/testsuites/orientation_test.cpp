@@ -56,6 +56,7 @@ public:
         tests.push_back(test_ST_wrongKernelSizes);
         tests.push_back(test_ST_application1);
         tests.push_back(test_ST_applicationGeneratedRandomFibers);
+        tests.push_back(test_ST_thinDomain);
     }
 
 
@@ -1209,6 +1210,25 @@ public:
             return result;
         }
 
+        check = puma::compute_orientationST(&segWS, 0.124, 1.1, puma::Cutoff(1, 1), &dirs,false);
+
+        if(!assertEquals(false, check, &result)) {
+            return result;
+        }
+
+        check = puma::compute_orientationST(&segWS, 0.125, 1.1, puma::Cutoff(1, 1), &dirs,false);
+
+        if(!assertEquals(true, check, &result)) {
+            return result;
+        }
+
+        puma::Matrix<double> error;
+        std::pair <double, double> MeanSD = puma::compute_orientationComparison(&segWS, &dirs, &tangents, &error, puma::Cutoff(1,1));
+
+        if(!assertEquals(0., MeanSD.first, &result)) {
+            return result;
+        }
+
         return result;
     }
 
@@ -1266,11 +1286,56 @@ public:
         puma::Matrix<double> error;
         std::pair <double, double> MeanSD = puma::compute_orientationComparison(&segWS, &dirs, &tangents, &error, puma::Cutoff(1,1));
 
-        if(!assertEquals(5.80349, MeanSD.first, 1e-5, &result)) {
+        if(!assertEquals(5.87159, MeanSD.first, 1e-5, &result)) {
             return result;
         }
-        if(!assertEquals(9.34072, MeanSD.second, 1e-4, &result)) {
+        if(!assertEquals(9.35142, MeanSD.second, 1e-4, &result)) {
             return result;
+        }
+
+        return result;
+    }
+
+    static TestResult test_ST_thinDomain() {
+
+        std::string suiteName = "Orientation_Test";
+        std::string testDescription = "a domain one voxel thick returns the directions of the same pattern 12 voxels thick";
+        TestResult result(suiteName, __FUNCTION__, testDescription);
+
+        for(int axis=0;axis<3;axis++) {
+            int n[3] = {12,12,12};
+            n[axis] = 1;
+            puma::Workspace thinWS(n[0],n[1],n[2],0,1e-6,false), thickWS(12,12,12,0,1e-6,false);
+            for(int i=0;i<12;i++) {
+                for(int j=0;j<12;j++) {
+                    for(int k=0;k<12;k++) {
+                        int c[3] = {i,j,k};
+                        short v = std::fabs(c[(axis+1)%3] - 0.6*c[(axis+2)%3] - 2) < 1.2 ? 1 : 0; // an oblique band
+                        thickWS.matrix(i,j,k) = v;
+                        if(c[axis] == 0) { thinWS.matrix(i,j,k) = v; }
+                    }
+                }
+            }
+
+            puma::MatVec3<double> thinDirs, thickDirs;
+            bool thinCheck = puma::compute_orientationST(&thinWS, 0.7, 1.1, puma::Cutoff(0, 1), &thinDirs, false);
+            bool thickCheck = puma::compute_orientationST(&thickWS, 0.7, 1.1, puma::Cutoff(0, 1), &thickDirs, false);
+            if(!assertEquals(true, thinCheck && thickCheck, &result)) {
+                return result;
+            }
+
+            long mismatches = 0;
+            for(int i=0;i<n[0];i++) {
+                for(int j=0;j<n[1];j++) {
+                    for(int k=0;k<n[2];k++) {
+                        const puma::Vec3<double> &a = thinDirs(i,j,k), &b = thickDirs(i,j,k);
+                        if(a.x != b.x || a.y != b.y || a.z != b.z) { mismatches++; }
+                    }
+                }
+            }
+            if(!assertEquals(0L, mismatches, &result)) {
+                return result;
+            }
         }
 
         return result;
