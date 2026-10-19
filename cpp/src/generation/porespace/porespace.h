@@ -50,7 +50,6 @@ private:
     int numThreads;
 
     bool PoreSpaceHelper();
-    long maxNeighbors(long i, long j, long k);
 
 
     bool logInput() override;
