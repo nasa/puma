@@ -299,6 +299,10 @@ void EJ_AMatrix::preallocateMatrices(){
     outData = fftw_alloc_real(N);
     fourierData = fftw_alloc_complex(X*Y*ZFourierSpace);
 
+    // FFTW Plans
+    fftw_plan_with_nthreads(numThreads);
+    pf = fftw_plan_dft_r2c_3d(X, Y, Z, inData, fourierData, FFTW_ESTIMATE);
+    pb = fftw_plan_dft_c2r_3d(X, Y, Z, fourierData, outData, FFTW_ESTIMATE);
 }
 
 void EJ_AMatrix::setupJumpCounts()
@@ -449,8 +453,6 @@ void EJ_AMatrix::Psi_times_X(puma::Matrix<double> *x, puma::Matrix<double> *r)
 void EJ_AMatrix::AInv_times_X(puma::Matrix<double> *x)
 {
 
-    fftw_plan_with_nthreads(numThreads);
-
     // Put Input in FFTW Array
     omp_set_num_threads(numThreads);
 #pragma omp parallel for
@@ -458,10 +460,6 @@ void EJ_AMatrix::AInv_times_X(puma::Matrix<double> *x)
     {
         inData[n] = (*x)(n);
     }
-
-    // FFTW Plan
-    pf = fftw_plan_dft_r2c_3d(X, Y, Z, inData, fourierData, FFTW_ESTIMATE);
-    pb = fftw_plan_dft_c2r_3d(X, Y, Z, fourierData, outData, FFTW_ESTIMATE);
 
     // Execute Fourier Transform
     fftw_execute(pf);

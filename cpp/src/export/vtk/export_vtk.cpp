@@ -59,11 +59,6 @@ template<class T> bool Export_vtk_Matrix<T>::execute() {
         return false;
     }
 
-    std::string check = ".vtk";
-    if(strcmp(fileName.substr(fileName.length()-4, fileName.length()).c_str(), check.c_str())!=0){
-        fileName += check;
-    }
-
     std::string errorMessage;
     if( !errorCheck(&errorMessage) ) { //Error Check Failed
         std::cout << "Error in Export_vtk: " << errorMessage << std::endl;
@@ -218,6 +213,10 @@ template<class T> bool Export_vtk_Matrix<T>::errorCheck(std::string *errorMessag
         return false;
     }
 
+    if( !puma::PString::ends_with(fileName,".vtk") ) {
+        fileName.append(".vtk");
+    }
+
     if(!(fileType == 'a' || fileType == 'b')) {
         *errorMessage = "Invalid fileType";
         return false;
@@ -256,11 +255,6 @@ bool Export_vtk_MatVec3::execute() {
     if( !logInput() ) {
         std::cout << "Failed to log Inputs" << std::endl;
         return false;
-    }
-
-    std::string check = ".vtk";
-    if(strcmp(fileName.substr(fileName.length()-4, fileName.length()).c_str(), check.c_str())!=0){
-        fileName += check;
     }
 
     std::string errorMessage;
@@ -421,6 +415,10 @@ bool Export_vtk_MatVec3::errorCheck(std::string *errorMessage) {
         return false;
     }
 
+    if( !puma::PString::ends_with(fileName,".vtk") ) {
+        fileName.append(".vtk");
+    }
+
     if(!(fileType == 'a' || fileType == 'b')) {
         *errorMessage = "Invalid fileType";
         return false;
@@ -460,11 +458,6 @@ bool Export_vtk_Workspace::execute() {
     if( !logInput() ) {
         std::cout << "Failed to log Inputs" << std::endl;
         return false;
-    }
-
-    std::string check = ".vtk";
-    if(strcmp(fileName.substr(fileName.length()-4, fileName.length()).c_str(), check.c_str())!=0){
-        fileName += check;
     }
 
     std::string errorMessage;
@@ -614,6 +607,10 @@ bool Export_vtk_Workspace::errorCheck(std::string *errorMessage) {
     if(fileName.empty()) {
         *errorMessage = "Blank File Name";
         return false;
+    }
+
+    if( !puma::PString::ends_with(fileName,".vtk") ) {
+        fileName.append(".vtk");
     }
 
     if(!(fileType == 'a' || fileType == 'b')) {

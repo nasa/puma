@@ -59,7 +59,7 @@ FV_Diffusion::FV_Diffusion(puma::Matrix<double> *T, puma::Matrix<double> *kMat,
         delPrinter = false;
     } else {
         delPrinter = true;
-        printer = new puma::Printer();
+        this->printer = new puma::Printer();
     }
 
 }
