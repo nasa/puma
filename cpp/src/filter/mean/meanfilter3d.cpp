@@ -115,7 +115,7 @@ short MeanFilter3D::meanValue(long x, long y, long z) {
     int zSize = zEnd - zStart + 1;
 
     //Creating new variables for the average calculation
-    int sum = 0;
+    long sum = 0;
     int count = xSize* ySize * zSize;
 
     //iterating through the window and adding all the elements into the totalValues

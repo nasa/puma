@@ -4,6 +4,8 @@
 #include "filter.h"
 #include "workspace.h"
 
+#include <vector>
+
 
 namespace puma {
 
@@ -31,16 +33,10 @@ private:
     int window_radius;
     int numThreads;
 
-    //functions for the quicksort algorithm. Needed for getMedian
-    void quicksort(short *arIntegers, int left, int right);
-    short median3(short *arIntegers,int left,int right);
-    short partition(short *arIntegers, int left, int right, int pivot);
-    void swap(short &val1, short &val2);
-
     bool filterHelper();
 
-    short getMedian(short* daArray, int iSize);
-    short medianValue(long x, long y, long z);
+    short getMedian(std::vector<short> *values);
+    short medianValue(long x, long y, long z, std::vector<short> *window);
 
     bool logInput() override;
     bool logOutput() override;

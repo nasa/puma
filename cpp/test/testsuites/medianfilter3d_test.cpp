@@ -17,6 +17,7 @@ public:
         tests.push_back(test6);
         tests.push_back(test7);
         tests.push_back(test8);
+        tests.push_back(test9);
     }
 
 
@@ -328,6 +329,37 @@ public:
 
         //comparing the expected result with the actual result
         if(!myAssertEquals(&expected,&actual,&result)) {
+            return result;
+        }
+
+        return result;
+    }
+
+
+    static TestResult test9() {
+
+        std::string suiteName = "MedianFilter3D_Test";
+        std::string testName = "MedianFilter3D_Test: size=33^3, window_radius=16";
+        std::string testDescription = "Windows of more than 32767 values: the centre window is the whole domain";
+        TestResult result(suiteName, testName, 9, testDescription);
+
+        puma::Workspace grayWS(33,33,33,1e-6,false);
+        for(long i=0;i<33;i++) {
+            for(long j=0;j<33;j++) {
+                for(long k=0;k<33;k++) {
+                    grayWS.matrix(i,j,k) = (i*7 + j*11 + k*13) % 256;
+                }
+            }
+        }
+
+        bool success = puma::filter_Median3D(&grayWS,16);
+
+        if(!assertEquals(true,success,&result)) {
+            return result;
+        }
+
+        //the median of all the values
+        if(!assertEquals(128,(int)grayWS.matrix(16,16,16),&result)) {
             return result;
         }
 
