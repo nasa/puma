@@ -12,6 +12,7 @@
 class Fiber {
 public:
     Fiber() = default;
+    virtual ~Fiber() = default;
 
     virtual short getGrayValue(int i, int j, int k) = 0;
     virtual bool randomParameters(RandomFibersInput& input, sitmo::prng_engine *engine) = 0;

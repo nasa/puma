@@ -75,8 +75,6 @@ private:
 
     puma::MatVec3<double> *dirMatrix;
 
-    Fiber *fiber{};
-
     double approximateNumFibers(double porosity);
 
     bool fibersGenerationHelper();
