@@ -4,7 +4,7 @@
 puma::Vec3<double> puma::compute_EJTortuosity(puma::Workspace *grayWS, puma::Matrix<double> *C, puma::Cutoff cutoff,
                                                        char dir, double solverTol, int solverMaxIt, bool print, int numThreads) {
     if (cutoff.first < -0.5 || cutoff.second> 32767 || cutoff.first > cutoff.second) {
-        std::cout << "Finite Volume Thermal Conductivity Error: Invalid Cutoff Ranges" << std::endl;
+        std::cout << "Explicit Jump Tortuosity Error: Invalid Cutoff Ranges" << std::endl;
         return puma::Vec3<double>(-1,-1,-1);
     }
     puma::Workspace segWS(grayWS->getShape(),grayWS->log);

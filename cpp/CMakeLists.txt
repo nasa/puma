@@ -37,6 +37,7 @@ HEADER_DIRECTORIES(HEADERS_DIRS)
 include_directories(${HEADERS_DIRS})
 include_directories(${CONDA_PREFIX}/include)
 include_directories(${CONDA_PREFIX}/include/eigen3/Eigen)
+link_directories(${CONDA_PREFIX}/lib)
 
 #########################
 # Creating PuMA library #
@@ -49,7 +50,7 @@ add_library(PuMA SHARED ${SOURCES})
 set_target_properties(PuMA PROPERTIES PUBLIC_HEADER "${HEADERS}")
 
 # Dependencies
-SET(DEP_LIBS "-ldl -L${CONDA_PREFIX}/lib -ltiff -lfftw3_threads -lfftw3")
+SET(DEP_LIBS "-ldl -ltiff -lfftw3_threads -lfftw3")
 if(APPLE)
     SET(DEP_LIBS "${DEP_LIBS} -lomp")
 endif()

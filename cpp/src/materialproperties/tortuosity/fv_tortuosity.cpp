@@ -5,7 +5,7 @@ puma::Vec3<double> puma::compute_FVTortuosity(puma::Workspace *grayWS, puma::Mat
                                               std::string sideBC, std::string solverType, char dir, double solverTol,
                                               int solverMaxIt, bool print, int numThreads) {
     if (cutoff.first < -0.5 || cutoff.second> 32767 || cutoff.first > cutoff.second) {
-        grayWS->printer->error("Finite Volume Thermal Conductivity Error: Invalid Cutoff Ranges");
+        grayWS->printer->error("Finite Volume Tortuosity Error: Invalid Cutoff Ranges");
         return puma::Vec3<double>(-1,-1,-1);
     }
     puma::Workspace segWS(grayWS->getShape(),grayWS->log);
@@ -125,8 +125,8 @@ bool FV_Tortuosity::errorCheck(std::string *errorMessage) {
          solverType.compare("Conjugate gradient") == 0 || solverType.compare("conjugate Gradient") == 0 ||
          solverType.compare("conjugate_gradient") == 0 || solverType.compare("Conjugate_Gradient") == 0 ||
          solverType.compare("Conjugate_gradient") == 0 || solverType.compare("conjugate_Gradient") == 0 ||
-         solverType.compare("bicgstab") == 0 || solverType.compare("BiCGSTAB") == 0 ||
-         solverType.compare("Bicgstab") == 0)) {
+         solverType.compare("cg") == 0 || solverType.compare("bicgstab") == 0 ||
+         solverType.compare("BiCGSTAB") == 0 || solverType.compare("Bicgstab") == 0)) {
         *errorMessage = "Invalid Iterative Solver";
         return false;
     }

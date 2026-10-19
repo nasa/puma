@@ -19,7 +19,7 @@ Note that these voxels are not considered when computing the Mean angular differ
 \param error matrix containing the angular difference (in degrees)
 \param cutoff the grayscale range to consider, according to the input ws
 \param numThreads number of threads to use
-\return pair containing the mean (first) and std (second)
+\return pair containing the mean (first) and std (second), or (-1, -1) for invalid input or no voxel to compare
 */
 std::pair <double, double> compute_orientationComparison(Workspace *ws, puma::MatVec3<double> *dirs, puma::MatVec3<double> *tangents, puma::Matrix<double> *error, puma::Cutoff cutoff, int numThreads = 0);
 
