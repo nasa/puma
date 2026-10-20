@@ -54,7 +54,7 @@ public:
 
     //! computes the tortuosity using the parameters specified when constructing the object.
     /*!
-     * \return a puma vector containing the tortuosity in the x, y, and z directions.
+     * \return a puma vector containing the tortuosity in the x, y, and z directions, or (-1, -1, -1) if the input is invalid or the solve fails (C is then not valid).
      */
     puma::Vec3<double> compute();
 

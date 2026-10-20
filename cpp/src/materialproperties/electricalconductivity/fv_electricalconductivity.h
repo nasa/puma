@@ -60,7 +60,7 @@ public:
 
     //! computes the Electrical conductivity using the parameters specified when constructing the object.
     /*!
-     * \return a puma vector containing the Electrical conductivity in the x, y, and z directions.
+     * \return a puma vector containing the Electrical conductivity in the x, y, and z directions, or (-1, -1, -1) if the input is invalid or the solve fails (T is then not valid).
      */
     puma::Vec3<double> compute();
 
