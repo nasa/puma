@@ -20,16 +20,16 @@ class IsotropicConductivity(PropertySolver):
 
         self.matrix_free = matrix_free
         self.cond_map = cond_map
-        self.direction = direction
+        self.direction = str(direction).lower()
         self.side_bc = side_bc
         self.prescribed_bc = prescribed_bc
 
-        if self.direction == 'x' or self.direction == '':
-            self._matrix = workspace.matrix
-        elif self.direction == 'y':
+        if self.direction == 'y':
             self._matrix = workspace.matrix.transpose(1, 0, 2)
         elif self.direction == 'z':
             self._matrix = workspace.matrix.transpose(2, 1, 0)
+        else:  # 'x' and ''; error_check rejects any other direction
+            self._matrix = workspace.matrix
 
         self.len_x, self.len_y, self.len_z = self._matrix.shape
         self.len_xy = self.len_x * self.len_y

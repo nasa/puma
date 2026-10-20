@@ -30,6 +30,7 @@ def plot_slices(ws_nparray, slice_direction='z', crange=None, cmap='gray', index
         >>> #puma.plot_slices(ws)  # to visualize it
     """
 
+    slice_direction = str(slice_direction).lower()
     img, _ = PlotSlicer.error_checks(ws_nparray, None, slice_direction)
     if img is None:
         return
@@ -69,6 +70,7 @@ def compare_slices(ws_nparray1, ws_nparray2, slice_direction='z', crange1=None, 
         >>> #puma.compare_slices(ws, ws2)  # to visualize it
     """
 
+    slice_direction = str(slice_direction).lower()
     img1, img2 = CompareSlicer.error_checks(ws_nparray1, ws_nparray2, slice_direction)
     if img1 is None:
         return
@@ -155,7 +157,6 @@ class IndexTracker:
 
     @staticmethod
     def error_checks(img, img2, slice_direction):
-        slice_direction = slice_direction.lower()
         if not (slice_direction == 'x' or slice_direction == 'y' or slice_direction == 'z'):
             raise Exception("Slice direction can only be along 'x', 'y' or 'z'")
 

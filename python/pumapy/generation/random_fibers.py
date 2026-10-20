@@ -258,6 +258,7 @@ def generate_random_fibers(shape, radius, nfibers=None, porosity=None, phi=90., 
 def generate_random_fibers_helper(shape, radius, nfibers, porosity, angle_type, variation, direction, length, max_iter,
                                   allow_intersect=True, segmented=True):
     # error checks and warnings
+    direction = str(direction).lower()
     if max_iter < 3:
         raise Exception("Iterations must be >= 3")
     if nfibers is None and porosity is None:

@@ -712,6 +712,7 @@ class Workspace:
             >>> ws_copy.rotate(45, 'z', reshape=True, boundary_mode='reflect')
             >>> # puma.compare_slices(ws_fiberform, ws_copy)  # to visualize it
         """
+        around_axis = str(around_axis).lower()
         if around_axis == 'x':
             axes = (1, 2)
         elif around_axis == 'y':

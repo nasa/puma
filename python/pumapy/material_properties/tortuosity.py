@@ -52,6 +52,10 @@ def compute_continuum_tortuosity(workspace, cutoff, direction, side_bc='p',
         Approximate memory requirement for simulation...
     """
 
+    direction = str(direction).lower()
+    if direction not in ('x', 'y', 'z'):
+        raise Exception("Invalid simulation direction, it can only be 'x', 'y' or 'z'.")
+
     cond_map = IsotropicConductivityMap()
     cond_map.add_material(cutoff, 1)  # assigning void k=1
 

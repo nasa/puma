@@ -137,7 +137,7 @@ class AxialRadiationSolver:
         self.workspace = workspace
         self.matrix = np.copy(workspace.matrix)
         self.void_cutoff = void_cutoff
-        self.direction = direction
+        self.direction = str(direction).lower()
         self.sources_number = sources_number
         self.export_pathname = export_pathname
         self.rng = np.random.default_rng(random_seed)

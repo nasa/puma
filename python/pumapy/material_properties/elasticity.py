@@ -448,6 +448,7 @@ def remove_floating_components(workspace, void_id, direction):
         >>> # puma.render_volume(new_ws, (1, new_ws.max()), solid_color=(255, 255, 255))
     """
 
+    direction = str(direction).lower()
     if direction not in ['x', 'y', 'z', 'any']:
         raise Exception("direction input can only be 'x', 'y', 'z', or 'any'")
 
