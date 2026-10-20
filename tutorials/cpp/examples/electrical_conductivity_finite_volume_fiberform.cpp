@@ -24,9 +24,9 @@ int main (int argc, char **argv){
     matCond[1] = 8e5; // approximation to fiber conductivity
 
 // Running simulation in three directions
-    puma::Vec3<double> sigma_x = puma::compute_FVElectricalConductivity(&ws, &V, matCond,"symmetric","cg",'x',1e-3,10000,true);
-    puma::Vec3<double> sigma_y = puma::compute_FVElectricalConductivity(&ws, &V, matCond,"symmetric","cg",'y',1e-3,10000,true);
-    puma::Vec3<double> sigma_z = puma::compute_FVElectricalConductivity(&ws, &V, matCond,"symmetric","cg",'z',1e-3,10000,true);
+    puma::Vec3<double> sigma_x = puma::compute_FVElectricalConductivity(&ws, &V, matCond,"symmetric","cg",'x',1e-9,10000,true);
+    puma::Vec3<double> sigma_y = puma::compute_FVElectricalConductivity(&ws, &V, matCond,"symmetric","cg",'y',1e-9,10000,true);
+    puma::Vec3<double> sigma_z = puma::compute_FVElectricalConductivity(&ws, &V, matCond,"symmetric","cg",'z',1e-9,10000,true);
 
     cout << endl << "Conductivity: " << endl;
     cout << "sigma_xx " << sigma_x.x << " sigma_xy " << sigma_x.y << " sigma_xz " << sigma_x.z << endl;

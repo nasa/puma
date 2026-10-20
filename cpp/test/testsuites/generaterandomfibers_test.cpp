@@ -82,6 +82,7 @@ public:
 //        tests.push_back(test71);
         tests.push_back(test72);
         tests.push_back(test73);
+        tests.push_back(test74);
 
 
     }
@@ -1777,6 +1778,39 @@ public:
         }
 
         puma::export_3DTiff(&grayWS,puma::PString::get_puma_directory()+"cpp/test/out/tiff/RandomFibers_Test73.tiff",false);
+
+        return result;
+    }
+
+
+    static TestResult test74() {
+
+        std::string suiteName = "Generate_RandomFibers_Test";
+        std::string testName = "Straight Circle Fiber - Binder, segmented output";
+        std::string testDescription = "60^3 with binder: the segmented output marks the fibers and binder of the grayscale output";
+        TestResult result(suiteName, testName, 74, testDescription);
+
+        RandomFibersInput input;
+        input.straightCircle(60,60,60,3,0,30,0,0,90,0,true,0.8,7);
+        input.addBinder(4);
+        input.print = false;
+
+        puma::Workspace grayWS(1e-6,false);
+        puma::Workspace segWS(1e-6,false);
+        bool success = puma::generateRandomFibers(&grayWS, input) && puma::generateRandomFibers(&segWS, input, 1);
+
+        if(!assertEquals(true,success,&result)) {
+            return result;
+        }
+
+        long mismatches = 0;
+        for(long i=0; i<grayWS.size(); i++) {
+            if(segWS.matrix.at(i) != (grayWS.matrix.at(i) > 0)) { mismatches++; }
+        }
+
+        if(!assertEquals(0L,mismatches,&result)) {
+            return result;
+        }
 
         return result;
     }

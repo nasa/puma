@@ -123,7 +123,7 @@ bool CurvedCircleFiber::doesFiberIntersect(puma::Workspace *work, short id) {
     int kMax=(int)getZMax();
 
 
-#pragma omp parallel for
+#pragma omp parallel for reduction(||:intersected)
     for(int i=iMin;i<iMax;i++){
         for(int j=jMin;j<jMax;j++){
             for(int k=kMin;k<kMax;k++){
@@ -178,41 +178,45 @@ bool CurvedCircleFiber::addHollowFiberToDomain(puma::Workspace *work, puma::MatV
     int kMin=(int)getZMin();
     int kMax=(int)getZMax();
 
+    // stamp in slabs at most the domain wide: a wider box wraps onto itself and threads would share voxels
+    for(int iStart=iMin;iStart<iMax;iStart+=work->X()){
+        int iEnd=std::min(iStart+(int)work->X(),iMax);
 #pragma omp parallel for
-    for(int i=iMin;i<iMax;i++){
-        for(int j=jMin;j<jMax;j++){
-            for(int k=kMin;k<kMax;k++){
+        for(int i=iStart;i<iEnd;i++){
+            for(int j=jMin;j<jMax;j++){
+                for(int k=kMin;k<kMax;k++){
 
-                //periodic boundary conditions on cylinders
-                long i2=i;
-                long j2=j;
-                long k2=k;
+                    //periodic boundary conditions on cylinders
+                    long i2=i;
+                    long j2=j;
+                    long k2=k;
 
-                while(i2<0||j2<0||k2<0||i2>=work->X()||j2>=work->Y()||k2>=work->Z()){
-                    if(i2<0) i2=i2+(work->X());
-                    if(j2<0) j2=j2+(work->Y());
-                    if(k2<0) k2=k2+(work->Z());
-                    if(i2>=work->X()) i2=i2-(work->X());
-                    if(j2>=work->Y()) j2=j2-(work->Y());
-                    if(k2>=work->Z()) k2=k2-(work->Z());
-                }
-
-                double deltaG = 127.0 / radius;
-                puma::Vec3<double> voxelPoint(i,j,k);
-                double gray = deltaG*pointCurve(curve,voxelPoint,accuracy, 0);
-                if(gray > 32767) gray=255;
-
-                if(id==-1) {
-                    if (gray < work->matrix(i2, j2, k2)) { // only modify the value at (i2,j2,k2) if the new value is higher than the previous value that was stored there
-                        work->matrix(i2, j2, k2) = (short) gray;
+                    while(i2<0||j2<0||k2<0||i2>=work->X()||j2>=work->Y()||k2>=work->Z()){
+                        if(i2<0) i2=i2+(work->X());
+                        if(j2<0) j2=j2+(work->Y());
+                        if(k2<0) k2=k2+(work->Z());
+                        if(i2>=work->X()) i2=i2-(work->X());
+                        if(j2>=work->Y()) j2=j2-(work->Y());
+                        if(k2>=work->Z()) k2=k2-(work->Z());
                     }
-                }
-                else {
-                    if (gray < 128) {
-                        work->matrix(i2, j2, k2) = 0;
-                    }
-                }
 
+                    double deltaG = 127.0 / radius;
+                    puma::Vec3<double> voxelPoint(i,j,k);
+                    double gray = deltaG*pointCurve(curve,voxelPoint,accuracy, 0);
+                    if(gray > 32767) gray=255;
+
+                    if(id==-1) {
+                        if (gray < work->matrix(i2, j2, k2)) { // only modify the value at (i2,j2,k2) if the new value is higher than the previous value that was stored there
+                            work->matrix(i2, j2, k2) = (short) gray;
+                        }
+                    }
+                    else {
+                        if (gray < 128) {
+                            work->matrix(i2, j2, k2) = 0;
+                        }
+                    }
+
+                }
             }
         }
     }
@@ -232,38 +236,42 @@ bool CurvedCircleFiber::addFiberToDomain(puma::Workspace *work, puma::MatVec3<do
     int kMin=(int)getZMin();
     int kMax=(int)getZMax();
 
+    // stamp in slabs at most the domain wide: a wider box wraps onto itself and threads would share voxels
+    for(int iStart=iMin;iStart<iMax;iStart+=work->X()){
+        int iEnd=std::min(iStart+(int)work->X(),iMax);
 #pragma omp parallel for
-    for(int i=iMin;i<iMax;i++){
-        for(int j=jMin;j<jMax;j++){
-            for(int k=kMin;k<kMax;k++){
+        for(int i=iStart;i<iEnd;i++){
+            for(int j=jMin;j<jMax;j++){
+                for(int k=kMin;k<kMax;k++){
 
-                //periodic boundary conditions on cy+linders
-                long i2=i;
-                long j2=j;
-                long k2=k;
+                    //periodic boundary conditions on cy+linders
+                    long i2=i;
+                    long j2=j;
+                    long k2=k;
 
-                while(i2<0||j2<0||k2<0||i2>=work->X()||j2>=work->Y()||k2>=work->Z()){
-                    if(i2<0) i2=i2+(work->X());
-                    if(j2<0) j2=j2+(work->Y());
-                    if(k2<0) k2=k2+(work->Z());
-                    if(i2>=work->X()) i2=i2-(work->X());
-                    if(j2>=work->Y()) j2=j2-(work->Y());
-                    if(k2>=work->Z()) k2=k2-(work->Z());
-                }
-
-                short gray = getGrayValue(i,j,k);
-
-                if( id == -1) {
-                    if(gray > work->matrix(i2,j2,k2)){ // only modify the value at (i2,j2,k2) if the new value is higher than the previous value that was stored there
-                        work->matrix(i2,j2,k2)=(short)gray;
+                    while(i2<0||j2<0||k2<0||i2>=work->X()||j2>=work->Y()||k2>=work->Z()){
+                        if(i2<0) i2=i2+(work->X());
+                        if(j2<0) j2=j2+(work->Y());
+                        if(k2<0) k2=k2+(work->Z());
+                        if(i2>=work->X()) i2=i2-(work->X());
+                        if(j2>=work->Y()) j2=j2-(work->Y());
+                        if(k2>=work->Z()) k2=k2-(work->Z());
                     }
-                }
-                else {
-                    if(gray >= 128){
-                        work->matrix(i2,j2,k2)= id ;
-                    }
-                }
 
+                    short gray = getGrayValue(i,j,k);
+
+                    if( id == -1) {
+                        if(gray > work->matrix(i2,j2,k2)){ // only modify the value at (i2,j2,k2) if the new value is higher than the previous value that was stored there
+                            work->matrix(i2,j2,k2)=(short)gray;
+                        }
+                    }
+                    else {
+                        if(gray >= 128){
+                            work->matrix(i2,j2,k2)= id ;
+                        }
+                    }
+
+                }
             }
         }
     }

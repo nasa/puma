@@ -20,7 +20,7 @@ namespace puma {
 \param solverMaxIt solver (cg) maximum iteration
 \param print whether to print progress, optional
 \param numThreads number of threads to use, optional
-\return true if successful, false if it failing
+\return true if successful, false if the input is invalid or a solve fails (q is then not valid)
 */
 bool compute_orientationAF(puma::Workspace *grayWS, puma::MatVec3<double> *q, puma::Cutoff cutoff, double solverTol, int solverMaxIt, bool print = true, int numThreads = 0);
 

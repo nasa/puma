@@ -178,6 +178,9 @@ public:
 //        straightCircle(xSize,ySize,zSize,avgRadius,dRadius,avgLength,dLength,2,90,var_direction,intersect,poro,randomSeed,numThreads);
 //    }
 
+    // With a binder, the grayscale output holds 0 for void, 1 for the binder and each fiber's id (from 2, at most
+    // 32766 fibers); the segmented output gives val to both fibers and binder. The porosity target is reached before
+    // the binder is added, so the final porosity can be lower, and the binder does not wrap across the domain faces
     void addBinder(double binderRadius) {
         this->bindFibers = true;
         this->binderRadius = binderRadius;

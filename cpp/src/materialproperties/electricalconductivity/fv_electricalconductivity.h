@@ -16,15 +16,15 @@ namespace puma {
 /*!
  * \param grayWS a grayscale workspace containing the domain.
  * \param T a pointer to a puma matrix to store the resulting temperature field.
- * \param matCond a map containing the ID's for each material and their corresponding Electrical conductivities.
+ * \param matCond the electrical conductivity of each material, keyed by the highest gray value of its range; the ranges start at 0 and must cover every gray value of grayWS.
  * \param sideBC a string specifying the boundary conditions on the sides of the domain (should be 'periodic' or 'symmetric').
  * \param solverType a string specifying the iterative solver used in the simulation (should be 'conjugateGradient' or 'bicgstab').
  * \param dir a char specifying which direction to run the simulation in (should be 'x', 'y', or 'z').
- * \param solverTol a double specifying the convergence criterion for the iterative solver used.
+ * \param solverTol a double specifying the convergence criterion for the iterative solver used, applied to the residual norm divided by the largest conductivity.
  * \param solverMaxIt an integer specifying the maximum number of iterations the solver may execute before exiting.
  * \param print a boolean which specifies whether the the number of iterations and residual are printed after each iteration of the solver.
  * \param numThreads an integer which specifies the number of threads used for the simulation.
- * \return a puma vector containing the Electrical conductivity in the x, y, and z directions.
+ * \return a puma vector containing the Electrical conductivity in the x, y, and z directions, or (-1, -1, -1) if the input is invalid or the solve fails (T is then not valid).
  */
     puma::Vec3<double> compute_FVElectricalConductivity(Workspace *grayWS, puma::Matrix<double> *T, const std::map<int, double>& matCond,
                                                      std::string sideBC, std::string solverType, char dir, double solverTol,
@@ -49,7 +49,7 @@ public:
      * \param sideBC a string specifying the boundary conditions on the sides of the domain (should be 'periodic' or 'symmetric').
      * \param solverType a string specifying the iterative solver used in the simulation (should be 'conjugateGradient' or 'bicgstab').
      * \param dir a char specifying which direction to run the simulation in (should be 'x', 'y', or 'z').
-     * \param solverTol a double specifying the convergence criterion for the iterative solver used.
+     * \param solverTol a double specifying the convergence criterion for the iterative solver used, applied to the residual norm divided by the largest conductivity.
      * \param solverMaxIt an integer specifying the maximum number of iterations the solver may execute before exiting.
      * \param print a boolean which specifies whether the the number of iterations and residual are printed after each iteration of the solver.
      * \param numThreads an integer which specifies the number of threads used for the simulation.
@@ -60,7 +60,7 @@ public:
 
     //! computes the Electrical conductivity using the parameters specified when constructing the object.
     /*!
-     * \return a puma vector containing the Electrical conductivity in the x, y, and z directions.
+     * \return a puma vector containing the Electrical conductivity in the x, y, and z directions, or (-1, -1, -1) if the input is invalid or the solve fails (T is then not valid).
      */
     puma::Vec3<double> compute();
 

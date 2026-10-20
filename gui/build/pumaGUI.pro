@@ -18,7 +18,7 @@ unix:!macx {LIBS += -lgomp}
 LIBS += -L$${INSTALL_PREFIX}/lib -lPuMA
 
 QMAKE_RPATHDIR += $${INSTALL_PREFIX}/lib
-QMAKE_CXXFLAGS += --std=c++0x
+CONFIG += c++17
 
 
 SOURCES += \

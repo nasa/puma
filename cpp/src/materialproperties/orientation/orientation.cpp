@@ -19,10 +19,6 @@ std::pair <double, double> puma::compute_orientationComparison(Workspace *ws, pu
         std::cout << "Orientation Comparison Error: Dimensions of Workspace and first directions provided (dirs) don't correspond." << std::endl;
         return std::pair <double, double>{-1.,-1.};
     }
-    if(!(ws->X() == tangents->X() && ws->Y() == tangents->Y() && ws->Z() == tangents->Z())) {
-        std::cout << "Orientation Comparison Error: No solid voxels" << std::endl;
-        return std::pair <double, double>{-1.,-1.};
-    }
     if(cutoff.first < -0.5 || cutoff.second > 32767 || cutoff.first > cutoff.second){  // maximum signed short value 32767
         std::cout << "Orientation Comparison Error: Invalid Cutoff Ranges" << std::endl;
         return std::pair <double, double>{-1.,-1.};
@@ -48,10 +44,10 @@ std::pair <double, double> puma::compute_orientationComparison(Workspace *ws, pu
                     } else if(tangents->at(i,j,k).magnitude() > 1.0001 || tangents->at(i,j,k).magnitude() < 0.9999){  // checking if any tangent is NaN
                         error->at(i,j,k) = 400.;
                     } else {  // if no NaN, then compute the error (smaller angle between unit vectors, computed by calculating the vectors scalar product)
-                        double theta = acos(dirs->at(i,j,k).x * tangents->at(i,j,k).x + dirs->at(i,j,k).y * tangents->at(i,j,k).y + dirs->at(i,j,k).z * tangents->at(i,j,k).z) * (180./M_PI);
-                        double phi = acos(dirs->at(i,j,k).x * (-tangents->at(i,j,k).x) + dirs->at(i,j,k).y * (-tangents->at(i,j,k).y) + dirs->at(i,j,k).z * (-tangents->at(i,j,k).z)) * (180./M_PI);
-                        if(theta>phi){ error->at(i,j,k) = phi; }
-                        else { error->at(i,j,k) = theta; }
+                        // normalize: the magnitude checks allow lengths slightly off 1
+                        puma::Vec3<double> &a = dirs->at(i,j,k), &b = tangents->at(i,j,k);
+                        double cosine = std::fabs(a.dot(b) / (a.magnitude() * b.magnitude()));
+                        error->at(i,j,k) = acos(std::min(cosine, 1.)) * (180./M_PI);
                     }
                 }
             }
@@ -112,6 +108,9 @@ std::pair <double, double> puma::compute_orientationComparison(Workspace *ws, pu
         MeanSD.second = sqrt(MeanSD.second/(double)solidCount); // Computing Standard Deviation (SD)
 
         std::cout << "Mean: " << MeanSD.first << " SD: " << MeanSD.second << std::endl;
+    } else {
+        std::cout << "Orientation Comparison Error: No voxel to compare" << std::endl;
+        return std::pair <double, double>{-1.,-1.};
     }
 
     return MeanSD;

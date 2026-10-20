@@ -1,5 +1,7 @@
 #include "porespace.h"
+#include <array>
 #include <numeric>
+#include <queue>
 
 
 bool puma::identifyPoreSpace(Workspace *ws, puma::Matrix<long> *poreMatrix, puma::Cutoff voidRange, bool print, int numThreads){
@@ -72,80 +74,40 @@ bool PoreSpace::identify() {
     return true;
 }
 
-long PoreSpace::maxNeighbors(long i, long j, long k) {
-    if( poreMatrix->at(i,j,k) == 0 ) {
-        return 0;
-    }
-
-    long minValue;
-    if(i == 0) {
-        minValue = poreMatrix->at(i,j,k);
-    } else {
-        minValue = std::max(poreMatrix->at(i,j,k), poreMatrix->at(i-1,j,k));
-    }
-    if(i != poreMatrix->X() - 1) {
-        minValue = std::max(minValue, poreMatrix->at(i+1,j,k));
-    }
-    if(j != 0) {
-        minValue = std::max(minValue, poreMatrix->at(i,j-1,k));
-    }
-    if(j != poreMatrix->Y() - 1) {
-        minValue = std::max(minValue, poreMatrix->at(i,j+1,k));
-    }
-    if(k != 0) {
-        minValue = std::max(minValue, poreMatrix->at(i,j,k-1));
-    }
-    if(k != poreMatrix->Z() - 1) {
-        minValue = std::max(minValue, poreMatrix->at(i,j,k+1));
-    }
-
-    return minValue;
-}
-
-
 bool PoreSpace::PoreSpaceHelper() {
 
-    // Giving each void voxel a unique identifier
-    poreMatrix->resize(ws->getX(), ws->getY(), ws->getZ());
-    for(long i = 0; i < poreMatrix->size(); i++) {
-        if((float)ws->matrix.at(i) > voidRange.first && (float)ws->matrix.at(i) < voidRange.second) { // voxel within the void range
-            poreMatrix->at(i) = i + 1;
-        } else { // Voxel outside of the void range
-            poreMatrix->at(i) = 0;
-        }
-    }
-
-    int loopCount = 0;
-    bool change = true;
-    while(change) { // while the voxels are still being modified
-
-        if(print) { std::cout << '\r' << "Iteration: " << loopCount << std::flush; }
-        
-        std::vector<bool> change_local(poreMatrix->X(), false);
-
-        change = false;
-
-        omp_set_num_threads(numThreads);
-#pragma omp parallel for
-        for(long i = 0; i < poreMatrix->X(); i++) {
-            for(long j = 0; j < poreMatrix->Y(); j++) {
-                for(long k = 0; k < poreMatrix->Z(); k++) {
-                    long oldValue = poreMatrix->at(i,j,k);
-                    poreMatrix->at(i,j,k) = maxNeighbors(i,j,k);
-                    if(oldValue != poreMatrix->at(i,j,k)) { change_local[i] = true; }
+    // Giving each 6-connected region of void voxels its own identifier
+    long X = ws->X(), Y = ws->Y(), Z = ws->Z();
+    auto isVoid = [&](long i, long j, long k) {
+        return (float)ws->matrix(i,j,k) > voidRange.first && (float)ws->matrix(i,j,k) < voidRange.second;
+    };
+    poreMatrix->resize(X, Y, Z, 0);
+    long label = 0;
+    std::queue<std::array<long, 3>> frontier;
+    for(long i = 0; i < X; i++) {
+        for(long j = 0; j < Y; j++) {
+            for(long k = 0; k < Z; k++) {
+                if(poreMatrix->at(i,j,k) != 0 || !isVoid(i,j,k)) { continue; }
+                poreMatrix->at(i,j,k) = ++label;
+                frontier.push({i, j, k});
+                while(!frontier.empty()) {
+                    std::array<long, 3> p = frontier.front();
+                    frontier.pop();
+                    for(int n = 0; n < 6; n++) {
+                        std::array<long, 3> q = p;
+                        q[n / 2] += n % 2 ? 1 : -1;
+                        if(q[0] < 0 || q[1] < 0 || q[2] < 0 || q[0] >= X || q[1] >= Y || q[2] >= Z) { continue; }
+                        if(poreMatrix->at(q[0],q[1],q[2]) == 0 && isVoid(q[0],q[1],q[2])) {
+                            poreMatrix->at(q[0],q[1],q[2]) = label;
+                            frontier.push(q);
+                        }
+                    }
                 }
             }
         }
-
-        auto it = std::find(change_local.begin(), change_local.end(), true);
-        if (it != change_local.end()) {
-            change = true;
-        }
-
-        loopCount ++;
     }
 
-    if(print) { std::cout << std::endl << "Pore Space Identified, setting the pore IDs" << std::endl; }
+    if(print) { std::cout << "Pore Space Identified, setting the pore IDs" << std::endl; }
 
     std::vector<long> uniqueValues;
     std::vector<long> uniqueCounter;
@@ -182,7 +144,7 @@ bool PoreSpace::PoreSpaceHelper() {
 #pragma omp parallel for
     for(long i=0;i<poreMatrix->size(); i++) {
         if(poreMatrix->at(i) != 0) {
-            poreMatrix->at(i) = values_counter[poreMatrix->at(i)];
+            poreMatrix->at(i) = values_counter.at(poreMatrix->at(i));
         }
     }
 
@@ -211,6 +173,9 @@ bool PoreSpace::errorCheck(std::string *errorMessage) {
         return false;
     }
 
+    if(numThreads<=0 || numThreads>1000) {
+        numThreads = omp_get_num_procs();
+    }
 
     return true;
 }

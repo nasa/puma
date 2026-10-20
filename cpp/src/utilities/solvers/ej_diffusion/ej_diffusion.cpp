@@ -39,7 +39,7 @@ EJ_Diffusion::EJ_Diffusion(puma::Matrix<double> *T, puma::Matrix<double> *kMat, 
         delPrinter = false;
     } else {
         delPrinter = true;
-        printer = new puma::Printer();
+        this->printer = new puma::Printer();
     }
 
 }
@@ -69,14 +69,17 @@ puma::Vec3<double> EJ_Diffusion::compute_DiffusionCoefficient()
 
     EJ_AMatrix A(kMat,dir,numThreads);
     if(!A.setup()) {
+        A.free();
         return puma::Vec3<double>(-1,-1,-1);
     }
 
     if(!setupJAndF(&A)) {
+        A.free();
         return puma::Vec3<double>(-1,-1,-1);
     }
 
     if(!runIterativeSolver(&A)) {
+        A.free();
         return puma::Vec3<double>(-1,-1,-1);
     }
     A.computeHomogenizedSolution(T,&J);
@@ -93,8 +96,7 @@ bool EJ_Diffusion::setupJAndF(EJ_AMatrix *A) {
 }
 
 bool EJ_Diffusion::runIterativeSolver(EJ_AMatrix *A) {
-    IterativeSolver::BiCGSTAB(A,&J,&F,solverTol,solverMaxIt,print, printer,numThreads);
-    return true;
+    return IterativeSolver::BiCGSTAB(A,&J,&F,solverTol,solverMaxIt,print, printer,numThreads);
 }
 
 bool EJ_Diffusion::addLinearProfile() {

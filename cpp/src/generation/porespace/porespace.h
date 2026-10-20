@@ -15,7 +15,7 @@ namespace puma {
     \param poreMatrix the output matrix with identified pores: porespace marked as: 0 solid, 1 largest pore (likely open porosity), >1 other pores
     \param voidRange the grayscale range to consider
     \param print whether to print progress, optional
-    \param numThreads number of threads to use, optional
+    \param numThreads number of threads to use, optional (0 for maximum number of threads)
     \return true if successful, false if it failing
     */
     bool identifyPoreSpace(Workspace *ws, puma::Matrix<long> *poreMatrix, puma::Cutoff voidRange, bool print = true, int numThreads = 0);
@@ -25,7 +25,7 @@ namespace puma {
     \param voidRange the grayscale range to consider
     \param filledValue value to fill closed porosity with
     \param print whether to print progress, optional
-    \param numThreads number of threads to use, optional
+    \param numThreads number of threads to use, optional (0 for maximum number of threads)
     \return true if successful, false if it failing
     */
     bool fillClosedPores(Workspace *ws, puma::Cutoff voidRange, short filledValue, bool print = true, int numThreads = 0);
@@ -50,7 +50,6 @@ private:
     int numThreads;
 
     bool PoreSpaceHelper();
-    long maxNeighbors(long i, long j, long k);
 
 
     bool logInput() override;

@@ -84,6 +84,8 @@ class Isosurface:
         warnings.simplefilter(action='ignore', category=FutureWarning)
         self.tri_mesh.verts, self.tri_mesh.faces, self.tri_mesh.normals, self.tri_mesh.values \
             = measure.marching_cubes(self.matrix, self.iso_value, allow_degenerate=False)
+        if self.flag_closed_edges:
+            self.tri_mesh.verts -= 1  # undo the one-voxel offset of the padding
 
     def flip_matrix(self):
         self.matrix = np.copy(self.workspace.matrix).astype(np.float32)

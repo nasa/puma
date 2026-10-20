@@ -1,4 +1,4 @@
-#include "import_3DTiff_Workspace.h"
+#include "import_3DTiff.h"
 
 
 Import_3DTiff_Workspace::Import_3DTiff_Workspace(puma::Workspace *work, std::string fileName, int numThreads) {
@@ -31,6 +31,7 @@ bool Import_3DTiff_Workspace::import() {
     }
 
     if(X==-1) { // SizeOfDomain failed;
+        std::cout << "Error in Import3D_Tiff: " << layoutError << std::endl;
         return false;
     }
 
@@ -41,9 +42,8 @@ bool Import_3DTiff_Workspace::import() {
     }
 
     std::cout << "Reading Tiff file: " << fileName << " ... " << std::flush;
-    bool success = importHelper();
-
-    if(!success) {
+    if( !puma::readTiffPages(fileName, layout, xMin, xMax, yMin, yMax, zMin, zMax, &work->matrix, numThreads, &errorMessage) ) {
+        std::cout << std::endl << "Error in Import3D_Tiff: " << errorMessage << std::endl;
         return false;
     }
 
@@ -59,50 +59,15 @@ bool Import_3DTiff_Workspace::import() {
 }
 
 bool Import_3DTiff_Workspace::sizeOfDomain() {
-    uint32 bitsPerSample = 0;
-    uint16 rgb_check;
 
-    TIFF* input_Image;
-    TIFFSetWarningHandler(nullptr);
-    if((input_Image = TIFFOpen(fileName.c_str(), "r")) == nullptr){
+    if( !puma::readTiffLayout(fileName, &layout, &layoutError) ) {
         X=-1;
         return false;
     }
 
-
-    if(input_Image) {
-        TIFFGetField(input_Image, TIFFTAG_IMAGEWIDTH, &X);
-        TIFFGetField(input_Image, TIFFTAG_IMAGELENGTH, &Y);
-        TIFFGetField(input_Image, TIFFTAG_BITSPERSAMPLE, &bitsPerSample);
-        TIFFGetField(input_Image, TIFFTAG_SAMPLESPERPIXEL, &rgb_check);
-    }
-
-    if(rgb_check == 3){
-        std::cout << "Image must be grayscale, input is RGB." << std::endl;
-        X=-1;
-        return false;
-    }
-
-    if(bitsPerSample!=8){
-        if(bitsPerSample == 16 || bitsPerSample == 32){
-            std::cout << "Image must be 8-bit" << std::endl;
-            X=-1;
-            return false;
-        }
-        else {
-            bitsPerSample = 8;
-        }
-    }
-
-    int page=0;
-    while(true){
-        TIFFSetDirectory(input_Image, page);
-        page++;
-        if(!TIFFReadDirectory(input_Image)) {
-            break;
-        }
-    }
-    Z=page;
+    X = layout.width;
+    Y = layout.height;
+    Z = layout.pages;
 
     xMin = 0;
     yMin = 0;
@@ -110,35 +75,6 @@ bool Import_3DTiff_Workspace::sizeOfDomain() {
     xMax = X-1;
     yMax = Y-1;
     zMax = Z-1;
-
-    TIFFClose(input_Image);
-
-    return true;
-}
-
-bool Import_3DTiff_Workspace::importHelper() {
-
-    long localX = xMax - xMin + 1;
-    long localY = yMax - yMin + 1;
-    long localZ = zMax - zMin + 1;
-
-    work->matrix.resize(localX, localY, localZ);
-
-        omp_set_num_threads(numThreads);
-#pragma omp parallel for
-        for (int page = (int) zMin; page <= (int) zMax; page++) {
-            TIFF *temp_Image = TIFFOpen(fileName.c_str(), "r");
-            TIFFSetDirectory(temp_Image, page);
-
-            std::vector<uint8_t> svec(X);
-            for (int row = yMin; row <= yMax; row++) {
-                TIFFReadScanline(temp_Image, &svec[0], row, 0);
-                for (int i = xMin; i <= xMax; i++) {
-                    work->matrix(i - xMin, row - yMin, page - zMin) = svec[i];
-                }
-            }
-            TIFFClose(temp_Image);
-        }
 
     return true;
 }

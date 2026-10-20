@@ -1,5 +1,7 @@
 #include "structuretensor.h"
 
+#include <algorithm>
+
 
 ////// STRUCTURE TENSOR METHOD //////
 
@@ -11,7 +13,7 @@ bool puma::compute_orientationST(Workspace *WS, double dogSigma, double gausRho,
 }
 
 
-// lowpuma::Cutoff and highpuma::Cutoff are used for both selecting material from a grayscaleWS
+// the cutoff is used for both selecting material from a grayscaleWS
 // or to select the solid segmented phase, or individual tows (or a range of them)
 // the ST filter is applied on the whole image, the cutoffs are only applied when
 // computing the Eigenvectors to put in the direction MatVec3
@@ -50,7 +52,7 @@ bool StructureTensor::computeGradient(){
     kerngen(&dogkerny, 2);
 
     // Permutation kernels
-    int dim = 2*(int)ceil(3.*dogSigma)+1;
+    int dim = (int)dogkerny.X();
     puma::Matrix<double> dogkernx(dim,dim,dim), dogkernz(dim,dim,dim);
     omp_set_num_threads(numThreads);
 #pragma omp parallel for
@@ -74,15 +76,15 @@ bool StructureTensor::computeGradient(){
         }
     }
 
-    // compute gradients (convolve WS with filter (NB double check xx,yy))
+    // compute gradients (convolve WS with filter)
     if (print) { std::cout << "1/3 convolution ... " << std::flush; }
-    convn(&img_gpxx_gpxygauss, &dogkernx, &gx_gpyy_gpyzgauss, 's'); // img, x, gx
+    convn(&img_gpxx_gpxygauss, &dogkernx, &gx_gpyy_gpyzgauss); // img, x, gx
     if (print) { std::cout << "Done" << std::endl; }
     if (print) { std::cout << "2/3 convolution ... " << std::flush; }
-    convn(&img_gpxx_gpxygauss, &dogkerny, &gy_gpzz, 's');           // img, y, gy
+    convn(&img_gpxx_gpxygauss, &dogkerny, &gy_gpzz);           // img, y, gy
     if (print) { std::cout << "Done" << std::endl; }
     if (print) { std::cout << "3/3 convolution ... " << std::flush; }
-    convn(&img_gpxx_gpxygauss, &dogkernz, &gz_gpxxgauss, 's');      // img, z, gz
+    convn(&img_gpxx_gpxygauss, &dogkernz, &gz_gpxxgauss);      // img, z, gz
     if (print) { std::cout << "Done" << std::endl; }
 
     // compute gradient products
@@ -108,22 +110,22 @@ bool StructureTensor::computeGradient(){
 
     // blur the gradient products with a Gaussian filter
     if (print) { std::cout << "1/6 convolution ... " << std::flush; }
-    convn(&img_gpxx_gpxygauss, &gausskern, &gz_gpxxgauss, 's');   // gpxx, gauss, gpxxgauss
+    convn(&img_gpxx_gpxygauss, &gausskern, &gz_gpxxgauss);   // gpxx, gauss, gpxxgauss
     if (print) { std::cout << "Done" << std::endl; }
     if (print) { std::cout << "2/6 convolution ... " << std::flush; }
-    convn(&gpxy_gpxzgauss, &gausskern, &img_gpxx_gpxygauss, 's'); // gpxy, gauss, gpxygauss
+    convn(&gpxy_gpxzgauss, &gausskern, &img_gpxx_gpxygauss); // gpxy, gauss, gpxygauss
     if (print) { std::cout << "Done" << std::endl; }
     if (print) { std::cout << "3/6 convolution ... " << std::flush; }
-    convn(&gpxz_gpyygauss, &gausskern, &gpxy_gpxzgauss, 's');     // gpxz, gauss, gpxzgauss
+    convn(&gpxz_gpyygauss, &gausskern, &gpxy_gpxzgauss);     // gpxz, gauss, gpxzgauss
     if (print) { std::cout << "Done" << std::endl; }
     if (print) { std::cout << "4/6 convolution ... " << std::flush; }
-    convn(&gx_gpyy_gpyzgauss, &gausskern, &gpxz_gpyygauss, 's');  // gpyy, gauss, gpyygauss
+    convn(&gx_gpyy_gpyzgauss, &gausskern, &gpxz_gpyygauss);  // gpyy, gauss, gpyygauss
     if (print) { std::cout << "Done" << std::endl; }
     if (print) { std::cout << "5/6 convolution ... " << std::flush; }
-    convn(&gpyz_gpzzgauss, &gausskern, &gx_gpyy_gpyzgauss, 's');  // gpyz, gauss, gpyzgauss
+    convn(&gpyz_gpzzgauss, &gausskern, &gx_gpyy_gpyzgauss);  // gpyz, gauss, gpyzgauss
     if (print) { std::cout << "Done" << std::endl; }
     if (print) { std::cout << "6/6 convolution ... " << std::flush; }
-    convn(&gy_gpzz, &gausskern, &gpyz_gpzzgauss, 's');            // gpzz, gauss, gpzzgauss
+    convn(&gy_gpzz, &gausskern, &gpyz_gpzzgauss);            // gpzz, gauss, gpzzgauss
     if (print) { std::cout << "Done" << std::endl; }
 
     if (print) { std::cout << "Start Eigen Calculation" << std::endl; }
@@ -170,12 +172,13 @@ bool StructureTensor::computeGradient(){
 // Function to generate either the derivative of Gaussian (2) or Gaussian (1) kernels
 void StructureTensor::kerngen(puma::Matrix<double> *filter, int derivative){
 
+    // kernels truncated at 4 standard deviations
     int halfsize;
     if(derivative==2){
-        halfsize = (int)ceil(3.*dogSigma);
+        halfsize = (int)(4.*dogSigma+0.5);
         if (print) { std::cout << "Gaussian derivative with Kernel size: " << (halfsize*2+1) << " voxels (sigma=" << dogSigma <<")" << std::endl; }
     } else {
-        halfsize = (int)ceil(3.*gausRho);
+        halfsize = (int)(4.*gausRho+0.5);
         if (print) { std::cout << "Gaussian filter with Kernel size: " << (halfsize*2+1) << " voxels (rho=" << gausRho <<")" << std::endl; }
     }
 
@@ -230,7 +233,7 @@ void StructureTensor::kerngen(puma::Matrix<double> *filter, int derivative){
 
 
 // Convolution function
-void StructureTensor::convn(puma::Matrix<double> *img, puma::Matrix<double> *filter, puma::Matrix<double> *img_out, char bc){
+void StructureTensor::convn(puma::Matrix<double> *img, puma::Matrix<double> *filter, puma::Matrix<double> *img_out){
 
     int kern_size = (int)filter->X(), kern_origin = floor((double)kern_size/2);
     puma::Matrix<double> flipped_kern(kern_size,kern_size,kern_size);
@@ -246,114 +249,30 @@ void StructureTensor::convn(puma::Matrix<double> *img, puma::Matrix<double> *fil
         }
     }
 
-    if(bc=='c'){ // Cropping kernel at the boundary
+    for(int i=0;i<X;i++){
 
-        // image for loop
         omp_set_num_threads(numThreads);
 #pragma omp parallel for
-        for(int i=0;i<X;i++){
-            int i_start, j_start, k_start, i_end, j_end, k_end;
-            double acc;
-            for(int j=0;j<Y;j++){
-                for(int k=0;k<Z;k++){
-
-                    // setting start points for kernel
-                    i_start = 0, j_start = 0, k_start = 0;
-                    if(i<kern_origin){
-                        i_start = kern_origin - i;
-                        if(j<kern_origin){
-                            j_start = kern_origin - j;
-                            if(k<kern_origin){
-                                k_start = kern_origin - k;
-                            }
-                        }
-                        if(k<kern_origin){
-                            k_start = kern_origin - k;
-                        }
-                    } else if(j<kern_origin) {
-                        j_start = kern_origin - j;
-                        if(k<kern_origin){
-                            k_start = kern_origin - k;
-                        }
-                    } else if(k<kern_origin){
-                        k_start = kern_origin - k;
-                    }
-
-                    // setting end points for kernel
-                    i_end = kern_size, j_end = kern_size, k_end = kern_size;
-                    if(i>=(X-kern_origin)){
-                        i_end = X - i + kern_origin;
-                        if(j>=(Y-kern_origin)){
-                            j_end = Y - j + kern_origin;
-                            if(k>=(Z-kern_origin)){
-                                k_end = Z - k + kern_origin;
-                            }
-                        }
-                        if(k>=(Z-kern_origin)){
-                            k_end = Z - k + kern_origin;
-                        }
-                    } else if(j>=(Y-kern_origin)) {
-                        j_end = Y - j + kern_origin;
-                        if(k>=(Z-kern_origin)){
-                            k_end = Z - k + kern_origin;
-                        }
-                    } else if(k>=(Z-kern_origin)){
-                        k_end = Z - k + kern_origin;
-                    }
-
-                    // filter kernel for
-                    acc = 0;
-                    for(int i_kern=i_start;i_kern<i_end;i_kern++){
-                        for(int j_kern=j_start;j_kern<j_end;j_kern++){
-                            for(int k_kern=k_start;k_kern<k_end;k_kern++){
-                                acc += flipped_kern.at(i_kern,j_kern,k_kern)*img->at(i-(kern_origin-i_kern),j-(kern_origin-j_kern),k-(kern_origin-k_kern));
-                            }
+        for(int j=0;j<Y;j++){
+            for(int k=0;k<Z;k++){
+                double acc = 0;
+                for(int i_kern=0;i_kern<kern_size;i_kern++){
+                    for(int j_kern=0;j_kern<kern_size;j_kern++){
+                        for(int k_kern=0;k_kern<kern_size;k_kern++){
+                            acc += flipped_kern.at(i_kern,j_kern,k_kern) *
+                                    img->at(indexAt(i-(kern_origin-i_kern),(int)img->X()), indexAt(j-(kern_origin-j_kern),(int)img->Y()), indexAt(k-(kern_origin-k_kern),(int)img->Z()));
                         }
                     }
-                    img_out->at(i,j,k) = acc;
                 }
-            }
-        }
-
-    } else if (bc == 's') { // Symmetric boundary conditions (reflect image)
-
-        for(int i=0;i<X;i++){
-
-            omp_set_num_threads(numThreads);
-#pragma omp parallel for
-            for(int j=0;j<Y;j++){
-                int i_start, j_start, k_start, i_end, j_end, k_end;
-                double acc;
-                for(int k=0;k<Z;k++){
-
-                    // setting start and end points for kernel
-                    i_start = 0, j_start = 0, k_start = 0;
-                    i_end = kern_size, j_end = kern_size, k_end = kern_size;
-
-                    // filter kernel for
-                    acc = 0;
-                    for(int i_kern=i_start;i_kern<i_end;i_kern++){
-                        for(int j_kern=j_start;j_kern<j_end;j_kern++){
-                            for(int k_kern=k_start;k_kern<k_end;k_kern++){
-                                acc += flipped_kern.at(i_kern,j_kern,k_kern) *
-                                        img->at(indexAt(i-(kern_origin-i_kern),(int)img->X()), indexAt(j-(kern_origin-j_kern),(int)img->Y()), indexAt(k-(kern_origin-k_kern),(int)img->Z()));
-                            }
-                        }
-                    }
-                    img_out->at(i,j,k) = acc;
-                }
+                img_out->at(i,j,k) = acc;
             }
         }
     }
 }
 
-// Symmetric BC
+// beyond each face the image takes its face values
 long StructureTensor::indexAt(int index, int size) {
-
-    if(index<0) index=abs(index);
-    if(index>=size) index=size-(index-size+1);
-
-    return index;
+    return std::min(std::max(index, 0), size - 1);
 }
 
 
@@ -412,17 +331,17 @@ bool StructureTensor::errorCheck(std::string *errorMessage) {
         return false;
     }
 
+    if(dogSigma < 0.125) { // the derivative kernel's radius int(4 sigma + 0.5) is zero below 0.125
+        *errorMessage = "Sigma must be >= 0.125";
+        return false;
+    }
+
     if(cutoff.first > cutoff.second) {
         *errorMessage = "Low cutoff cannot be higher than the high one";
         return false;
     }
     if(cutoff.first<=-1 || cutoff.second<=-1) {
         *errorMessage = "puma::Cutoff cannot be negative";
-        return false;
-    }
-
-    if(gausRho<=0 || dogSigma<=0) {
-        *errorMessage = "Kernel sizes standard deviations have to be > 0";
         return false;
     }
 

@@ -3,6 +3,18 @@
 #include <sstream>
 
 
+// an overflowing update can leave a converged residual with a non-finite solution
+static bool finiteSolution(puma::Matrix<double> *x, puma::Printer *printer) {
+    for (long i = 0; i < x->size(); i++) {
+        if (!std::isfinite((*x)(i))) {
+            printer->print("Iterative Solver Warning: NaN or Inf Solution");
+            return false;
+        }
+    }
+    return true;
+}
+
+
 /*
  * Description: BiConjugate Gradient Stabilized Solver for problems of type: Ax = 0
  * Inputs: A - matrix class
@@ -111,8 +123,12 @@ bool IterativeSolver::BiCGSTAB(AMatrix *A, puma::Matrix<double> *x, double tol, 
             printer->print(buffer.str());
         }
 
+        if(!std::isfinite(zeta)) {
+            printer->print("BiCGSTAB Warning: NaN or Inf Residual");
+            return false;
+        }
         if(zeta < tol){
-            return true;
+            return finiteSolution(x, printer);
         }
         rho_old = rho;
         if (omega == 0.)
@@ -213,7 +229,6 @@ bool IterativeSolver::BiCGSTAB(AMatrix *A, puma::Matrix<double> *x, puma::Matrix
 
         tau = t.dot(&t);
         if (s.dot(&s) == 0.) {
-            printer->print("BiCGSTAB Warning:  omega = 0");
             omega = 0;
         }
         else if (tau == 0.) {
@@ -240,8 +255,12 @@ bool IterativeSolver::BiCGSTAB(AMatrix *A, puma::Matrix<double> *x, puma::Matrix
             printer->print(buffer.str());
         }
 
+        if(!std::isfinite(zeta)) {
+            printer->print("BiCGSTAB Warning: NaN or Inf Residual");
+            return false;
+        }
         if(zeta < tol){
-            return true;
+            return finiteSolution(x, printer);
         }
         rho_old = rho;
         if (omega == 0.)
@@ -303,6 +322,10 @@ bool IterativeSolver::ConjugateGradient(AMatrix *A, puma::Matrix<double> *x, dou
 
         A->A_times_X(&p,&Ap);
         psold = p.dot(&Ap);
+        if (psold == 0.) {
+            printer->print("Conjugate Gradient Warning:  pAp = 0");
+            return false;
+        }
         alpha = rsold/psold;
         omp_set_num_threads(numThreads);
 #pragma omp parallel for
@@ -312,8 +335,12 @@ bool IterativeSolver::ConjugateGradient(AMatrix *A, puma::Matrix<double> *x, dou
         }
         rsnew = r.dot(&r);
 
+        if(!std::isfinite(rsnew)) {
+            printer->print("Conjugate Gradient Warning: NaN or Inf Residual");
+            return false;
+        }
         if(sqrt(rsnew)<tol) {
-            return true;
+            return finiteSolution(x, printer);
         }
         if(print) {
             std::stringstream buffer;
@@ -389,6 +416,10 @@ bool IterativeSolver::ConjugateGradient(AMatrix *A, puma::Matrix<double> *x, pum
 
         A->A_times_X(&p,&Ap);
         psold = p.dot(&Ap);
+        if (psold == 0.) {
+            printer->print("Conjugate Gradient Warning:  pAp = 0");
+            return false;
+        }
         alpha = rsold/psold;
         omp_set_num_threads(numThreads);
 #pragma omp parallel for
@@ -398,8 +429,12 @@ bool IterativeSolver::ConjugateGradient(AMatrix *A, puma::Matrix<double> *x, pum
         }
         rsnew = r.dot(&r);
 
+        if(!std::isfinite(rsnew)) {
+            printer->print("Conjugate Gradient Warning: NaN or Inf Residual");
+            return false;
+        }
         if(sqrt(rsnew)<tol) {
-            return true;
+            return finiteSolution(x, printer);
         }
         if(print) {
             std::stringstream buffer;
@@ -439,8 +474,6 @@ bool IterativeSolver::ConjugateGradient_Jacobian(AMatrix *A, puma::Matrix<double
     puma::Matrix<double> z(&r);
     A->Minv_times_X(&r, &z);
 
-    std::cout << "z average: " << z.average() << std::endl;
-
     puma::Matrix<double> p(&z);
 
     if(sqrt(r.dot(&r)) < tol ) {
@@ -457,6 +490,10 @@ bool IterativeSolver::ConjugateGradient_Jacobian(AMatrix *A, puma::Matrix<double
 
         A->A_times_X(&p,&Ap);
         psold = p.dot(&Ap);
+        if (psold == 0.) {
+            printer->print("Conjugate Gradient Warning:  pAp = 0");
+            return false;
+        }
         alpha = rzold/psold;
 
         omp_set_num_threads(numThreads);
@@ -467,8 +504,12 @@ bool IterativeSolver::ConjugateGradient_Jacobian(AMatrix *A, puma::Matrix<double
         }
         rsnew = r.dot(&r);
 
+        if(!std::isfinite(rsnew)) {
+            printer->print("Conjugate Gradient Warning: NaN or Inf Residual");
+            return false;
+        }
         if(sqrt(rsnew)<tol) {
-            return true;
+            return finiteSolution(x, printer);
         }
         if(print) {
             std::stringstream buffer;

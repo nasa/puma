@@ -13,7 +13,7 @@ namespace puma {
 
 /*! Function to compute the orientation using the Structure Tensor (i.e. find the direction of least gradient change)
 \param grayWS the input workspace to serve as a mask according to the cutoff (Note: the ST filter is applied on the whole image, the cutoffs are only applied when computing the Eigenvectors to put in the direction MatVec3)
-\param dogsigmaArr kernel size parameter for Gaussian derivatives (should be smaller than rho)
+\param dogsigmaArr kernel size parameter for Gaussian derivatives (at least 0.125, should be smaller than rho)
 \param gausigmaArr kernel size parameter for Gaussian filter (should be bigger than sigma)
 \param cutoff the grayscale range to consider, according to the input ws
 \param direction the output orientation field
@@ -42,7 +42,7 @@ private:
     puma::MatVec3<double> *direction;
 
     void kerngen(puma::Matrix<double> *filter, int derivative); // derivative: 1 for Gaussian, 2 for derivative
-    void convn(puma::Matrix<double> *img, puma::Matrix<double> *filter, puma::Matrix<double> *img_out, char bc);
+    void convn(puma::Matrix<double> *img, puma::Matrix<double> *filter, puma::Matrix<double> *img_out);
 
     static long indexAt(int index, int size);
 

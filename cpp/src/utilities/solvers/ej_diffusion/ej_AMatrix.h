@@ -66,10 +66,11 @@ private:
     //! A pointer to a puma matrix containing the conductivity at every cell.
     puma::Matrix<double> *kMat;
 
-    double *inData;
-    double *outData;
-    fftw_complex *fourierData;
-    fftw_plan pf, pb;
+    // null until allocated, so free() is safe after a failed setup
+    double *inData = nullptr;
+    double *outData = nullptr;
+    fftw_complex *fourierData = nullptr;
+    fftw_plan pf = nullptr, pb = nullptr;
 
     //! A char indicating the direction in which the simulation is run.
     char dir;

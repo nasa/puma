@@ -25,7 +25,7 @@ subprocess.run([sys.executable, "-m", "sphinx.ext.apidoc", "-fMT", "../../python
 # -- Project information -----------------------------------------------------
 
 project = 'PuMA'
-copyright = '2021, PuMA Team'
+copyright = '2017-2026, PuMA Team'
 author = 'PuMA Team'
 
 # The full version, parsed from the package the same way setup.py does

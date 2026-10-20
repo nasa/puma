@@ -1,15 +1,21 @@
 #include "tortuosity_unified.h"
 
 
+static puma::TortuosityUnifiedReturn errorReturn() {
+    puma::TortuosityUnifiedReturn returnVals;
+    returnVals.tortuosity = puma::Vec3<double>(-1.,-1.,-1.);
+    returnVals.characteristicLength = puma::Vec3<double>(-1.,-1.,-1.);
+    returnVals.legacy_meanInterceptLength = -1;
+    returnVals.legacy_knudsen_tortuosity = puma::Vec3<double>(-1.,-1.,-1.);
+    returnVals.porosity = -1;
+    return returnVals;
+}
+
 puma::TortuosityUnifiedReturn puma::compute_TortuosityUnified_particle(puma::Workspace *grayWS, puma::Cutoff cutoff, int numParticles, int randomSeed, double totalLength, bool print, int numThreads) {
 
     if (cutoff.first < -0.5 || cutoff.second > 32767.5 || cutoff.first > cutoff.second) {
         grayWS->printer->print("DiffusivityError: Invalid Cutoff Ranges");
-        puma::TortuosityUnifiedReturn returnVals;
-        returnVals.tortuosity = puma::Vec3<double>(-1.,-1.,-1.);
-        returnVals.porosity = -1;
-        returnVals.characteristicLength = puma::Vec3<double>(-1.,-1.,-1.);
-        return returnVals;
+        return errorReturn();
     }
 
     // Intercept length here is not the same definition as in the isosurface tortuosity. However, it does provide a rough estimate of the mean pore diameter
@@ -26,6 +32,9 @@ puma::TortuosityUnifiedReturn puma::compute_TortuosityUnified_particle(puma::Wor
     // First doing a continuum particle solve
     TortuosityParticles_Isosurface continuumSolver(grayWS,cutoff,numParticles,meanFreePath,velocity,randomSeed,totalLength,numThreads);
     puma::TortuosityReturn continuumReturn = continuumSolver.compute();
+    if (continuumReturn.meanInterceptLength == -1) {
+        return errorReturn();
+    }
     puma::Vec3<double> tortuosity = continuumReturn.tortuosity;  // Tortuosity value is the continuum tortuosity
 
 
@@ -33,6 +42,9 @@ puma::TortuosityUnifiedReturn puma::compute_TortuosityUnified_particle(puma::Wor
     meanFreePath = totalLength; // to force into free-molecular
     TortuosityParticles_Isosurface rarefiedSolver(grayWS,cutoff,numParticles,meanFreePath,velocity,randomSeed,totalLength,numThreads);
     puma::TortuosityReturn rarefiedReturn = rarefiedSolver.compute();
+    if (rarefiedReturn.meanInterceptLength == -1) {
+        return errorReturn();
+    }
 
     double porosity = puma::compute_VolumeFraction(grayWS,cutoff, numThreads);
     std::cout << "Porosity: " << porosity << std::endl;
@@ -54,11 +66,7 @@ puma::TortuosityUnifiedReturn puma::compute_TortuosityUnified(puma::Workspace *g
 
     if (cutoff.first < -0.5 || cutoff.second > 32767.5 || cutoff.first > cutoff.second) {
         grayWS->printer->print("DiffusivityError: Invalid Cutoff Ranges");
-        puma::TortuosityUnifiedReturn returnVals;
-        returnVals.tortuosity = puma::Vec3<double>(-1.,-1.,-1.);
-        returnVals.porosity = -1;
-        returnVals.characteristicLength = puma::Vec3<double>(-1.,-1.,-1.);
-        return returnVals;
+        return errorReturn();
     }
 
     puma::Workspace segWS(grayWS->getShape(),grayWS->log);
@@ -71,6 +79,10 @@ puma::TortuosityUnifiedReturn puma::compute_TortuosityUnified(puma::Workspace *g
     FV_Tortuosity condZ(&segWS,C,1,sideBC,solverType,'z',solverTol,solverMaxIt,print,numThreads);
     puma::Vec3<double> tortuosityZ = condZ.compute();
 
+    if (tortuosityX.x == -1 || tortuosityY.y == -1 || tortuosityZ.z == -1) { // a solve failed
+        return errorReturn();
+    }
+
     std::cout << tortuosityX << " " << tortuosityY << " " << tortuosityZ << std::endl;
 
     puma::Vec3<double> tortuosity(tortuosityX.x, tortuosityY.y, tortuosityZ.z);
@@ -80,6 +92,9 @@ puma::TortuosityUnifiedReturn puma::compute_TortuosityUnified(puma::Workspace *g
 
     TortuosityParticles_Isosurface solver(grayWS,cutoff,numParticles,meanFreePath,velocity,randomSeed,totalLength,numThreads);
     puma::TortuosityReturn rarefiedReturn = solver.compute();
+    if (rarefiedReturn.meanInterceptLength == -1) {
+        return errorReturn();
+    }
 
     double porosity = puma::compute_VolumeFraction(grayWS,cutoff, numThreads);
     std::cout << "Porosity: " << porosity << std::endl;

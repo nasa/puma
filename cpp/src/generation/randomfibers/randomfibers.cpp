@@ -1,5 +1,6 @@
 #include "randomfibers.h"
 #include <algorithm>
+#include <memory>
 
 
 //if you want the result to be continuous (non-thresholded)
@@ -21,7 +22,7 @@ bool puma::generateRandomFibers(Workspace *mat, RandomFibersInput input, short v
     }
 
     mat->resize(work.X(),work.Y(),work.Z());
-    mat->setMaterialID(&work,puma::Cutoff(128,255),val);
+    mat->setMaterialID(&work,input.bindFibers ? puma::Cutoff(1,32767) : puma::Cutoff(128,255),val);
 
     return true;
 }
@@ -45,7 +46,7 @@ bool puma::generateRandomFibers(Workspace *mat, puma::MatVec3<double> *dirMatrix
     }
 
     mat->resize(work.X(),work.Y(),work.Z());
-    mat->setMaterialID(&work,puma::Cutoff(128,255),val);
+    mat->setMaterialID(&work,input.bindFibers ? puma::Cutoff(1,32767) : puma::Cutoff(128,255),val);
 
     return true;
 }
@@ -144,18 +145,19 @@ bool Generate_RandomFibers::fibersGenerationHelper() {
     int numFibersGenerated=0; // number of fibers that have been generated
 
     //setting the fiber to the determined type
+    std::unique_ptr<Fiber> fiber;
     switch(input.fiberType) {
     case 0 :
-        fiber = new StraightCircleFiber();
+        fiber = std::make_unique<StraightCircleFiber>();
         break;
     case 1 :
-        fiber = new CurvedCircleFiber();
+        fiber = std::make_unique<CurvedCircleFiber>();
         break;
     case 2 :
-        fiber = new StraightFlowerFiber();
+        fiber = std::make_unique<StraightFlowerFiber>();
         break;
     case 3 :
-        fiber = new CurvedFlowerFiber();
+        fiber = std::make_unique<CurvedFlowerFiber>();
         break;
     }
 
@@ -169,6 +171,9 @@ bool Generate_RandomFibers::fibersGenerationHelper() {
         int id = numFibersGenerated + 2;
         if(!input.bindFibers) {
             id = -1;
+        } else if(id > 32767) {
+            std::cout << "Unable to generate material, binder mode supports at most 32766 fibers" << std::endl;
+            return false;
         }
 
         //means something has gone wrong. this happens if you don't allow intersections and the porosity is too low
@@ -230,9 +235,9 @@ bool Generate_RandomFibers::fibersGenerationHelper() {
         if(numFibersGenerated > numFibersLeft/divisionParameter){
 
             if(input.bindFibers) {
-                porosity = puma::compute_VolumeFraction(work,puma::Cutoff(0,0));
+                porosity = puma::compute_VolumeFraction(work,puma::Cutoff(0,0), input.numThreads);
             } else {
-                porosity = puma::compute_VolumeFraction(work,puma::Cutoff(0,127));
+                porosity = puma::compute_VolumeFraction(work,puma::Cutoff(0,127), input.numThreads);
             }
 
             numFibersLeft=approximateNumFibers(porosity);

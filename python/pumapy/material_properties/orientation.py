@@ -66,7 +66,7 @@ def compute_orientation_st(ws, cutoff, sigma=0.7, rho=1.4, edt=False):
         :type ws: pumapy.Workspace
         :param cutoff: which grayscales to consider
         :type cutoff: (int, int)
-        :param sigma: kernel size parameter for Gaussian derivatives (should be lower than rho)
+        :param sigma: kernel size parameter for Gaussian derivatives (at least 0.125, should be lower than rho)
         :type sigma: float
         :param rho: kernel size parameter for Gaussian filter of derivatives of grayscales (should be higher than sigma)
         :type rho: float
@@ -181,3 +181,6 @@ class OrientationST:
 
     def error_check(self):
         check_ws_cutoff(self.ws, self.cutoff)
+        # the derivative kernel's radius int(4 sigma + 0.5) is zero below 0.125
+        if not self.sigma >= 0.125:
+            raise Exception("Invalid sigma. Must be >= 0.125")

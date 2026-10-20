@@ -1,5 +1,7 @@
 #include "medianfilter3d.h"
 
+#include <algorithm>
+
 
 bool puma::filter_Median3D(Workspace *work, int window_radius, int numThreads) {
 
@@ -57,11 +59,15 @@ bool MedianFilter3D::filterHelper() {
     //finding the median value for every point in the 3d Workspace.
     //Assigning the median value to the copyMatrix
     omp_set_num_threads(numThreads);
-#pragma omp parallel for
-    for( long i=0 ; i<work->X(); i++ ) {
-        for( long j=0 ; j<work->Y(); j++ ) {
-            for( long k=0 ; k<work->Z(); k++ ) {
-                copyMatrix(i,j,k) = medianValue(i,j,k);
+#pragma omp parallel
+    {
+        std::vector<short> window;
+#pragma omp for
+        for( long i=0 ; i<work->X(); i++ ) {
+            for( long j=0 ; j<work->Y(); j++ ) {
+                for( long k=0 ; k<work->Z(); k++ ) {
+                    copyMatrix(i,j,k) = medianValue(i,j,k,&window);
+                }
             }
         }
     }
@@ -75,80 +81,20 @@ bool MedianFilter3D::filterHelper() {
 }
 
 
-void MedianFilter3D::swap(short &val1, short &val2) {
+short MedianFilter3D::getMedian(std::vector<short> *values) {
 
-    short temp = val1;
-    val1 = val2;
-    val2 = temp;
-}
-
-
-short MedianFilter3D::partition(short *arIntegers, int left, int right, int pivot) {
-
-    short pivotValue = arIntegers[pivot];
-
-    swap(arIntegers[pivot], arIntegers[right]);
-    short storeIndex = left;
-
-    for (int i = left; i < right; i++)
-    {
-        if (arIntegers[i] <= pivotValue)
-        {
-            swap(arIntegers[i], arIntegers[storeIndex]);
-            storeIndex++;
-        }
+    //the middle value, or the mean of the two middle values for an even count
+    long half = values->size() / 2;
+    std::nth_element(values->begin(), values->begin() + half, values->end());
+    double median = (*values)[half];
+    if ((values->size() % 2) == 0) {
+        median = (median + *std::max_element(values->begin(), values->begin() + half)) / 2.0;
     }
-    swap(arIntegers[storeIndex], arIntegers[right]);
-    return storeIndex;
+    return (short)median;
 }
 
 
-short MedianFilter3D::median3(short *arIntegers,int left,int right) {
-
-    short center = (left+right)/2;
-
-    if(arIntegers[center] < arIntegers[left])
-        swap(arIntegers[left],arIntegers[center]);
-    if(arIntegers[right] < arIntegers[left])
-        swap(arIntegers[left],arIntegers[right]);
-    if(arIntegers[right] < arIntegers[center])
-        swap(arIntegers[center],arIntegers[right]);
-
-    swap(arIntegers[center],arIntegers[right-1]);
-
-    return center;
-}
-
-
-void MedianFilter3D::quicksort(short* arIntegers, int left, int right) {
-
-    if (right > left) {
-        short pivotIndex = median3(arIntegers,left,right);
-        short pivotNewIndex = partition(arIntegers, left, right, pivotIndex);
-
-        quicksort(arIntegers, left, pivotNewIndex-1);
-        quicksort(arIntegers, pivotNewIndex+1, right);
-    }
-}
-
-
-short MedianFilter3D::getMedian(short* daArray, int iSize) {
-
-    //taking the unsorted input array and sorting it
-    quicksort(daArray,0,iSize-1);
-
-    //computed the median value of the array
-    double dMedian = 0.0;
-    if ((iSize % 2) == 0) {
-        dMedian = (daArray[iSize/2] + daArray[(iSize/2) - 1])/2.0;
-    } else {
-        dMedian = daArray[iSize/2];
-    }
-    return (short)dMedian;
-}
-
-
-short MedianFilter3D::medianValue(long x, long y, long z) {
+short MedianFilter3D::medianValue(long x, long y, long z, std::vector<short> *window) {
 
     // determing the appropriate window for the filter algorithm. If the window
     // goes outside the computational domain, the window is cut short.
@@ -179,27 +125,18 @@ short MedianFilter3D::medianValue(long x, long y, long z) {
         zEnd = work->Z()-1;
     }
 
-    // computing the size of the window in each direction
-    int xSize = xEnd - xStart + 1;
-    int ySize = yEnd - yStart + 1;
-    int zSize = zEnd - zStart + 1;
-
-    // creating an array that will store all of the values in the window
-    short totalValues[xSize * ySize * zSize];
-
-    //iterating through the window and adding all the elements into the totalValues
+    //iterating through the window and adding all the elements into the window buffer
+    window->clear();
     for( long i=xStart; i<=xEnd; i++ ) {
         for( long j=yStart; j<=yEnd; j++ ) {
             for( long k=zStart; k<=zEnd; k++ ) {
-                totalValues[zSize*ySize*(i-xStart)+zSize*(j-yStart)+(k-zStart)] = work->matrix(i,j,k);
+                window->push_back(work->matrix(i,j,k));
             }
         }
     }
 
     //computing the median value of the window elements
-    short median = getMedian(totalValues, xSize*ySize*zSize);
-
-    return median;
+    return getMedian(window);
 }
 
 

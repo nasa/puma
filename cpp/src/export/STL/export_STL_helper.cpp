@@ -9,7 +9,10 @@ bool Export_STL_helper::writeSTL(std::vector<puma::Triangle<float> > *Triangles,
 
     std::string outfile = std::move(fileName);
 
-    int ntris = Triangles->size();
+    int ntris = 0;
+    for(auto & Triangle : *Triangles){
+        if(!zeroArea(Triangle)) ntris++;
+    }
 
     int fout=open(outfile.c_str(),O_WRONLY|O_TRUNC|O_CREAT,0644);
 
@@ -24,6 +27,7 @@ bool Export_STL_helper::writeSTL(std::vector<puma::Triangle<float> > *Triangles,
 
     int trisC=0;
     for(auto & Triangle : *Triangles){
+        if(zeroArea(Triangle)) continue;
         tris[trisC++]=Triangle.p0.x;
         tris[trisC++]=Triangle.p0.y;
         tris[trisC++]=Triangle.p0.z;
@@ -68,6 +72,7 @@ bool Export_STL_helper::writeSTLAscii(std::vector<puma::Triangle<float> > *Trian
     myfile << "solid MYSOLID\n";
 
     for (auto & Triangle : *Triangles){
+        if(zeroArea(Triangle)) continue;
 
         std::vector<float> norm(3);
         norm[0] = (((Triangle.p1 - Triangle.p0).cross(Triangle.p2 - Triangle.p0)).norm()).x;
@@ -126,6 +131,12 @@ void Export_STL_helper::header(int fd, const std::string& mesg) {
     memset(buf,0,len);
     strncpy(buf,hdr.c_str(),len-1);
     ssize_t bytes_written = write(fd,buf,len);
+}
+
+// a zero-area triangle has no normal, so it is not written
+bool Export_STL_helper::zeroArea(puma::Triangle<float> &triangle) {
+    puma::Vec3<float> n = (triangle.p1 - triangle.p0).cross(triangle.p2 - triangle.p0);
+    return n.x == 0 && n.y == 0 && n.z == 0;
 }
 
 void Export_STL_helper::calcnormal(float* tri, puma::Vec3<float>* norm) {

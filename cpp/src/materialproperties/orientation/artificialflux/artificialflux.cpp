@@ -1,6 +1,11 @@
 #include "artificialflux.h"
 
 
+// compute_DiffusionCoefficient returns (-1,-1,-1) when a solve fails
+static bool solved(const puma::Vec3<double>& D) {
+    return !(D.x == -1 && D.y == -1 && D.z == -1);
+}
+
 ////// ISOTROPIC ARTIFICIAL FLUX METHOD //////
 
 bool puma::compute_orientationAF(puma::Workspace *grayWS, puma::MatVec3<double> *qDirs, puma::Cutoff cutoff,
@@ -48,10 +53,14 @@ bool ArtificialFlux::compute() {
     puma::Matrix<double> T;
 
     ArtificialFlux_Diffusion Xsolver(&T,qDirs,&kMatrix,sideBC,solverType,'x',solverTol,solverMaxIt,print,numThreads);
-    Xsolver.compute_DiffusionCoefficient();
+    if(!solved(Xsolver.compute_DiffusionCoefficient())) {
+        return false;
+    }
 
     ArtificialFlux_Diffusion Ysolver(&T,&qDirs_tmp,&kMatrix,sideBC,solverType,'y',solverTol,solverMaxIt,print,numThreads);
-    Ysolver.compute_DiffusionCoefficient();
+    if(!solved(Ysolver.compute_DiffusionCoefficient())) {
+        return false;
+    }
 
     omp_set_num_threads(numThreads);
 #pragma omp parallel for
@@ -64,7 +73,9 @@ bool ArtificialFlux::compute() {
     }
 
     ArtificialFlux_Diffusion Zsolver(&T,&qDirs_tmp,&kMatrix,sideBC,solverType,'z',solverTol,solverMaxIt,print,numThreads);
-    Zsolver.compute_DiffusionCoefficient();
+    if(!solved(Zsolver.compute_DiffusionCoefficient())) {
+        return false;
+    }
 
     omp_set_num_threads(numThreads);
 #pragma omp parallel for
