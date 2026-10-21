@@ -54,7 +54,7 @@ cond_map.add_material((90, 255), 12)
 #.     heterogeneous samples the two results legitimately differ
 #.  5. tolerance - accuracy of the numerical solver, defaults to 1e-5
 #.  6. maxiter - maximum number of iterations, defaults to 10,000
-#.  7. solver_type - the linear solver used. Can be 'bicgstab' (default), 'cg', 'gmres', or 'direct'
+#.  7. solver_type - the linear solver used. Can be 'cg' (default), 'bicgstab', 'gmres', or 'direct'
 #.  8. matrix_free - whether to use the matrix-free approach (default), which never assembles the big sparse A matrix and
 #.     needs less memory, or to assemble the matrix (matrix_free=False). It applies to the iterative solvers of the
 #.     isotropic finite volume and of the finite element methods

@@ -256,7 +256,7 @@ cond_map.add_material((3, 3), 100)
 #.     (see the thermal conductivity tutorial)
 #.  5. tolerance - accuracy of the numerical solver, defaults to 1e-5
 #.  6. maxiter - maximum number of iterations, defaults to 10,000
-#.  7. solver_type - the linear solver used. Can be 'bicgstab' (default), 'cg', 'gmres', or 'direct'
+#.  7. solver_type - the linear solver used. Can be 'cg' (default), 'bicgstab', 'gmres', or 'direct'
 
 k_eff_x, T_x, q_x = puma.compute_thermal_conductivity(ws_cropped,cond_map, 'x', 's', tolerance=1e-4, solver_type='bicgstab')
 k_eff_y, T_y, q_y = puma.compute_thermal_conductivity(ws_cropped,cond_map, 'y', 's', tolerance=1e-4, solver_type='bicgstab')

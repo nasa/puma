@@ -46,15 +46,12 @@ def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', pr
         :type tolerance: float
         :param maxiter: maximum Iterations for solver
         :type maxiter: int
-        :param solver_type: solver type (default: 'cg' for method='fe', 'bicgstab' for method='fv').
-            Options: 'cg', 'bicgstab', 'gmres', 'minres', 'direct'. Not every method supports every
-            solver: MPFA (anisotropic maps or method='fv-mpfa') supports only 'bicgstab', 'gmres' and
-            'direct', and 'minres' is method='fe' only; an unsupported request raises a ValueError.
-            Avoid 'minres' for high-contrast materials (>100:1): its backward-error convergence criterion
-            can give inaccurate results for ill-conditioned systems. Avoid 'bicgstab' for method='fe':
-            it can fail or converge very slowly, especially with matrix_free=True. For the finite volume
-            solvers at high material contrast prefer 'bicgstab': restarted 'gmres' can converge very
-            slowly on the periodic systems
+        :param solver_type: 'cg', 'bicgstab', 'gmres', 'minres' or 'direct'; default 'cg' for method='fe' and the
+            isotropic finite volume solver, 'bicgstab' for MPFA (anisotropic maps or method='fv-mpfa'). MPFA
+            supports only 'bicgstab', 'gmres' and 'direct', and 'minres' only method='fe'; other requests raise a
+            ValueError. At high contrast (>100:1) avoid 'minres' (it can stop far from the solution) and, on the
+            periodic finite volume systems, restarted 'gmres' (very slow); avoid 'bicgstab' with method='fe' (it
+            can fail or stall, especially matrix-free)
         :type solver_type: string
         :param display_iter: display iterations and residual
         :type display_iter: bool
@@ -116,7 +113,9 @@ def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', pr
     direction = direction.lower()
 
     if solver_type is None:
-        solver_type = 'cg' if method == 'fe' else 'bicgstab'
+        # the isotropic FV and the FE systems are symmetric; MPFA's are not
+        symmetric = method == 'fe' or (method == 'fv' and isinstance(cond_map, IsotropicConductivityMap))
+        solver_type = 'cg' if symmetric else 'bicgstab'
 
     if method == "fv":
         if isinstance(cond_map, IsotropicConductivityMap):
@@ -185,15 +184,12 @@ def compute_electrical_conductivity(workspace, cond_map, direction, side_bc='p',
         :type tolerance: float
         :param maxiter: maximum Iterations for solver
         :type maxiter: int
-        :param solver_type: solver type (default: 'cg' for method='fe', 'bicgstab' for method='fv').
-            Options: 'cg', 'bicgstab', 'gmres', 'minres', 'direct'. Not every method supports every
-            solver: MPFA (anisotropic maps or method='fv-mpfa') supports only 'bicgstab', 'gmres' and
-            'direct', and 'minres' is method='fe' only; an unsupported request raises a ValueError.
-            Avoid 'minres' for high-contrast materials (>100:1): its backward-error convergence criterion
-            can give inaccurate results for ill-conditioned systems. Avoid 'bicgstab' for method='fe':
-            it can fail or converge very slowly, especially with matrix_free=True. For the finite volume
-            solvers at high material contrast prefer 'bicgstab': restarted 'gmres' can converge very
-            slowly on the periodic systems
+        :param solver_type: 'cg', 'bicgstab', 'gmres', 'minres' or 'direct'; default 'cg' for method='fe' and the
+            isotropic finite volume solver, 'bicgstab' for MPFA (anisotropic maps or method='fv-mpfa'). MPFA
+            supports only 'bicgstab', 'gmres' and 'direct', and 'minres' only method='fe'; other requests raise a
+            ValueError. At high contrast (>100:1) avoid 'minres' (it can stop far from the solution) and, on the
+            periodic finite volume systems, restarted 'gmres' (very slow); avoid 'bicgstab' with method='fe' (it
+            can fail or stall, especially matrix-free)
         :type solver_type: string
         :param display_iter: display iterations and residual
         :type display_iter: bool
