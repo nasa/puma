@@ -20,10 +20,10 @@ notebook = False  # when running locally, actually open pyvista window
 # material used, the void phase is contained in grayscale range [0,89] and the solid phase is contained in the grayscale
 # range of [90,255]. This range varies for each tomography sample.
 #
-# The outputs of the continuum tortuosity simulation are the continuum tortuosity factors, the effective diffusivity,
-# the porosity, and the steady state concentration profile. Only the entry of the tortuosity factors along the
-# simulation direction is a tortuosity factor (the other two are the porosity divided by the cross fluxes), whereas the
-# effective diffusivity, normalized by the diffusivity of the void phase, is a column of the effective diffusivity tensor.
+# In the x solve below, the outputs are (n_eff_x, Deff_x, poro, C_x). Deff_x is the x column of the effective
+# diffusivity tensor, relative to the void-phase diffusivity. n_eff_x contains poro / Deff_x entry by entry, but
+# only n_eff_x[0] is a tortuosity factor; the other entries involve transverse fluxes. C_x is the steady
+# concentration field for a unit concentration drop along x. The y and z solves follow the same convention.
 
 
 # Import an example tomography file of size 200^3 and voxel length 1.3e-6
@@ -36,10 +36,10 @@ ws_fiberform = puma.import_3Dtiff(puma.path_to_example_file("200_fiberform.tif")
 #.  1. workspace - the computational domain for the simulation, containing your material microstructure
 #.  2. cutoff - the grayscale values for the void phase. [0,89] for this tomography sample
 #.  3. direction - the simulation direction, 'x', 'y', or 'z'
-#.  4. side_bc - boundary condition in the non-simulation direction. Can be 'p' - periodic (default) or 's' - symmetric,
-#.     which select the periodic cell or the plate problem as in the thermal conductivity tutorial
-#.  5. tolerance - accuracy of the numerical solver, defaults to 1e-4
-#.  6. maxiter - maximum number of iterations, defaults to 10,000
+#.  4. side_bc - 'p' (default) solves a periodic cell; 's' holds the two loaded faces at 0 and 1, with no flux
+#.     through the side faces, as in the thermal conductivity tutorial
+#.  5. tolerance - relative tolerance of the iterative solver, defaults to 1e-4
+#.  6. maxiter - iteration limit passed to the iterative solver, defaults to 10,000
 #.  7. solver_type - the linear solver used. Can be 'cg' (default), 'bicgstab', 'gmres', or 'direct'
 
 n_eff_x, Deff_x, poro, C_x = puma.compute_continuum_tortuosity(ws_fiberform, (0,89), 'x', side_bc='s', tolerance=1e-4, solver_type='cg')

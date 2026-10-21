@@ -3,17 +3,21 @@ import numpy as np
 
 
 class IsotropicConductivityBC:
-    """ Prescribed (Dirichlet) temperatures for the isotropic finite volume conductivity solver, passed as
-        prescribed_bc with direction=''. Values are held fixed at voxel centers, on any voxel; unset voxels
-        (np.inf) remain ordinary unknowns solved by the PDE, and at least one voxel must be set. The MPFA and
-        MPSA solvers take their values on the boundary-face vertices instead (AnisotropicConductivityBC,
-        ElasticityBC); method='fe' has no prescribed mode.
+    """ Store prescribed voxel-center temperatures or potentials for the isotropic FV solver
 
         :param workspace: domain
-        :type workspace: Workspace
+        :type workspace: pumapy.Workspace
 
-        :var dirichlet: of size (X, Y, Z), the temperatures to hold fixed at voxel centers, initialized as np.inf
-        :vartype dirichlet: np.ndarray
+        :var dirichlet: values to hold fixed, shape (X, Y, Z); initialized to np.inf for unset voxels
+        :vartype dirichlet: numpy.ndarray
+
+        Pass as prescribed_bc with direction='' to compute_thermal_conductivity or compute_electrical_conductivity,
+        using method='fv' and IsotropicConductivityMap.
+        Values can be set on any voxel, including interior voxels. Set at least one finite value; unset values
+        remain unknowns. The domain faces are insulated under side_bc='s' or periodic under side_bc='p', including
+        across the seam between prescribed boundary voxels.
+
+        MPFA uses AnisotropicConductivityBC instead. FE has no prescribed mode.
 
         :Example:
 
@@ -32,20 +36,23 @@ class IsotropicConductivityBC:
 
 
 class AnisotropicConductivityBC:
-    """ Prescribed (Dirichlet) temperatures for the MPFA conductivity solver, passed as prescribed_bc with
-        direction=''. Values are sampled on the boundary-face vertex grids and interpolated by the solver to its
-        sub-face continuity points; unset vertices (np.nan) keep the side_bc closure (zero-normal-flux symmetry
-        under 's', periodic wrap under 'p'), and at least one vertex must be set.
+    """ Store prescribed boundary-face temperatures or potentials for the MPFA solver
 
         :param workspace: domain
-        :type workspace: Workspace
+        :type workspace: pumapy.Workspace
 
-        :var xfaces: of size (2, Y+1, Z+1), the temperatures on the -x and +x faces, initialized as np.nan
-        :vartype xfaces: np.ndarray
-        :var yfaces: of size (2, X+1, Z+1), the temperatures on the -y and +y faces, initialized as np.nan
-        :vartype yfaces: np.ndarray
-        :var zfaces: of size (2, X+1, Y+1), the temperatures on the -z and +z faces, initialized as np.nan
-        :vartype zfaces: np.ndarray
+        :var xfaces: values on the -x and +x faces, shape (2, Y+1, Z+1); initialized to np.nan for unset vertices
+        :vartype xfaces: numpy.ndarray
+        :var yfaces: values on the -y and +y faces, shape (2, X+1, Z+1); initialized to np.nan
+        :vartype yfaces: numpy.ndarray
+        :var zfaces: values on the -z and +z faces, shape (2, X+1, Y+1); initialized to np.nan
+        :vartype zfaces: numpy.ndarray
+
+        Pass as prescribed_bc with direction='' to compute_thermal_conductivity or compute_electrical_conductivity,
+        selecting MPFA through method and cond_map.
+        Values are sampled on face-vertex grids and interpolated to the solver's sub-face continuity points.
+        Set at least one finite value. Unset vertices retain zero normal flux under side_bc='s' or periodic wrap
+        under side_bc='p'. FE has no prescribed mode.
 
         :Example:
 
@@ -64,9 +71,10 @@ class AnisotropicConductivityBC:
 class ElasticityBC:
     """ Prescribed (Dirichlet) displacements for compute_stress_analysis (MPSA solver). Values are sampled on
         the boundary-face vertex grids per displacement component; unset components (np.nan) keep the side_bc
-        closure (symmetry/roller under 's', periodic wrap under 'p', not a traction-free surface), and at least
-        one component must be set. Prescribing too few components leaves rigid-body modes unconstrained (a
-        singular system); one fully prescribed face removes them.
+        closure (mirrored across the face under 's', leaving the normal displacement free unlike a roller;
+        wrapped to the opposite face under 'p'; neither is a traction-free surface), and at least one component
+        must be set. Prescribing too few components leaves rigid-body modes unconstrained (a singular system);
+        one fully prescribed face removes them.
 
         :param workspace: domain
         :type workspace: Workspace

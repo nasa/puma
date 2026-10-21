@@ -18,94 +18,114 @@ import pyvista as pv
 
 def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', prescribed_bc=None, tolerance=1e-5,
                                  maxiter=10000, solver_type=None, display_iter=True, method="fv", matrix_free=True):
-    """ Compute the thermal conductivity
+    """ Compute one column of the effective thermal conductivity tensor
 
-        :param workspace: domain
+        :param workspace: domain (at least 3x3x3 voxels with the FV solvers)
         :type workspace: pumapy.Workspace
-        :param cond_map: local constituents thermal conductivities
-        :type cond_map: IsotropicConductivityMap or AnisotropicConductivityMap
-        :param direction: direction for solve ('x','y','z', or '' for prescribed_bc). If provided, prescribed_bc is ignored
+        :param cond_map: thermal conductivity of each material phase (zero is allowed except with MPFA).
+            The map must cover every voxel. Axial/radial material definitions require workspace.orientation.
+        :type cond_map: pumapy.IsotropicConductivityMap or pumapy.AnisotropicConductivityMap
+        :param direction: loaded direction, 'x', 'y' or 'z'; '' solves with prescribed_bc instead
         :type direction: string
-        :param side_bc: side boundary conditions can be symmetric ('s') or periodic ('p'). Only periodic available when
-            method='fe'. For the finite volume solvers' direction mode the two values select different loading ensembles: 'p' computes
-            the affine-periodic effective conductivity (the fully periodic cell driven by the average gradient of the
-            requested direction, comparable to method='fe'), while 's' computes the plate sandwich response
-            (temperature-loaded faces with symmetric side faces). Heterogeneous results legitimately differ between
-            the two ensembles.
+        :param side_bc: 'p' for a periodic cell, or 's' for two isothermal plates with insulated side faces.
+            FE supports only 'p'; prescribed-mode conditions are described below
         :type side_bc: string
-        :param prescribed_bc: object holding dirichlet BC, only available for isotropic or MPFA implementations.
-            Need to set direction='' in order to provide it. When prescribed_bc is provided, keff is not printed but it is
-            computed as if direction=='x' for testing purposes. AnisotropicConductivityBC values are supplied on the
-            boundary-face vertex grids (xfaces has shape (2, Y+1, Z+1), analogously for y/z); MPFA interpolates the
-            samples to its sub-face continuity points, and unset (np.nan) vertices keep the side_bc closure
-            (zero-normal-flux symmetry under 's', periodic wrap under 'p'), so with every face fully prescribed
-            the result is independent of side_bc. IsotropicConductivityBC values are voxel-centered and unset
-            (np.inf) voxels remain ordinary unknowns solved by the PDE. At least one value must be set.
+        :param prescribed_bc: fixed temperatures for direction='' (FV only): IsotropicConductivityBC for the
+            isotropic FV solver, or AnisotropicConductivityBC for MPFA. Ignored when a direction is specified
         :type prescribed_bc: pumapy.IsotropicConductivityBC or pumapy.AnisotropicConductivityBC or None
-        :param tolerance: tolerance for iterative solver
+        :param tolerance: relative tolerance of the iterative solver
         :type tolerance: float
-        :param maxiter: maximum Iterations for solver
+        :param maxiter: iteration limit passed to the iterative solver
         :type maxiter: int
-        :param solver_type: 'cg', 'bicgstab', 'gmres', 'minres' or 'direct'; default 'cg' for method='fe' and the
-            isotropic finite volume solver, 'bicgstab' for MPFA (anisotropic maps or method='fv-mpfa'). MPFA
-            supports only 'bicgstab', 'gmres' and 'direct', and 'minres' only method='fe'; other requests raise a
-            ValueError. At high contrast (>100:1) avoid 'minres' (it can stop far from the solution) and, on the
-            periodic finite volume systems, restarted 'gmres' (very slow); avoid 'bicgstab' with method='fe' (it
-            can fail or stall, especially matrix-free)
-        :type solver_type: string
+        :param solver_type: 'bicgstab', 'gmres' or 'direct' for any method; isotropic FV and FE also support 'cg',
+            and FE supports 'minres'. None selects 'cg' for isotropic FV and FE, or 'bicgstab' for MPFA
+        :type solver_type: string or None
         :param display_iter: display iterations and residual
         :type display_iter: bool
-        :param method: whether to use finite volume solver ('fv', either isotropic solver if IsotropicConductivityMap
-            is passed, or mpfa if AnisotropicConductivityMap), mpfa for either map ('fv-mpfa') or finite element
-            Q1 EBE solver ('fe'). For large domains with anisotropic or oriented materials 'fe' (matrix-free by
-            default) is the low-memory choice: the estimated additional peak memory at 300^3 is 8.9 GB, against
-            25 GB for mpfa
+        :param method: 'fv' selects isotropic FV for IsotropicConductivityMap or MPFA for
+            AnisotropicConductivityMap; 'fv-mpfa' selects MPFA for either map; 'fe' selects FE
         :type method: string
-        :param matrix_free: if True, then use matrix-free method if possible (only available for fv isotropic solver or
-            for fe solver when the solver type is not 'direct')
+        :param matrix_free: use the matrix-free operator (isotropic FV and FE solvers, iterative solvers only)
         :type matrix_free: bool
-        :return: thermal conductivity, temperature field, flux
-        :rtype: ((float, float, float), numpy.ndarray, numpy.ndarray)
+        :return: ``(keff, T, q)``:
 
-        In direction mode, all methods return the total temperature (affine
-        ramp plus periodic fluctuation) and the flux for a unit temperature
-        drop across the loaded axis. The returned flux is q = +K grad(T),
-        the negative of the Fourier heat flux. Gauges and sample points differ
-        between methods (FE zero-mean nodal, finite volume pinned-cell
-        cell-centered), so compare fields up to an additive constant;
-        fluxes are gauge invariant. Values in zero-conductivity cells are
-        nonphysical. With side_bc='s', the isotropic finite volume solver
-        returns zeros in the flux field on the two loaded boundary planes:
-        this limits the returned field only (keff is unaffected), so leave
-        those planes out of field averages. The FE 'direct' solve rejects
-        singular or numerically near-singular conductivity tensors; use 'cg'
-        for those.
+            * keff: three entries of the loaded tensor column, e.g. (kxx, kyx, kzx) for 'x', in the units of the
+              phase conductivities. In prescribed mode, use only T and q; keff is not, in general, an effective
+              property.
+            * T: temperature field, shape (X, Y, Z).
+            * q: flux field, shape (X, Y, Z, 3), with components (qx, qy, qz). q = +K grad(T), the opposite sign
+              of the physical heat flux.
+        :rtype: (list, numpy.ndarray, numpy.ndarray)
+        :raises ValueError: if the chosen method does not support solver_type
+        :raises Exception: if inputs are invalid, the solver reports failure or its solution is non-finite
+
+        For direction 'x', 'y' or 'z', T and q correspond to a unit temperature drop along that axis. With
+        side_bc='p', T is a linear ramp plus a periodic fluctuation, defined up to a constant. With side_bc='s',
+        the two loaded faces are held at 0 and 1. These two problems generally differ on heterogeneous materials.
+
+        With direction='', T and q follow prescribed_bc. Isotropic FV fixes voxel-center values, including
+        interior voxels. Its domain faces are insulated under 's' or periodic under 'p'; the periodic seam also
+        connects prescribed boundary voxels. MPFA fixes boundary-face values and uses side_bc only where values
+        are unset. Neither route normalizes keff by the prescribed temperature difference, so use only the fields.
+
+        Use consistent units: with conductivity in W/(m K), temperature in K and workspace.voxel_length in m,
+        q is in W/m^2. Values in zero-conductivity cells are not physical. With side_bc='s', the isotropic FV flux
+        normal to each boundary is zero in its boundary voxel layer: leave that layer out when averaging that
+        component.
+
+        Non-convergence reported by the iterative solver raises an Exception. At high contrast, MINRES can stop
+        far from the solution and GMRES can converge slowly on periodic FV systems. In FE, BiCGSTAB can stall;
+        prefer CG. FE 'direct' rejects nonzero singular or near-singular tensors; use 'cg' for those.
+
+        See also plot_conductivity_fields and export_conductivity_fields_vti for plotting and exporting the fields.
 
         :Example:
 
+        A two-phase laminate loaded across its layers:
+
+        >>> import numpy as np
         >>> import pumapy as puma
-        >>> ws_fiberform = puma.import_3Dtiff(puma.path_to_example_file("200_fiberform.tif"), 1.3e-6)
-        Importing .../200_fiberform.tif ... Done
-        >>> ws_fiberform.rescale(0.5, segmented=False)
-        Rescaled workspace size: (100, 100, 100)
-        >>> # Conductivity with Isotropic local phases
+        >>> ws = puma.Workspace.from_shape_value((8, 6, 4), 1)
+        >>> ws[4:, :, :] = 2
         >>> cond_map = puma.IsotropicConductivityMap()
-        >>> cond_map.add_material((0, 89), 0.0257)
-        >>> cond_map.add_material((90, 255), 12)
-        >>> k_eff_x, T_x, q_x = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'x', 's', matrix_free=True)
+        >>> cond_map.add_material((1, 1), 1)
+        >>> cond_map.add_material((2, 2), 4)
+        >>> keff, T, q = puma.compute_thermal_conductivity(ws, cond_map, 'x', display_iter=False)
         Approximate memory requirement for simulation...
-        >>> # Conductivity with Anisotropic local phases
-        >>> puma.compute_orientation_st(ws_fiberform, cutoff=(90, 255))
-        First gradient computation...
+        >>> bool(np.allclose(keff, [1.6, 0, 0]))  # harmonic mean of the two conductivities
+        True
+        >>> T.shape, q.shape
+        ((8, 6, 4), (8, 6, 4, 3))
+
+        A uniform anisotropic material with its conducting axis halfway between x and z:
+
+        >>> ws = puma.Workspace.from_shape_value((6, 6, 6), 1, orientation=True)
+        >>> ws.orientation[:] = [1 / np.sqrt(2), 0, 1 / np.sqrt(2)]
         >>> cond_map = puma.AnisotropicConductivityMap()
-        >>> # conductivity of the void phase to be 0.0257 (air at STP)
-        >>> cond_map.add_isotropic_material((0, 89), 0.0257)
-        >>> # axial fiber conductivity of 12, radial fiber conductivity of 0.7
-        >>> cond_map.add_material_to_orient((90, 255), 12., 0.7)
-        >>> k_eff_z, T_z, q_z = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'z', 's')  # method='fe' for finite element
+        >>> cond_map.add_material_to_orient((1, 1), 10, 1)
+        >>> keff, T, q = puma.compute_thermal_conductivity(ws, cond_map, 'x', display_iter=False)
         Approximate memory requirement for simulation...
-        >>> # puma.plot_conductivity_fields(ws_fiberform, T_z, q_z)  # to visualize fields
-        >>> # puma.export_conductivity_fields_vti("path/to/folder/fields", ws_fiberform, T_z, q_z)  # to export fields
+        >>> bool(np.allclose(keff, [5.5, 0, 4.5]))
+        True
+        >>> keff_fe, T_fe, q_fe = puma.compute_thermal_conductivity(
+        ...     ws, cond_map, 'x', method='fe', display_iter=False)
+        Approximate memory requirement for simulation...
+        >>> bool(np.allclose(keff_fe, [5.5, 0, 4.5]))
+        True
+
+        For prescribed temperatures, discard keff and use the fields:
+
+        >>> ws = puma.Workspace.from_shape_value((8, 6, 4), 1)
+        >>> cond_map = puma.IsotropicConductivityMap()
+        >>> cond_map.add_material((1, 1), 2)
+        >>> bc = puma.IsotropicConductivityBC(ws)
+        >>> bc.dirichlet[0] = 300
+        >>> bc.dirichlet[-1] = 310
+        >>> _, T, q = puma.compute_thermal_conductivity(
+        ...     ws, cond_map, '', side_bc='s', prescribed_bc=bc, display_iter=False)
+        Approximate memory requirement for simulation...
+        >>> bool(np.allclose(T[0], 300) and np.allclose(T[-1], 310))
+        True
     """
 
     if not isinstance(direction, str):
@@ -156,96 +176,107 @@ def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', pr
 
 def compute_electrical_conductivity(workspace, cond_map, direction, side_bc='p', prescribed_bc=None, tolerance=1e-5,
                                     maxiter=10000, solver_type=None, display_iter=True, method="fv", matrix_free=True):
-    """ Compute the electrical conductivity
+    """ Compute one column of the effective electrical conductivity tensor
 
-        :param workspace: domain
+        :param workspace: domain (at least 3x3x3 voxels with the FV solvers)
         :type workspace: pumapy.Workspace
-        :param cond_map: local constituents electrical conductivities
-        :type cond_map: IsotropicConductivityMap or AnisotropicConductivityMap
-        :param direction: direction for solve ('x','y','z', or '' for prescribed_bc). If provided, prescribed_bc is ignored
+        :param cond_map: electrical conductivity of each material phase (zero is allowed except with MPFA).
+            The map must cover every voxel. Axial/radial material definitions require workspace.orientation.
+        :type cond_map: pumapy.IsotropicConductivityMap or pumapy.AnisotropicConductivityMap
+        :param direction: loaded direction, 'x', 'y' or 'z'; '' solves with prescribed_bc instead
         :type direction: string
-        :param side_bc: side boundary conditions can be symmetric ('s') or periodic ('p'). Only periodic available when
-            method='fe'. For the finite volume solvers' direction mode the two values select different loading ensembles: 'p' computes
-            the affine-periodic effective conductivity (the fully periodic cell driven by the average gradient of the
-            requested direction, comparable to method='fe'), while 's' computes the plate sandwich response
-            (potential-loaded electrode faces with symmetric side faces). Heterogeneous results legitimately differ
-            between the two ensembles.
+        :param side_bc: 'p' for a periodic cell, or 's' for two equipotential electrodes with insulated side faces.
+            FE supports only 'p'; prescribed-mode conditions are described below
         :type side_bc: string
-        :param prescribed_bc: object holding dirichlet BC, only available for isotropic or MPFA implementations.
-            Need to set direction='' in order to provide it. When prescribed_bc is provided, keff is not printed but it is
-            computed as if direction=='x' for testing purposes. AnisotropicConductivityBC values are supplied on the
-            boundary-face vertex grids (xfaces has shape (2, Y+1, Z+1), analogously for y/z); MPFA interpolates the
-            samples to its sub-face continuity points, and unset (np.nan) vertices keep the side_bc closure
-            (zero-normal-flux symmetry under 's', periodic wrap under 'p'), so with every face fully prescribed
-            the result is independent of side_bc. IsotropicConductivityBC values are voxel-centered and unset
-            (np.inf) voxels remain ordinary unknowns solved by the PDE. At least one value must be set.
+        :param prescribed_bc: fixed potentials for direction='' (FV only): IsotropicConductivityBC for the
+            isotropic FV solver, or AnisotropicConductivityBC for MPFA. Ignored when a direction is specified
         :type prescribed_bc: pumapy.IsotropicConductivityBC or pumapy.AnisotropicConductivityBC or None
-        :param tolerance: tolerance for iterative solver
+        :param tolerance: relative tolerance of the iterative solver
         :type tolerance: float
-        :param maxiter: maximum Iterations for solver
+        :param maxiter: iteration limit passed to the iterative solver
         :type maxiter: int
-        :param solver_type: 'cg', 'bicgstab', 'gmres', 'minres' or 'direct'; default 'cg' for method='fe' and the
-            isotropic finite volume solver, 'bicgstab' for MPFA (anisotropic maps or method='fv-mpfa'). MPFA
-            supports only 'bicgstab', 'gmres' and 'direct', and 'minres' only method='fe'; other requests raise a
-            ValueError. At high contrast (>100:1) avoid 'minres' (it can stop far from the solution) and, on the
-            periodic finite volume systems, restarted 'gmres' (very slow); avoid 'bicgstab' with method='fe' (it
-            can fail or stall, especially matrix-free)
-        :type solver_type: string
+        :param solver_type: 'bicgstab', 'gmres' or 'direct' for any method; isotropic FV and FE also support 'cg',
+            and FE supports 'minres'. None selects 'cg' for isotropic FV and FE, or 'bicgstab' for MPFA
+        :type solver_type: string or None
         :param display_iter: display iterations and residual
         :type display_iter: bool
-        :param method: whether to use finite volume solver ('fv', either isotropic solver if IsotropicConductivityMap
-            is passed, or mpfa if AnisotropicConductivityMap), mpfa for either map ('fv-mpfa') or finite element
-            Q1 EBE solver ('fe'). For large domains with anisotropic or oriented materials 'fe' (matrix-free by
-            default) is the low-memory choice: the estimated additional peak memory at 300^3 is 8.9 GB, against
-            25 GB for mpfa
+        :param method: 'fv' selects isotropic FV for IsotropicConductivityMap or MPFA for
+            AnisotropicConductivityMap; 'fv-mpfa' selects MPFA for either map; 'fe' selects FE
         :type method: string
-        :param matrix_free: if True, then use matrix-free method if possible (only available for fv isotropic solver or
-            for fe solver when the solver type is not 'direct')
+        :param matrix_free: use the matrix-free operator (isotropic FV and FE solvers, iterative solvers only)
         :type matrix_free: bool
-        :return: electrical conductivity, potential field, flux
-        :rtype: ((float, float, float), numpy.ndarray, numpy.ndarray)
+        :return: ``(keff, V, q)``:
 
-        In direction mode, all methods return the total potential (affine
-        ramp plus periodic fluctuation) and the flux for a unit potential
-        drop across the loaded axis. The returned flux is +sigma grad(V),
-        the negative of the conventional current density J = -sigma grad(V).
-        Gauges and sample points differ between methods (FE zero-mean nodal,
-        finite volume pinned-cell cell-centered), so compare fields up to an
-        additive constant; fluxes are gauge invariant. Values in
-        zero-conductivity cells are nonphysical. With side_bc='s', the
-        isotropic finite volume solver returns zeros in the flux field on the
-        two loaded boundary planes: this limits the returned field only (keff
-        is unaffected), so leave those planes out of field averages. The FE
-        'direct' solve rejects singular or numerically near-singular
-        conductivity tensors; use 'cg' for those.
+            * keff: three entries of the loaded tensor column, e.g. (sigma_xx, sigma_yx, sigma_zx) for 'x', in the
+              units of the phase conductivities. In prescribed mode, use only V and q; keff is not, in general,
+              an effective property.
+            * V: electric potential field, shape (X, Y, Z).
+            * q: flux field, shape (X, Y, Z, 3), with components (qx, qy, qz). q = +sigma grad(V), the opposite
+              sign of the physical current density.
+        :rtype: (list, numpy.ndarray, numpy.ndarray)
+        :raises ValueError: if the chosen method does not support solver_type
+        :raises Exception: if inputs are invalid, the solver reports failure or its solution is non-finite
+
+        For direction 'x', 'y' or 'z', V and q correspond to a unit potential drop along that axis. With
+        side_bc='p', V is a linear ramp plus a periodic fluctuation, defined up to a constant. With side_bc='s',
+        the two loaded faces are held at 0 and 1. These two problems generally differ on heterogeneous materials.
+
+        With direction='', V and q follow prescribed_bc. Isotropic FV fixes voxel-center values, including
+        interior voxels. Its domain faces are insulated under 's' or periodic under 'p'; the periodic seam also
+        connects prescribed boundary voxels. MPFA fixes boundary-face values and uses side_bc only where values
+        are unset. Neither route normalizes keff by the prescribed potential difference, so use only the fields.
+
+        Use consistent units: with conductivity in S/m, potential in V and workspace.voxel_length in m, q is in
+        A/m^2. Values in zero-conductivity cells are not physical. With side_bc='s', the isotropic FV flux normal
+        to each boundary is zero in its boundary voxel layer: leave that layer out when averaging that component.
+
+        Non-convergence reported by the iterative solver raises an Exception. At high contrast, MINRES can stop
+        far from the solution and GMRES can converge slowly on periodic FV systems. In FE, BiCGSTAB can stall;
+        prefer CG. FE 'direct' rejects nonzero singular or near-singular tensors; use 'cg' for those.
+
+        See also plot_conductivity_fields and export_conductivity_fields_vti for plotting and exporting the fields.
+
+        :Example:
+
+        >>> import numpy as np
+        >>> import pumapy as puma
+        >>> ws = puma.Workspace.from_shape_value((8, 6, 4), 1)
+        >>> cond_map = puma.IsotropicConductivityMap()
+        >>> cond_map.add_material((1, 1), 5)
+        >>> keff, V, q = puma.compute_electrical_conductivity(ws, cond_map, 'y', display_iter=False)
+        Approximate memory requirement for simulation...
+        >>> bool(np.allclose(keff, [0, 5, 0]))
+        True
+        >>> V.shape, q.shape
+        ((8, 6, 4), (8, 6, 4, 3))
     """
     return compute_thermal_conductivity(workspace, cond_map, direction, side_bc, prescribed_bc, tolerance, maxiter,
                                         solver_type, display_iter, method, matrix_free)
 
 
 def export_conductivity_fields_vti(filepath, workspace, T, q):
-    """ Export conductivity fields, as output by the conductivity function
+    """ Export the workspace and the fields returned by the conductivity functions to a .vti file
 
         :param filepath: path of the .vti file to write (the extension is added if missing)
         :type filepath: string
         :param workspace: domain
-        :type workspace: puma.Workspace or numpy.ndarray
-        :param T: temperature field
+        :type workspace: pumapy.Workspace or numpy.ndarray
+        :param T: temperature (or potential) field (X, Y, Z)
         :type T: numpy.ndarray
-        :param q: flux field
+        :param q: flux field (X, Y, Z, 3)
         :type q: numpy.ndarray
     """
     export_vti(filepath, {"ws": workspace, "T": T, "q": q})
 
 
 def plot_conductivity_fields(workspace, T, q, show_cbar=True, show_edges=False, xy_view=False, rm_id=None, notebook=False):
-    """ Plot the workspace colored by the temperature and flux fields, as output by the conductivity function
+    """ Plot the workspace and the fields returned by the conductivity functions
 
         :param workspace: domain
-        :type workspace: pumapy.Workspace
-        :param T: temperature field
+        :type workspace: pumapy.Workspace or numpy.ndarray
+        :param T: temperature (or potential) field (X, Y, Z)
         :type T: numpy.ndarray
-        :param q: flux field
+        :param q: flux field (X, Y, Z, 3)
         :type q: numpy.ndarray
         :param show_cbar: show colorbar in each plot
         :type show_cbar: bool
@@ -253,7 +284,7 @@ def plot_conductivity_fields(workspace, T, q, show_cbar=True, show_edges=False, 
         :type show_edges: bool
         :param xy_view: show plot aligned with xy plane
         :type xy_view: bool
-        :param rm_id: remove a phase of the material from thresholded mesh
+        :param rm_id: grayscale value hidden from the field plots (e.g. the void phase)
         :type rm_id: float or None
         :param notebook: plotting interactively in a jupyter notebook
         :type notebook: bool

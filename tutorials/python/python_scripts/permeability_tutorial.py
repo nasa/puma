@@ -47,8 +47,9 @@ notebook = False  # when running locally, actually open pyvista window
 # very large runs where only the effective permeability is needed, the following options minimize the memory:
 # matrix_free=True, precondition=False, output_fields=False.
 #
-# Note also that the accuracy of the voxel-based discretization is first order: narrow channels and throats need to be
-# resolved by several voxels (a channel 10 voxels wide measures about 17% below its analytical permeability).
+# Note also that narrow channels and throats need to be resolved by several voxels: a slit 10 voxels wide reads about 1%
+# below its analytical permeability, while curved walls, staircased by the voxels, converge more slowly (a circular
+# tube 10 voxels wide reads about 15% low).
 
 # ### Transverse flow through a square array of cylinders
 # 
@@ -80,6 +81,10 @@ print(f"Numerical diagonal permeability (x, y): {keff[0, 0]}, {keff[1, 1]}")
 print(f"Difference from the analytical solution: {(keff[0, 0] - keff_analytical) / keff_analytical * 100.:.1f}%")
 
 # The remaining difference comes from the voxel discretization of the cylinders (see the note on accuracy above).
+#
+# Each of u_x, u_y and u_z is a full velocity vector field for a different loading direction, not one velocity
+# component. Its domain mean is the corresponding column of keff. Iterative solves can select one direction with
+# direction='x', 'y' or 'z'; the other fields are then None. The direct solver always solves all three directions.
 #
 # We can also visualize the output velocity fields as:
 

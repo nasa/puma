@@ -153,6 +153,8 @@ class AxialRadiationSolver:
         if self.direction not in ('x', 'y', 'z'):
             raise Exception("direction must be 'x', 'y', or 'z', got "
                             + repr(self.direction))
+        if self.sources_number < 1:
+            raise Exception("sources_number must be at least 1, got {!r}.".format(self.sources_number))
 
         self.matrix = _binarize_void(self.matrix, self.void_cutoff)
 

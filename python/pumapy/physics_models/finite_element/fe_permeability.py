@@ -555,8 +555,8 @@ class Permeability(PropertySolver):
         if self.tolerance > 1e-7 and self.solver_type == 'minres':
             print_warning("The minres permeability solver requires a lower tolerance value than other PuMA solvers. A tolerance value of 1e-7 or lower is recommended")
 
-        if compute_volume_fraction(self.ws, (1, 1), display=False) == 1:
+        solid_fraction = compute_volume_fraction(self.ws, (1, 1), display=False)
+        if solid_fraction == 1:
             raise Exception("Entire domain is solid - double check the provided cutoff")
-
-        if compute_volume_fraction(self.ws, (0, 0), display=False) == 0:
-            raise Exception("Entire domain is empty - double check the provided cutoff")
+        if solid_fraction == 0:
+            raise Exception("Entire domain is fluid - double check the provided cutoff")

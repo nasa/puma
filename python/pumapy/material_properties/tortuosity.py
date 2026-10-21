@@ -8,48 +8,68 @@ import numpy as np
 
 def compute_continuum_tortuosity(workspace, cutoff, direction, side_bc='p',
                                  tolerance=1e-4, maxiter=10000, solver_type='cg', display_iter=True, matrix_free=True):
-    """ Compute the tortuosity modelling the local conductivity as isotropic
+    """ Compute a phase's continuum tortuosity factor from its effective diffusivity with isotropic FV
 
-        :param workspace: domain
+        :param workspace: domain (at least 3x3x3 voxels)
         :type workspace: pumapy.Workspace
-        :param cutoff: cutoff to binarize domain specifying the void phase
+        :param cutoff: inclusive range (low, high) of the diffusing phase
         :type cutoff: (int, int)
-        :param direction: direction for solve ('x','y', or 'z')
+        :param direction: loaded direction, 'x', 'y' or 'z'
         :type direction: string
-        :param side_bc: side boundary conditions (string) can be symmetric ('s') or periodic ('p'); the two values
-            select the same loading ensembles as compute_thermal_conductivity ('p' computes the affine-periodic
-            effective property, 's' the plate sandwich response). Under 'p' the returned concentration field in
-            solid (zero-diffusivity) cells is a gauge artifact of the periodic lifting and should be masked when
-            visualized
+        :param side_bc: 'p' for a periodic cell, or 's' for prescribed concentrations on the two loaded faces
+            and no flux through the side faces, as in compute_thermal_conductivity
         :type side_bc: string
-        :param tolerance: tolerance for iterative solver
+        :param tolerance: relative tolerance of the iterative solver
         :type tolerance: float
-        :param maxiter: maximum Iterations for solver
+        :param maxiter: iteration limit passed to the iterative solver
         :type maxiter: int
-        :param solver_type: solver type, options: 'cg' (default), 'bicgstab', 'gmres', 'direct'. An
-            unsupported request raises a ValueError
+        :param solver_type: 'cg' (default), 'bicgstab', 'gmres' or 'direct'
         :type solver_type: string
         :param display_iter: display iterations and residual
         :type display_iter: bool
-        :param matrix_free: if True, then use matrix-free method
+        :param matrix_free: use the matrix-free operator (iterative solvers only)
         :type matrix_free: bool
-        :return: tortuosity (only the entry of the loaded direction is a tortuosity: the other two are the
-            porosity divided by the signed cross fluxes of that load), effective diffusivity column normalized by
-            the void diffusivity, porosity, concentration field
-        :rtype: ((float, float, float), (float, float, float), float, numpy.ndarray)
+        :return: ``(eta, D, porosity, C)``:
 
-        If the void phase does not percolate along the requested direction (a
-        face-joining component under 's', a path winding around the periodic
-        cell under 'p'), the direction is blocked: the returned diffusivity
-        is exactly zero and the tortuosity infinite.
+            * eta: porosity divided by each entry of D. Only the entry along the loaded axis is a tortuosity
+              factor; the other two are ratios involving transverse fluxes.
+            * D: three entries of the effective diffusivity tensor column for the loaded direction, relative
+              to the diffusivity of the selected phase.
+            * porosity: volume fraction of the selected phase.
+            * C: concentration field, shape (X, Y, Z), for a unit concentration drop along the loaded direction.
+        :rtype: (list, list, float, numpy.ndarray)
+        :raises ValueError: if solver_type is unsupported
+        :raises Exception: if inputs are invalid, the solver reports failure or its solution is non-finite
+
+        Values of C outside the selected phase and in closed pores are not physical. Transport requires a
+        face-connected path joining the two loaded faces (side_bc='s') or winding around the periodic cell along
+        the loaded axis (side_bc='p'). Without such a path, a warning is printed and the returned D is zero and
+        eta is infinite. The loaded entry is a dimensionless transport factor, not a geometric path-length ratio.
 
         :Example:
 
         >>> import pumapy as puma
-        >>> ws_fiberform = puma.import_3Dtiff(puma.path_to_example_file("200_fiberform.tif"), 1.3e-6)
-        Importing ...
-        >>> n_eff_x, Deff_x, poro, C_x = puma.compute_continuum_tortuosity(ws_fiberform, (0, 89), 'x', side_bc='s', tolerance=1e-4)
+        >>> ws = puma.Workspace.from_shape_value((10, 8, 6), 1)
+        >>> ws[:, 2:6, 2:4] = 0  # a straight diffusing channel along x
+        >>> eta, D, porosity, C = puma.compute_continuum_tortuosity(
+        ...     ws, (0, 0), 'x', side_bc='s', tolerance=1e-10, display_iter=False)
         Approximate memory requirement for simulation...
+        >>> round(eta[0], 6), C.shape
+        (1.0, (10, 8, 6))
+
+        For a tomographic image, select the pore phase by its grayscale range. This central FiberForm crop
+        retains the image's voxel resolution but is only a workflow example, not a representative-volume study.
+
+        >>> ws = puma.import_3Dtiff(puma.path_to_example_file("200_fiberform.tif"), 1.3e-6)
+        Importing ...
+        >>> ws.matrix = ws.matrix[75:125, 75:125, 75:125].copy()
+        >>> eta, D, porosity, C = puma.compute_continuum_tortuosity(
+        ...     ws, (0, 89), 'x', side_bc='s', tolerance=1e-6, display_iter=False)
+        Approximate memory requirement for simulation...
+        >>> print("Porosity: {:.3f}; tortuosity along x: {:.3f}".format(porosity, eta[0]))
+        Porosity: 0.784; tortuosity along x: 1.254
+        >>> C.shape
+        (50, 50, 50)
     """
 
     direction = str(direction).lower()

@@ -12,96 +12,84 @@ def compute_elasticity(workspace, elast_map, direction, side_bc='p', tolerance=1
                        solver_type=None, display_iter=True, method="fv", matrix_free=True):
     """ Compute one column of the effective elasticity tensor
 
-        :param workspace: domain
+        :param workspace: domain (at least 3x3x3 voxels with method='fv')
         :type workspace: pumapy.Workspace
-        :param elast_map: local elasticity of the constituents
-        :type elast_map: pumapy.ElasticityMap
-        :param direction: direction for solve ('x','y', 'z', 'yz', 'xz', 'xy')
+        :param elast_map: elasticity of each material phase
+        :type elast_map: pumapy.experimental.ElasticityMap
+        :param direction: loaded direction, 'x', 'y' or 'z' (normal) or 'yz', 'xz' or 'xy' (shear)
         :type direction: string
-        :param side_bc: side boundary conditions can be symmetric ('s') or periodic ('p'). Only periodic available when
-            method='fe'. For method='fv' the two values select different loading ensembles: 'p' computes the
-            affine-periodic effective response (the fully periodic cell driven by the average strain of the requested
-            direction, comparable to method='fe'), while 's' computes the mirror sandwich response (displacement-loaded
-            faces with symmetric side faces). Heterogeneous results legitimately differ between the two ensembles.
-            Compare solvers only within one ensemble: 'p' is comparable to FE/FFT periodic homogenization, 's' is
-            not, and on non-periodically-cropped images the periodic ensemble additionally includes the wrap-seam
-            response.
+        :param side_bc: 'p' for a periodic cell, or 's' for loading through the faces with roller side faces;
+            method='fe' supports only 'p'
         :type side_bc: string
-        :param tolerance: tolerance for iterative solver
+        :param tolerance: relative tolerance of the iterative solver
         :type tolerance: float
-        :param maxiter: maximum Iterations for solver
+        :param maxiter: iteration limit passed to the iterative solver
         :type maxiter: int
-        :param solver_type: solver type (default: 'cg' for method='fe', 'bicgstab' for method='fv').
-            Options: 'cg', 'bicgstab', 'gmres', 'minres', 'direct'. MPSA (method='fv') supports only
-            'bicgstab', 'gmres' and 'direct'; an unsupported request raises a ValueError.
-            Avoid 'minres' for high-contrast materials (>100:1): its backward-error convergence criterion
-            can give inaccurate results for ill-conditioned systems. Avoid 'bicgstab' for method='fe':
-            it can fail or converge very slowly, especially with matrix_free=True
-        :type solver_type: string
+        :param solver_type: 'bicgstab', 'gmres' or 'direct' for MPSA; FE also supports 'cg' and 'minres'. None
+            selects 'bicgstab' for MPSA or 'cg' for FE
+        :type solver_type: string or None
         :param display_iter: display iterations and residual
         :type display_iter: bool
-        :param method: whether to use finite volume solver ('fv', i.e. mpsa) or finite element Q1 EBE solver ('fe').
-            Prefer 'fe' for through-layer shear on high-contrast layered media and for per-voxel
-            varying orientations. For large domains 'fe' (matrix-free by default) is the low-memory choice:
-            the estimated additional peak memory at 300^3 is 26 GB, against 221 GB for 'fv'
+        :param method: 'fv' for MPSA, or 'fe' for FE
         :type method: string
-        :param matrix_free: if True, then use matrix-free method if possible (only available for fe solver when
-            the solver type is not 'direct')
+        :param matrix_free: use the matrix-free operator (FE, iterative solvers only)
         :type matrix_free: bool
-        :return: elasticity column, displacement field, direct stresses (sigma xx, yy, zz), shear stresses
-            (tau yz, xz, xy)
-        :rtype: ((float, float, float, float, float, float), numpy.ndarray, numpy.ndarray, numpy.ndarray)
+        :return: ``(Ceff, u, s, t)``:
 
-        The returned column is column (x, y, z, yz, xz, xy) of the 6x6 tensor in Voigt order. Assembled from
-        the six directions, the tensor follows ElasticityMap's convention: engineering Voigt entries except the
-        shear diagonal C44, C55 and C66, which holds 2G (halve those three entries to compare with codes that
-        store G); get_E_nu_from_elasticity takes it as is.
+            * Ceff: six entries of the loaded tensor column, in the units of the phase stiffnesses.
+            * u: displacement field, shape (X, Y, Z, 3), in the length unit of workspace.voxel_length.
+            * s: normal stresses (sigma_xx, sigma_yy, sigma_zz), shape (X, Y, Z, 3).
+            * t: shear stresses (tau_yz, tau_xz, tau_xy), shape (X, Y, Z, 3).
+        :rtype: (list, numpy.ndarray, numpy.ndarray, numpy.ndarray)
+        :raises ValueError: if the chosen method does not support solver_type
+        :raises Exception: if inputs are invalid, the solver reports failure or its solution is non-finite
 
-        Both methods return the total displacement (affine ramp plus
-        periodic fluctuation) and engineering stresses for a unit
-        displacement drop across the domain; under 'p' the shear modes
-        split the engineering shear evenly between the two coupled
-        components. Gauges and sample points differ between methods (FE
-        zero-mean nodal, finite volume pinned-cell cell-centered), so
-        compare fields up to a rigid translation; stresses are gauge
-        invariant. Values in zero-stiffness cells are nonphysical, and
-        the FE 'direct' solve can hit a singular factorization; prefer
-        the default 'cg'. The method='fv' tensor can be mildly
-        asymmetric on heterogeneous media and must not be symmetrized;
-        on media with shear-shear couplings (oriented fibers, fully
-        anisotropic phases) it also changes slightly, of order 1e-3 of
-        the largest entry, when the image axes are relabeled. method='fe'
-        shows neither effect. Void-like phases need a small nonzero stiffness (about 1e-5 of
-        the solid).
+        Rows and columns follow the Voigt order (x, y, z, yz, xz, xy). As in ElasticityMap, the shear diagonal
+        C44, C55, C66 holds 2G, not G. For an orthotropic tensor, halve those entries to compare with a convention
+        storing G. get_E_nu_from_elasticity takes PuMA's convention as is.
+
+        The fields correspond to a unit displacement across the loaded direction. For shear, the loading strain
+        is that of unit displacements across both axes of the shear plane. With side_bc='p', u is a
+        linear ramp plus a periodic fluctuation, defined up to a translation. The 'p' and 's' problems generally
+        give different results on heterogeneous materials.
+
+        Prefer FE for shear across high-contrast layers or orientations that vary voxel by voxel. MPSA requires
+        nonzero phase stiffness; a small stiffness can approximate void. FE accepts zero-stiffness phases, but
+        'direct' can fail on them; prefer 'cg'. In FE, 'bicgstab' can stall and 'minres' can stop far from the
+        solution at high contrast. The MPSA tensor can be asymmetric on heterogeneous media; do not symmetrize it.
+
+        See also plot_elasticity_fields, warp_elasticity_fields and export_elasticity_fields_vti
+        in pumapy.experimental.
 
         :Example:
 
         >>> import pumapy as puma
-        >>> ws = puma.Workspace.from_shape_value((10, 10, 10), 1)
-        >>> ws[int(ws.matrix.shape[0] / 2):] = 2
+        >>> ws = puma.Workspace.from_shape_value((8, 8, 8), 1)
+        >>> ws[4:, :, :] = 2
         >>> elast_map = puma.experimental.ElasticityMap()
         >>> elast_map.add_isotropic_material((1, 1), 200, 0.3)
         >>> elast_map.add_isotropic_material((2, 2), 400, 0.1)
+        >>> C_x, u, s, t = puma.experimental.compute_elasticity(ws, elast_map, 'x', solver_type='direct')
+        Approximate memory requirement for simulation: ...
+        >>> len(C_x), u.shape, s.shape, t.shape
+        (6, (8, 8, 8, 3), (8, 8, 8, 3), (8, 8, 8, 3))
+        >>> C_x_fe, u_fe, s_fe, t_fe = puma.experimental.compute_elasticity(
+        ...     ws, elast_map, 'x', method='fe', display_iter=False)
+        Approximate memory requirement for simulation: ...
+
+        Assemble the six columns in Voigt order. For this orthotropic laminate, extract the elastic constants
+        from the full tensor:
+
+        >>> import numpy as np
         >>> C = np.zeros((6, 6))
-        >>> C[:, 0], u, s, t = puma.experimental.compute_elasticity(ws, elast_map, direction='x', solver_type='direct')
+        >>> for j, direction in enumerate(('x', 'y', 'z', 'yz', 'xz', 'xy')):
+        ...     C[:, j], _, _, _ = puma.experimental.compute_elasticity(
+        ...         ws, elast_map, direction, method='fe', display_iter=False)
         Approximate memory requirement for simulation: ...
-        >>> C[:, 1], u, s, t = puma.experimental.compute_elasticity(ws, elast_map, direction='y', solver_type='direct')
-        Approximate memory requirement for simulation: ...
-        >>> C[:, 2], u, s, t = puma.experimental.compute_elasticity(ws, elast_map, direction='z', solver_type='direct')
-        Approximate memory requirement for simulation: ...
-        >>> C[:, 3], u, s, t = puma.experimental.compute_elasticity(ws, elast_map, direction='yz', solver_type='direct')
-        Approximate memory requirement for simulation: ...
-        >>> C[:, 4], u, s, t = puma.experimental.compute_elasticity(ws, elast_map, direction='xz', solver_type='direct')
-        Approximate memory requirement for simulation: ...
-        >>> C[:, 5], u, s, t = puma.experimental.compute_elasticity(ws, elast_map, direction='xy', solver_type='direct')
-        Approximate memory requirement for simulation: ...
-        >>> coeffs = puma.experimental.get_E_nu_from_elasticity(C)
+        >>> moduli = puma.experimental.get_E_nu_from_elasticity(C)
         E1 ...
-        >>> # puma.experimental.plot_elasticity_fields(ws, u, s, t)  # to visualize fields
-        >>> # puma.experimental.warp_elasticity_fields(ws, u, s, t, 5)  # to visualize fields
-        >>> # puma.experimental.export_elasticity_fields_vti("path/to/folder/fields", ws, u, s, t)  # to export fields
-        >>> C1, u, s, t = puma.experimental.compute_elasticity(ws, elast_map, direction='x', solver_type='direct', method='fe')  # finite element solver
-        Approximate memory requirement for simulation: ...
+        >>> C.shape, len(moduli)
+        ((6, 6), 9)
     """
     if not isinstance(workspace, Workspace):
         raise Exception("Workspace must be a puma.Workspace.")
@@ -137,57 +125,55 @@ def compute_elasticity(workspace, elast_map, direction, side_bc='p', tolerance=1
 
 def compute_stress_analysis(workspace, elast_map, prescribed_bc, side_bc='p', tolerance=1e-5, maxiter=100000,
                             solver_type='bicgstab', display_iter=True):
-    """ Compute stress analysis based on specific user-input dirichlet boundary conditions
+    """ Compute displacement and stress fields under prescribed boundary displacements with MPSA
 
-        :param workspace: domain
+        :param workspace: domain (at least 3x3x3 voxels)
         :type workspace: pumapy.Workspace
-        :param elast_map: local elasticity of the constituents
-        :type elast_map: pumapy.ElasticityMap
-        :param prescribed_bc: object holding the elasticity dirichlet boundary conditions. Values are given on the
-            face vertex grid per displacement component; the solver interpolates them to the sub-face continuity
-            points and continues the field across prescribed boundaries by data reflection. Ghost cells carrying a
-            valid prescribed continuation take the adjacent cell's material and orientation unchanged in the global
-            frame. Unset (NaN) components keep the side_bc closure below (symmetry/roller under 's', periodic wrap
-            under 'p'; an unset face is not a traction-free surface), so with every face fully prescribed the
-            result is independent of side_bc. At least one component must be set; well-posedness additionally
-            requires enough prescribed constraints to remove the rigid-body modes (e.g. one fully prescribed
-            face), which is not verified.
-        :type prescribed_bc: pumapy.ElasticityBC
-        :param side_bc: side boundary conditions can be symmetric ('s') or periodic ('p'). Governs only faces
-            (and components) left unset in prescribed_bc.
+        :param elast_map: elasticity of each material phase
+        :type elast_map: pumapy.experimental.ElasticityMap
+        :param prescribed_bc: boundary displacements, in the length unit of workspace.voxel_length;
+            np.nan leaves a component unset
+        :type prescribed_bc: pumapy.experimental.ElasticityBC
+        :param side_bc: closure for unset displacement components: mirrored across the face ('s') or periodic ('p')
         :type side_bc: string
-        :param tolerance: tolerance for iterative solver
+        :param tolerance: relative tolerance of the iterative solver
         :type tolerance: float
-        :param maxiter: maximum Iterations for solver
+        :param maxiter: iteration limit passed to the iterative solver
         :type maxiter: int
-        :param solver_type: solver type, options: 'bicgstab' (default), 'gmres', 'direct'
+        :param solver_type: 'bicgstab' (default), 'gmres' or 'direct'
         :type solver_type: string
         :param display_iter: display iterations and residual
         :type display_iter: bool
-        :return: displacement field, direct stresses (sigma xx, yy, zz), shear stresses (tau yz, xz, xy)
+        :return: ``(u, s, t)``:
+
+            * u: displacement field, shape (X, Y, Z, 3), in the length unit of workspace.voxel_length.
+            * s: normal stresses (sigma_xx, sigma_yy, sigma_zz), shape (X, Y, Z, 3).
+            * t: shear stresses (tau_yz, tau_xz, tau_xy), shape (X, Y, Z, 3).
         :rtype: (numpy.ndarray, numpy.ndarray, numpy.ndarray)
+        :raises ValueError: if solver_type is unsupported
+        :raises Exception: if inputs are invalid, the solver reports failure or its solution is non-finite
+
+        No effective elasticity tensor is computed. Unlike the roller sides in compute_elasticity, mirrored faces
+        here do not fix unset normal displacements to zero. Neither 's' nor 'p' imposes a traction-free surface.
+        MPSA requires nonzero phase stiffness; a small stiffness can approximate void.
+
+        See also plot_elasticity_fields, warp_elasticity_fields and export_elasticity_fields_vti
+        in pumapy.experimental.
 
         :Example:
 
         >>> import pumapy as puma
-        >>> ws = puma.Workspace.from_shape_value((20, 22, 22), 1)
-        >>> ws[ws.matrix.shape[0]//2:] = 2
-        >>> ws[:, [0, -1]] = 0
-        >>> ws[:, :, [0, -1]] = 0
+        >>> ws = puma.Workspace.from_shape_value((8, 8, 8), 1)
+        >>> ws.voxel_length = 1e-3
         >>> elast_map = puma.experimental.ElasticityMap()
-        >>> elast_map.add_isotropic_material((0, 0), 1e-5, 0.3)
         >>> elast_map.add_isotropic_material((1, 1), 200, 0.3)
-        >>> elast_map.add_isotropic_material((2, 2), 400, 0.1)
         >>> bc = puma.experimental.ElasticityBC(ws)
-        >>> bc.xfaces[0, :, :, 0] = 0
-        >>> bc.xfaces[0, :, :, 1] = 0
-        >>> bc.xfaces[0, :, :, 2] = 0
-        >>> bc.xfaces[1, :, :, 0] = 0
-        >>> bc.xfaces[1, :, :, 1] = 1
-        >>> bc.xfaces[1, :, :, 2] = 0
-        >>> u, s, t = puma.experimental.compute_stress_analysis(ws, elast_map, bc)
+        >>> bc.xfaces[0, :, :, :] = 0
+        >>> bc.xfaces[1, :, :, :] = [1e-4, 0, 0]
+        >>> u, s, t = puma.experimental.compute_stress_analysis(ws, elast_map, bc, side_bc='s', solver_type='direct')
         Approximate memory requirement for simulation: ...
-        >>> # puma.experimental.warp_elasticity_fields(ws[:, 1:-1, 1:-1], u[:, 1:-1, 1:-1], s[:, 1:-1, 1:-1], t[:, 1:-1, 1:-1], 20, show_original=0., show_edges=True)  # to visualize
+        >>> u.shape, s.shape, t.shape
+        ((8, 8, 8, 3), (8, 8, 8, 3), (8, 8, 8, 3))
     """
     if not isinstance(workspace, Workspace):
         raise Exception("Workspace must be a puma.Workspace.")
@@ -204,31 +190,31 @@ def compute_stress_analysis(workspace, elast_map, prescribed_bc, side_bc='p', to
 
 
 def export_elasticity_fields_vti(filepath, workspace, u, s, t):
-    """ Export elasticity fields, as output by the elasticity functions
+    """ Export the workspace and the fields returned by the elasticity functions to a .vti file
 
         :param filepath: path of the .vti file to write (the extension is added if missing)
         :type filepath: string
         :param workspace: domain
-        :type workspace: puma.Workspace or numpy.ndarray
-        :param u: displacement field
+        :type workspace: pumapy.Workspace or numpy.ndarray
+        :param u: displacement field (X, Y, Z, 3)
         :type u: numpy.ndarray
-        :param s: direct stress field
+        :param s: normal stress field (X, Y, Z, 3)
         :type s: numpy.ndarray
-        :param t: shear stress field
+        :param t: shear stress field (X, Y, Z, 3)
         :type t: numpy.ndarray
     """
     export_vti(filepath, {"ws": workspace, "u": u, "s": s, "t": t})
 
 
 def get_E_nu_from_elasticity(C):
-    """ Compute Young's moduli E1, E2, E3, Shear moduli G23, G13, G12, and Poisson's ratios nu23, nu13, nu12
-        for an orthotropic material from its symmetric elastic stiffness tensor
+    """ Compute the Young's moduli E1, E2, E3, shear moduli G23, G13, G12 and Poisson's ratios nu23, nu13, nu12
+        of an orthotropic material from its 6x6 stiffness tensor, and print them
 
-        :param C: 6x6 elasticity tensor in PuMA's convention (shear diagonal storing 2G, as assembled from
+        :param C: 6x6 stiffness tensor in PuMA's convention (shear diagonal storing 2G, as assembled from
             compute_elasticity; see ElasticityMap)
-        :type C: np.ndarray
-        :return: Young's moduli E1, E2, E3, Shear moduli G23, G13, G12, and Poisson's ratios nu23, nu13, nu12
-        :rtype: (float, float, float, float, float, float, float, float, float)
+        :type C: numpy.ndarray
+        :return: E1, E2, E3, G23, G13, G12, nu23, nu13, nu12 (nu_ij: contraction along j under a stress along i)
+        :rtype: list
     """
     compliance = np.linalg.inv(C)
     E1 = 1. / compliance[0, 0]
@@ -248,16 +234,16 @@ def get_E_nu_from_elasticity(C):
 
 def warp_elasticity_fields(workspace, u, s, t, scale_factor=1, show_original=0., show_cbar=True, show_edges=False,
                            xy_view=False, rm_id=None, show_axes=True, notebook=False):
-    """ Warp the workspace according to the displacement field output by the elasticity functions,
-        and colored by displacement and stress components
+    """ Warp the workspace by the displacement field returned by the elasticity functions, colored by the
+        displacement and stress components
 
         :param workspace: domain
-        :type workspace: pumapy.Workspace
-        :param u: displacement field
+        :type workspace: pumapy.Workspace or numpy.ndarray
+        :param u: displacement field (X, Y, Z, 3)
         :type u: numpy.ndarray
-        :param s: direct stress field
+        :param s: normal stress field (X, Y, Z, 3)
         :type s: numpy.ndarray
-        :param t: shear stress field
+        :param t: shear stress field (X, Y, Z, 3)
         :type t: numpy.ndarray
         :param scale_factor: scaling factor for warp
         :type scale_factor: float
@@ -269,7 +255,7 @@ def warp_elasticity_fields(workspace, u, s, t, scale_factor=1, show_original=0.,
         :type show_edges: bool
         :param xy_view: show plot aligned with xy plane
         :type xy_view: bool
-        :param rm_id: remove a phase of the material from warped mesh (only works for 2D slice)
+        :param rm_id: grayscale value left out of the warped mesh (e.g. the void phase; only works for 2D slices)
         :type rm_id: float or None
         :param show_axes: show the axes and side dimensions
         :type show_axes: bool
@@ -342,15 +328,15 @@ def warp_elasticity_fields(workspace, u, s, t, scale_factor=1, show_original=0.,
 
 
 def plot_elasticity_fields(workspace, u, s, t, show_cbar=True, show_edges=False, xy_view=False, rm_id=None, notebook=False):
-    """ Plot the workspace according to the displacement and stress fields output by the elasticity functions
+    """ Plot the workspace and the fields returned by the elasticity functions
 
         :param workspace: domain
-        :type workspace: pumapy.Workspace
-        :param u: displacement field
+        :type workspace: pumapy.Workspace or numpy.ndarray
+        :param u: displacement field (X, Y, Z, 3)
         :type u: numpy.ndarray
-        :param s: direct stress field
+        :param s: normal stress field (X, Y, Z, 3)
         :type s: numpy.ndarray
-        :param t: shear stress field
+        :param t: shear stress field (X, Y, Z, 3)
         :type t: numpy.ndarray
         :param show_cbar: show colorbar in each plot
         :type show_cbar: bool
@@ -358,7 +344,7 @@ def plot_elasticity_fields(workspace, u, s, t, show_cbar=True, show_edges=False,
         :type show_edges: bool
         :param xy_view: show plot aligned with xy plane
         :type xy_view: bool
-        :param rm_id: remove a phase of the material from thresholded mesh
+        :param rm_id: grayscale value hidden from the field plots (e.g. the void phase)
         :type rm_id: float or None
         :param notebook: plotting interactively in a jupyter notebook
         :type notebook: bool
@@ -415,25 +401,19 @@ def plot_elasticity_fields(workspace, u, s, t, show_cbar=True, show_edges=False,
 
 
 def remove_floating_components(workspace, void_id, direction):
-    """ Remove "floating" solid components from a segmented workspace by
-        connected-component filtering along a chosen direction. Components
-        that span the requested face pair(s) are retained with their original
-        material IDs and orientation; components that don't are replaced with
-        void_id (and their orientation cleared). The workspace must already
-        be segmented and void_id must identify the void/background phase
-        exactly; for grayscale workflows, segment first via Workspace.binarize().
+    """ Remove the solid components that do not span the domain along a direction ("floating" components).
+        Solid is every voxel whose value is not void_id (segment grayscale images first, e.g. with
+        Workspace.binarize), and components are face-connected. Retained components keep their material IDs and
+        orientation; removed ones become void_id, with their orientation (if any) zeroed.
 
-        :param workspace: domain (must be segmented)
+        :param workspace: domain
         :type workspace: pumapy.Workspace
-        :param void_id: voxel value identifying the void/background phase
+        :param void_id: voxel value of the void (background) phase
         :type void_id: int
-        :param direction: face pair(s) a component must span to be retained.
-            'x' / 'y' / 'z' check the corresponding opposite faces; 'any'
-            retains components spanning at least one opposite face pair along
-            x, y, or z (recommended default).
-        :type direction: str
-        :return: workspace with floating components replaced by void_id; original
-            material IDs and orientation preserved on retained voxels
+        :param direction: 'x', 'y' or 'z' keeps the components touching both faces of that axis; 'any'
+            (recommended) keeps those touching both faces of at least one axis
+        :type direction: string
+        :return: a copy of the workspace without the floating components
         :rtype: pumapy.Workspace
         :raises ValueError: if no solid component spans the requested direction
 

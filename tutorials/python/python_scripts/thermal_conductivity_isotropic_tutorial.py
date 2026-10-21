@@ -15,7 +15,7 @@ notebook = False  # when running locally, actually open pyvista window
 # microstructure and constituent properties. In this example, we compute the thermal conductivity of FiberForm, a
 # carbon fiber based material.
 # 
-# Note: The sample size used in this example is very small, well below the size needed for a representative volume of the sample. 
+# Note: The sample is much smaller than a representative volume of the material.
 
 # ### Isotropic conductivity
 
@@ -23,10 +23,10 @@ notebook = False  # when running locally, actually open pyvista window
 # material used, the void phase is contained in grayscale range [0,89] and the solid phase is contained in the grayscale
 # range of [90,255]. This range varies for each tomography sample.
 # 
-# The outputs of the thermal conductivity simulation are the effective thermal conductivity tensor, the steady state
-# temperature profile, and the steady state heat flux. Note that we are solving this problem using an iterative solver
-# (Scipy's conjugate gradient) and a matrix-free approach, in which we don't statically allocate any large sparse matrix,
-# but instead we compute the residual dynamically.
+# Each solve returns (keff, T, q): one column of the effective conductivity tensor, the temperature field with shape
+# (X, Y, Z), and the flux field with shape (X, Y, Z, 3). The flux convention is q = +K grad(T); physical heat flux is
+# -q. Here we use conjugate gradient with a matrix-free operator, which applies matrix-vector products without
+# assembling the sparse system matrix.
 
 # Import an example tomography file of size 200^3 and voxel length 1.3e-6
 ws_fiberform = puma.import_3Dtiff(puma.path_to_example_file("200_fiberform.tif"), 1.3e-6)
@@ -46,21 +46,18 @@ cond_map.add_material((90, 255), 12)
 
 # Important simulation inputs: 
 #.  1. workspace - the computational domain for the simulation, containing your material microstructure
-#.  2. cond_map - the conductivity values for each material phase. To use the isotropic solver, it has to be of type: IsotropicConductivityMap
+#.  2. cond_map - an IsotropicConductivityMap assigning a conductivity to every voxel
 #.  3. direction - the simulation direction, 'x','y','z', or '' for prescribed_bc
-#.  4. side_bc - boundary condition in the non-simulation direction. Can be 'p' - periodic (default) or 's' - symmetric.
-#.     The two select different problems: 'p' computes the effective conductivity of the periodic cell, while 's' computes
-#.     the response of the sample between two plates at fixed temperatures, with insulated (symmetric) sides. On
-#.     heterogeneous samples the two results legitimately differ
-#.  5. tolerance - accuracy of the numerical solver, defaults to 1e-5
-#.  6. maxiter - maximum number of iterations, defaults to 10,000
+#.  4. side_bc - 'p' (default) solves a periodic cell; 's' holds the two loaded faces at 0 and 1 with insulated sides.
+#.     These are different problems and generally give different results on heterogeneous samples
+#.  5. tolerance - relative tolerance of the iterative solver, defaults to 1e-5
+#.  6. maxiter - iteration limit passed to the iterative solver, defaults to 10,000
 #.  7. solver_type - the linear solver used. Can be 'cg' (default), 'bicgstab', 'gmres', or 'direct'
-#.  8. matrix_free - whether to use the matrix-free approach (default), which never assembles the big sparse A matrix and
-#.     needs less memory, or to assemble the matrix (matrix_free=False). It applies to the iterative solvers of the
-#.     isotropic finite volume and of the finite element methods
-#.  9. method - whether to use finite volume ("fv", default) or finite element ("fe") solver
-#.  10. prescribed_bc - has to be of type IsotropicConductivityBC, and it provides a more flexible way of specifying
-#.     dirichlet BC, which can be imposed on any voxel of the domain (direction has to be set to '', see below)
+#.  8. matrix_free - apply the operator without assembling the matrix (True, default), or assemble it (False).
+#.     This option applies to iterative isotropic FV and FE solves
+#.  9. method - 'fv' selects isotropic FV for this map; 'fv-mpfa' selects MPFA; 'fe' selects FE
+#.  10. prescribed_bc - an IsotropicConductivityBC with fixed temperatures on selected voxels, used with
+#.      direction='' and the isotropic FV solver (see below)
 
 # Before solving, every solver prints an estimate of the extra memory it needs. The same estimate can be computed in
 # advance with puma.estimate_max_memory, which returns it in bytes, e.g. to check whether a larger domain fits:
@@ -91,22 +88,23 @@ puma.render_volume(np.linalg.norm(q_x, axis=3), notebook=notebook, cmap='jet')
 #
 # Instead of a simulation direction, temperatures can be prescribed on any set of voxels with an
 # IsotropicConductivityBC, passed as prescribed_bc with direction=''. Its dirichlet array has the shape of the domain:
-# each voxel holds its prescribed temperature, or np.inf (the default) if the solver has to compute it. The side_bc
-# applies to the boundary faces ('s': no heat flows across them, 'p': periodic). The plate problem solved above with
-# direction='x' and side_bc='s' is the same as holding the x -ve face at 0 and the x +ve face at 1. Here, instead, a
-# square heater in the middle of the x -ve face is held at 1, and the x +ve face at 0:
+# each voxel holds its prescribed temperature, or np.inf (the default) if the solver has to compute it. All domain
+# faces are insulated under side_bc='s' or periodic under side_bc='p'. The periodic seam connects opposite boundary
+# voxels even when their temperatures are prescribed. The plate problem above uses side_bc='s', with the first x
+# layer held at 0 and the last at 1. Here a square heater in the first x layer is held at 1, and the last layer at 0:
 
 bc = puma.IsotropicConductivityBC(ws_fiberform)
 bc.dirichlet[0, 30:70, 30:70] = 1  # a heater covering 16% of the x -ve face is held at 1
 bc.dirichlet[-1] = 0  # the x +ve face is held at 0
-k_eff_bc, T_bc, q_bc = puma.compute_thermal_conductivity(ws_fiberform, cond_map, '', 's', prescribed_bc=bc, tolerance=1e-4, solver_type='cg')
+_, T_bc, q_bc = puma.compute_thermal_conductivity(
+    ws_fiberform, cond_map, '', 's', prescribed_bc=bc, tolerance=1e-4, solver_type='cg')
 
-# With prescribed temperatures, the returned conductivity is not an effective property (it is computed as for
-# direction='x'): the results are the temperature and flux fields. For example, the heat flowing through the middle x
-# slice, compared with the plate problem (where it flows the other way), shows how much heat the smaller heater passes
-# through the sample. The heat enters only through the voxels the heater touches, so the result depends on where it
-# sits: about a third of the voxels under this heater are carbon fibers, which spread the heat sideways, whereas the
-# same square on the x +ve face covers only air and passes about 5% of the heat of the plate problem.
+# Only the temperature and flux fields are used here: prescribed temperatures do not, in general, define an
+# effective material conductivity, and the returned keff is not normalized by their temperature difference. We compare
+# the total x flux through the middle slice with the plate problem; the absolute value accounts for reversed loading.
+# About a third of the voxels under this heater are carbon fibers, which spread heat sideways. The heater passes
+# about 79% of the plate problem's heat despite covering 16% of the face. The same square on the opposite face covers
+# only air and passes about 5%, so contact with the fibers matters, not just heater area.
 
 print("Heat flow with the heater, relative to the plate problem:", abs(q_bc[50, :, :, 0].sum() / q_x[50, :, :, 0].sum()))
 
