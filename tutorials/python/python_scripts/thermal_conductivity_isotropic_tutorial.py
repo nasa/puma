@@ -47,7 +47,7 @@ cond_map.add_material((90, 255), 12)
 # Important simulation inputs: 
 #.  1. workspace - the computational domain for the simulation, containing your material microstructure
 #.  2. cond_map - an IsotropicConductivityMap assigning a conductivity to every voxel
-#.  3. direction - the simulation direction, 'x','y','z', or '' for prescribed_bc
+#.  3. direction - the simulation direction, 'x', 'y' or 'z'
 #.  4. side_bc - 'p' (default) solves a periodic cell; 's' holds the two loaded faces at 0 and 1 with insulated sides.
 #.     These are different problems and generally give different results on heterogeneous samples
 #.  5. tolerance - relative tolerance of the iterative solver, defaults to 1e-5
@@ -56,8 +56,6 @@ cond_map.add_material((90, 255), 12)
 #.  8. matrix_free - apply the operator without assembling the matrix (True, default), or assemble it (False).
 #.     This option applies to iterative isotropic FV and FE solves
 #.  9. method - 'fv' selects isotropic FV for this map; 'fv-mpfa' selects MPFA; 'fe' selects FE
-#.  10. prescribed_bc - an IsotropicConductivityBC with fixed temperatures on selected voxels, used with
-#.      direction='' and the isotropic FV solver (see below)
 
 # Before solving, every solver prints an estimate of the extra memory it needs. The same estimate can be computed in
 # advance with puma.estimate_max_memory, which returns it in bytes, e.g. to check whether a larger domain fits:
@@ -87,24 +85,23 @@ puma.render_volume(np.linalg.norm(q_x, axis=3), notebook=notebook, cmap='jet')
 # ### Prescribed temperatures
 #
 # Instead of a simulation direction, temperatures can be prescribed on any set of voxels with an
-# IsotropicConductivityBC, passed as prescribed_bc with direction=''. Its dirichlet array has the shape of the domain:
-# each voxel holds its prescribed temperature, or np.inf (the default) if the solver has to compute it. All domain
-# faces are insulated under side_bc='s' or periodic under side_bc='p'. The periodic seam connects opposite boundary
-# voxels even when their temperatures are prescribed. The plate problem above uses side_bc='s', with the first x
-# layer held at 0 and the last at 1. Here a square heater in the first x layer is held at 1, and the last layer at 0:
+# IsotropicConductivityBC, passed to compute_thermal_analysis. Its dirichlet array has the shape of the domain: each
+# voxel holds its prescribed temperature, or np.inf (the default) if the solver has to compute it. All domain faces
+# are insulated under side_bc='s' or periodic under side_bc='p'. The periodic seam connects opposite boundary voxels
+# even when their temperatures are prescribed. The plate problem above uses side_bc='s', with the first x layer held
+# at 0 and the last at 1. Here a square heater in the first x layer is held at 1, and the last layer at 0:
 
 bc = puma.IsotropicConductivityBC(ws_fiberform)
-bc.dirichlet[0, 30:70, 30:70] = 1  # a heater covering 16% of the x -ve face is held at 1
-bc.dirichlet[-1] = 0  # the x +ve face is held at 0
-_, T_bc, q_bc = puma.compute_thermal_conductivity(
-    ws_fiberform, cond_map, '', 's', prescribed_bc=bc, tolerance=1e-4, solver_type='cg')
+bc.dirichlet[0, 30:70, 30:70] = 1  # a heater covering 16% of the -x face is held at 1
+bc.dirichlet[-1] = 0  # the +x face is held at 0
+T_bc, q_bc = puma.compute_thermal_analysis(ws_fiberform, cond_map, bc, 's', tolerance=1e-4, solver_type='cg')
 
-# Only the temperature and flux fields are used here: prescribed temperatures do not, in general, define an
-# effective material conductivity, and the returned keff is not normalized by their temperature difference. We compare
-# the total x flux through the middle slice with the plate problem; the absolute value accounts for reversed loading.
-# About a third of the voxels under this heater are carbon fibers, which spread heat sideways. The heater passes
-# about 79% of the plate problem's heat despite covering 16% of the face. The same square on the opposite face covers
-# only air and passes about 5%, so contact with the fibers matters, not just heater area.
+# compute_thermal_analysis returns only the temperature and flux fields: prescribed temperatures do not, in general,
+# define an effective material conductivity. We compare the total x flux through the middle slice with the plate
+# problem; the absolute value accounts for reversed loading. About a third of the voxels under this heater are carbon
+# fibers, which spread heat sideways. The heater passes about 79% of the plate problem's heat despite covering 16% of
+# the face. The same square on the opposite face covers only air and passes about 5%, so contact with the fibers
+# matters, not just heater area.
 
 print("Heat flow with the heater, relative to the plate problem:", abs(q_bc[50, :, :, 0].sum() / q_x[50, :, :, 0].sum()))
 

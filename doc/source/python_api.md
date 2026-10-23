@@ -120,6 +120,10 @@ are documented in the module reference at the end.
 
 .. autofunction:: pumapy.compute_electrical_conductivity
 
+.. autofunction:: pumapy.compute_thermal_analysis
+
+.. autofunction:: pumapy.compute_electrical_analysis
+
 .. autofunction:: pumapy.plot_conductivity_fields
 
 .. autofunction:: pumapy.export_conductivity_fields_vti

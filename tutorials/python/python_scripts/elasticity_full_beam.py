@@ -37,11 +37,11 @@ elast_map.add_isotropic_material((0, 0), 1e-5, 0.3)
 elast_map.add_isotropic_material((1, 1), 200, 0.3)
 
 bc = puma.experimental.ElasticityBC(ws)
-bc.xfaces[0, :, :, 0] = 0  # dirichlet displacement to zero on the x -ve face
+bc.xfaces[0, :, :, 0] = 0  # dirichlet displacement to zero on the -x face
 bc.xfaces[0, :, :, 1] = 0
 bc.xfaces[0, :, :, 2] = 0
-bc.xfaces[1, :, :, 0] = 0   # dirichlet x and z displacements to zero on x +ve face
-bc.xfaces[1, :, :, 1] = -1  # dirichlet y displacement of -1 on x +ve face
+bc.xfaces[1, :, :, 0] = 0   # dirichlet x and z displacements to zero on the +x face
+bc.xfaces[1, :, :, 1] = -1  # dirichlet y displacement of -1 on the +x face
 bc.xfaces[1, :, :, 2] = 0
 
 u, s, t = puma.experimental.compute_stress_analysis(ws, elast_map, bc, side_bc='s', solver_type="bicgstab")

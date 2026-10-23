@@ -407,8 +407,7 @@ class IsotropicConductivity(PropertySolver):
         del self.x
 
         # Compute flux in the transposed domain where x is always the loading direction.
-        # compute_flux skips x boundaries only in direction mode (Dirichlet-loaded)
-        # and wraps boundaries for periodic side BCs.
+        # Under 's' each flux component skips its normal boundary layers; under 'p' neighbors wrap.
         print("Computing flux from converged temperature field ... ", end='')
         flux_x, flux_y, flux_z, self.q = compute_flux(self.T, self.cond, self.len_x, self.len_y, self.len_z,
                                                       self.side_bc, self.domain_bc_check)
@@ -434,15 +433,19 @@ class IsotropicConductivity(PropertySolver):
         if self.kscale != 1.0:
             self.q *= self.kscale
 
-        # the imposed unit temperature drop spans the loading axis (solve-frame
-        # x), so every keff component scales with that one length: the plate
-        # drop spans len_x - 1 cell spacings, the affine-periodic drop spans
-        # the len_x cells of the periodic cell; the scale factor multiplies
-        # the finished coefficient last
-        length = self.len_x if affine_p else self.len_x - 1
-        self.keff[0] = flux_x * length * self.kscale
-        self.keff[1] = flux_y * length * self.kscale
-        self.keff[2] = flux_z * length * self.kscale
+        if self.direction == '':
+            # prescribed mode returns fields only: prescribed values define no effective property in general
+            self.keff = None
+        else:
+            # the imposed unit temperature drop spans the loading axis (solve-frame
+            # x), so every keff component scales with that one length: the plate
+            # drop spans len_x - 1 cell spacings, the affine-periodic drop spans
+            # the len_x cells of the periodic cell; the scale factor multiplies
+            # the finished coefficient last
+            length = self.len_x if affine_p else self.len_x - 1
+            self.keff[0] = flux_x * length * self.kscale
+            self.keff[1] = flux_y * length * self.kscale
+            self.keff[2] = flux_z * length * self.kscale
 
         # Un-transpose T, cond, q and keff back to original orientation
         if self.direction == 'y':
@@ -475,7 +478,8 @@ class IsotropicConductivity(PropertySolver):
 
     def log_output(self):
         self.ws.log.log_section("Finished Conductivity Calculation")
-        self.ws.log.log_line("Conductivity: " + "[" + str(self.keff) + "]")
+        if self.keff is not None:
+            self.ws.log.log_line("Conductivity: " + "[" + str(self.keff) + "]")
         self.ws.log.log_line("Solver Time: " + str(self.solve_time))
         self.ws.log.write_log()
 
@@ -503,7 +507,7 @@ class IsotropicConductivity(PropertySolver):
                 print_warning(f"{self.direction} Direction specified, prescribed_bc ignored.")
         else:
             if not isinstance(self.prescribed_bc, IsotropicConductivityBC):
-                raise Exception("If prescribed_bc provided, the object needs to be a puma.IsotropicConductivityBC object.")
+                raise Exception("prescribed_bc has to be a puma.IsotropicConductivityBC.")
             if np.isnan(self.prescribed_bc.dirichlet).any() or np.isneginf(self.prescribed_bc.dirichlet).any():
                 raise Exception("prescribed_bc values must be finite temperatures (np.inf marks unset voxels).")
             if not np.isfinite(self.prescribed_bc.dirichlet).any():

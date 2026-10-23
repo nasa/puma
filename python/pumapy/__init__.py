@@ -63,6 +63,7 @@ from pumapy.material_properties.volume_fraction import compute_volume_fraction
 from pumapy.material_properties.mean_intercept_length import compute_mean_intercept_length
 from pumapy.material_properties.orientation import compute_orientation_st, compute_angular_differences
 from pumapy.material_properties.conductivity import (compute_thermal_conductivity, compute_electrical_conductivity,
+                                                     compute_thermal_analysis, compute_electrical_analysis,
                                                      plot_conductivity_fields, export_conductivity_fields_vti)
 from pumapy.material_properties.tortuosity import compute_continuum_tortuosity
 from pumapy.material_properties.permeability import compute_permeability

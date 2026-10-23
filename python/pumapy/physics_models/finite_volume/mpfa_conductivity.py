@@ -533,9 +533,11 @@ class AnisotropicConductivity(PropertySolver):
     def compute_effective_coefficient(self):
 
         # Accumulating and volume averaging fluxes; the scale factor
-        # multiplies the finished coefficient last
-        fluxes = [np.sum(self.q[:, :, :, i]) / self.len_xyz for i in range(3)]
-        self.keff = [fluxes[i] * self.len_x * self.ws.voxel_length * self.kscale for i in range(3)]
+        # multiplies the finished coefficient last. Prescribed mode returns
+        # fields only (no effective property in general)
+        if self.direction != '':
+            fluxes = [np.sum(self.q[:, :, :, i]) / self.len_xyz for i in range(3)]
+            self.keff = [fluxes[i] * self.len_x * self.ws.voxel_length * self.kscale for i in range(3)]
         if self.kscale != 1.0:
             self.q *= self.kscale
 
@@ -564,7 +566,8 @@ class AnisotropicConductivity(PropertySolver):
 
     def log_output(self):
         self.ws.log.log_section("Finished Anisotropic Conductivity Calculation")
-        self.ws.log.log_line("Conductivity: " + "[" + str(self.keff) + "]")
+        if self.keff is not None:
+            self.ws.log.log_line("Conductivity: " + "[" + str(self.keff) + "]")
         self.ws.log.log_line("Solver Time: " + str(self.solve_time))
         self.ws.log.write_log()
 
@@ -605,7 +608,7 @@ class AnisotropicConductivity(PropertySolver):
                 print_warning(f"{self.direction} Direction specified, prescribed_bc ignored.")
         else:
             if not isinstance(self.dirichlet_bc, AnisotropicConductivityBC):
-                raise Exception("If prescribed_bc provided, the object needs to be a puma.AnisotropicConductivityBC object.")
+                raise Exception("prescribed_bc has to be a puma.AnisotropicConductivityBC.")
             faces = (self.dirichlet_bc.xfaces, self.dirichlet_bc.yfaces, self.dirichlet_bc.zfaces)
             if any(np.isinf(f).any() for f in faces):
                 raise Exception("prescribed_bc values must be finite temperatures (np.nan marks unset vertices).")

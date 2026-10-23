@@ -11,21 +11,20 @@ class IsotropicConductivityBC:
         :var dirichlet: values to hold fixed, shape (X, Y, Z); initialized to np.inf for unset voxels
         :vartype dirichlet: numpy.ndarray
 
-        Pass as prescribed_bc with direction='' to compute_thermal_conductivity or compute_electrical_conductivity,
-        using method='fv' and IsotropicConductivityMap.
-        Values can be set on any voxel, including interior voxels. Set at least one finite value; unset values
-        remain unknowns. The domain faces are insulated under side_bc='s' or periodic under side_bc='p', including
-        across the seam between prescribed boundary voxels.
+        Pass as prescribed_bc to compute_thermal_analysis or compute_electrical_analysis, with an
+        IsotropicConductivityMap. Values can be set on any voxel, including interior voxels. Set at least one finite
+        value; unset values remain unknowns. The domain faces are insulated under side_bc='s' or periodic under
+        side_bc='p', including across the seam between prescribed boundary voxels.
 
-        MPFA uses AnisotropicConductivityBC instead. FE has no prescribed mode.
+        MPFA uses AnisotropicConductivityBC instead. FE takes no prescribed values.
 
         :Example:
 
         >>> import pumapy as puma
         >>> ws = puma.Workspace.from_shape_value((10, 10, 10), 1)
         >>> bc = puma.IsotropicConductivityBC(ws)
-        >>> bc.dirichlet[0] = 0  # cold x -ve face
-        >>> bc.dirichlet[-1] = 1  # hot x +ve face
+        >>> bc.dirichlet[0] = 0  # cold -x face
+        >>> bc.dirichlet[-1] = 1  # hot +x face
     """
     def __init__(self, workspace):
         self.dirichlet = np.full((workspace.len_x(), workspace.len_y(), workspace.len_z()), np.inf, dtype=float)
@@ -48,19 +47,18 @@ class AnisotropicConductivityBC:
         :var zfaces: values on the -z and +z faces, shape (2, X+1, Y+1); initialized to np.nan
         :vartype zfaces: numpy.ndarray
 
-        Pass as prescribed_bc with direction='' to compute_thermal_conductivity or compute_electrical_conductivity,
-        selecting MPFA through method and cond_map.
-        Values are sampled on face-vertex grids and interpolated to the solver's sub-face continuity points.
-        Set at least one finite value. Unset vertices retain zero normal flux under side_bc='s' or periodic wrap
-        under side_bc='p'. FE has no prescribed mode.
+        Pass as prescribed_bc to compute_thermal_analysis or compute_electrical_analysis, which then solve with
+        MPFA (either map type). Values are sampled on face-vertex grids and interpolated to the solver's sub-face
+        continuity points. Set at least one finite value. Unset vertices retain zero normal flux under side_bc='s'
+        or periodic wrap under side_bc='p'. FE takes no prescribed values.
 
         :Example:
 
         >>> import pumapy as puma
         >>> ws = puma.Workspace.from_shape_value((10, 10, 10), 1)
         >>> bc = puma.AnisotropicConductivityBC(ws)
-        >>> bc.xfaces[0] = 0  # cold x -ve face
-        >>> bc.xfaces[1] = 1  # hot x +ve face
+        >>> bc.xfaces[0] = 0  # cold -x face
+        >>> bc.xfaces[1] = 1  # hot +x face
     """
     def __init__(self, workspace):
         self.xfaces = np.full((2, workspace.matrix.shape[1] + 1, workspace.matrix.shape[2] + 1), np.nan, dtype=float)
@@ -92,8 +90,8 @@ class ElasticityBC:
         >>> import pumapy as puma
         >>> ws = puma.Workspace.from_shape_value((10, 10, 10), 1)
         >>> bc = puma.experimental.ElasticityBC(ws)
-        >>> bc.xfaces[0] = 0  # clamp the x -ve face
-        >>> bc.xfaces[1, :, :, 0] = 0.1  # pull the x +ve face along x
+        >>> bc.xfaces[0] = 0  # clamp the -x face
+        >>> bc.xfaces[1, :, :, 0] = 0.1  # pull the +x face along x
     """
     def __init__(self, workspace):
         self.xfaces = np.full((2, workspace.matrix.shape[1] + 1, workspace.matrix.shape[2] + 1, 3), np.nan, dtype=float)

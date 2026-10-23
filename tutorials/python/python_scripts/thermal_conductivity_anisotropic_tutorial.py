@@ -42,14 +42,12 @@ cond_map.add_material_to_orient((90, 255), 12., 0.7)
 #.  1. workspace - the computational domain for the simulation, containing your material microstructure
 #.  2. cond_map - an AnisotropicConductivityMap covering every voxel.
 #.     Axial/radial definitions require workspace.orientation
-#.  3. direction - the simulation direction, 'x','y','z', or '' for prescribed_bc
+#.  3. direction - the simulation direction, 'x', 'y' or 'z'
 #.  4. side_bc - 'p' (default) solves a periodic cell; 's' holds the two loaded faces at 0 and 1 with insulated sides
 #.  5. tolerance (optional) - relative tolerance of the iterative solver, defaults to 1e-5
 #.  6. maxiter (optional) - iteration limit passed to the iterative solver, defaults to 10,000
 #.  7. solver_type (optional) - 'bicgstab' (default), 'gmres' or 'direct' for MPFA
 #.  8. method - 'fv' selects MPFA for this map; 'fv-mpfa' selects MPFA for either map type; 'fe' selects FE
-#.  9. prescribed_bc - an AnisotropicConductivityBC with fixed temperatures on boundary-face vertices, used with
-#.     direction='' and MPFA (see below)
 
 # With method='fv', the anisotropic map selects MPFA
 k_eff_x, T_x, q_x = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'x', 'p', tolerance=1e-4, solver_type='bicgstab', method='fv')
@@ -61,18 +59,16 @@ print("[", k_eff_x[0], k_eff_y[0], k_eff_z[0], "]")
 print("[", k_eff_x[1], k_eff_y[1], k_eff_z[1], "]")
 print("[", k_eff_x[2], k_eff_y[2], k_eff_z[2], "]")
 
-# The MPFA solver also accepts prescribed temperatures, through an AnisotropicConductivityBC passed as prescribed_bc
-# with direction=''. Unlike the isotropic solver, it fixes values at boundary-face vertices: xfaces has shape
-# (2, Y+1, Z+1) and holds the x -ve and x +ve faces, and yfaces and zfaces are analogous. The vertices left at np.nan
-# (the default) keep the side_bc. Here a square heater in the middle of the x -ve face is held at 1, the rest of that
-# face is insulated (side_bc='s'), and the x +ve face is held at 0. We use only T and q: the returned keff is not,
-# in general, an effective material conductivity for prescribed temperatures.
+# The MPFA solver also accepts prescribed temperatures, through an AnisotropicConductivityBC passed to
+# compute_thermal_analysis. Unlike the isotropic solver, it fixes values at boundary-face vertices: xfaces has shape
+# (2, Y+1, Z+1) and holds the -x and +x faces, and yfaces and zfaces are analogous. The vertices left at np.nan (the
+# default) keep the side_bc. Here a square heater in the middle of the -x face is held at 1, the rest of that face is
+# insulated (side_bc='s'), and the +x face is held at 0:
 
 bc = puma.AnisotropicConductivityBC(ws_fiberform)
 bc.xfaces[0, 30:71, 30:71] = 1  # 41 x 41 vertices: the corners of the 40 x 40 voxels of the heater
 bc.xfaces[1] = 0
-_, T_bc, q_bc = puma.compute_thermal_conductivity(
-    ws_fiberform, cond_map, '', 's', prescribed_bc=bc, tolerance=1e-4)
+T_bc, q_bc = puma.compute_thermal_analysis(ws_fiberform, cond_map, bc, 's', tolerance=1e-4)
 
 # Visualizing the temperature field:
 puma.render_volume(T_bc, solid_color=None, notebook=notebook, cmap='jet')
