@@ -19,6 +19,7 @@ LIBS += -L$${INSTALL_PREFIX}/lib -lPuMA
 
 QMAKE_RPATHDIR += $${INSTALL_PREFIX}/lib
 CONFIG += c++17
+macx: QMAKE_LIBS_OPENGL = -framework OpenGL
 
 
 SOURCES += \
