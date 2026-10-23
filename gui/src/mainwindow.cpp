@@ -113,19 +113,7 @@ void MainWindow::resizeLabelContents() {
 
 void MainWindow::on_verticalSlider_valueChanged(int value)
 {
-
-    int position = value;
-
-    if(workspace.Z() == 0 ) {
-        return;
-    }
-
-    double ratio = (double)workspace.Z()/100.0;
-
-    int slice = (int) (ratio * position);
-
-    view.setTomographySlice(slice);
-
+    view.setTomographySlice(value);
 }
 
 
