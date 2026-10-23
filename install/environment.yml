@@ -10,7 +10,7 @@ dependencies:
   - scipy>=1.14
   - tifffile
   - matplotlib 
-  - pyvista
+  - pyvista>=0.40,<0.47
 
   # puma cpp
   - fftw

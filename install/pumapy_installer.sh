@@ -26,7 +26,7 @@ if [ ! -d "$PUMA_PREFIX" ]; then
     curl -fsSL "https://micro.mamba.pm/api/micromamba/$MICROMAMBA_PLATFORM/latest" | tar -xvj bin/micromamba
     mv bin/micromamba . && rmdir bin
     # python 3.12: newest version with a Qt 5 stack (needed by the GUI) on all supported platforms
-    ./micromamba create -p "$PUMA_PREFIX" python=3.12 "numpy>=1.23" scikit-image "scipy>=1.14" matplotlib pyvista fftw eigen llvm-openmp cmake qt swig pip cython scikit-umfpack jupyterlab ipympl trame trame-vtk trame-vuetify jupyter-server-proxy -c conda-forge -y
+    ./micromamba create -p "$PUMA_PREFIX" python=3.12 "numpy>=1.23" scikit-image "scipy>=1.14" matplotlib "pyvista>=0.40,<0.47" fftw eigen llvm-openmp cmake qt swig pip cython scikit-umfpack jupyterlab ipympl trame trame-vtk trame-vuetify jupyter-server-proxy -c conda-forge -y
 fi
 
 # this env activation only lasts inside bash script

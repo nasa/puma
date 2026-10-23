@@ -1,4 +1,5 @@
 import unittest
+import warnings
 from unittest.mock import patch
 import numpy as np
 import pumapy as puma
@@ -328,6 +329,31 @@ class TestSolverSelection(unittest.TestCase):
         solver.solver_type = 'cg'
         with self.assertRaises(ValueError):
             solver.solve()
+
+    def test_direct_backend_non_finite_cleanup_raises(self):
+        def cleaned_solution(*args, **kwargs):
+            warnings.warn("Zeroing nan and inf entries...", RuntimeWarning)
+            return np.zeros(2)
+
+        solver = PropertySolver(self.ws, 'direct', ['direct'], 1e-8, 50, False)
+        solver.Amat = csc_matrix([[1., 1.], [1., 1.]])
+        solver.bvec = np.array([1., 2.])
+        with patch('pumapy.physics_models.utils.linear_solvers.spsolve', side_effect=cleaned_solution):
+            with self.assertRaisesRegex(Exception, 'non-finite'):
+                solver.solve()
+
+    def test_direct_backend_other_warning_is_preserved(self):
+        def finite_solution(*args, **kwargs):
+            warnings.warn("(almost) singular matrix!", RuntimeWarning)
+            return np.array([0.5, 0.5])
+
+        solver = PropertySolver(self.ws, 'direct', ['direct'], 1e-8, 50, False)
+        solver.Amat = csc_matrix([[2., 0.], [0., 2.]])
+        solver.bvec = np.ones(2)
+        with patch('pumapy.physics_models.utils.linear_solvers.spsolve', side_effect=finite_solution):
+            with self.assertWarnsRegex(RuntimeWarning, 'singular matrix'):
+                solver.solve()
+        np.testing.assert_allclose(solver.x, [0.5, 0.5])
 
     def test_non_finite_solution_raises(self):
         # a singular direct solve and a NaN iterative solve must raise, not return NaN

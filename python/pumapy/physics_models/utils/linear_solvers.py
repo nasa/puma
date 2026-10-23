@@ -95,7 +95,10 @@ class PropertySolver:
             self.x, info = bicgstab(self.Amat, self.bvec, x0=self.initial_guess, M=self.M,
                                     rtol=self.tolerance, maxiter=self.maxiter, callback=self.callback)
 
-        if not np.all(np.isfinite(self.x)):
+        # Sparse backends can replace non-finite entries with zeros.
+        cleaned_non_finite = any("zeroing nan and inf entries" in str(w.message).lower()
+                                 for w in solver_warnings)
+        if not np.all(np.isfinite(self.x)) or cleaned_non_finite:
             causes = "".join(" ({0})".format(w.message) for w in solver_warnings)
             alts = ", ".join("'{0}'".format(s) for s in self.allowed_solvers if s != self.solver_type)
             raise Exception("The {0} solve returned non-finite values (NaN or Inf){1}: the system is singular or "

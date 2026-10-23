@@ -1,6 +1,6 @@
 #!/bin/bash
 # Installs PuMA (C++ library, TexGen, pumapy, GUI) into a "puma" conda environment, creating it if needed
-# and installing Miniforge first if no conda is found. Supported: macOS and Linux, x86_64 and arm64/aarch64.
+# and offering Miniforge if no conda is found. Supported: macOS and Linux, x86_64 and arm64/aarch64.
 cd "${0%/*}" || exit 1    # run from this directory
 set -e  # exit when any command fails
 set -o pipefail  # a failed download in a pipeline also stops the script
@@ -21,14 +21,48 @@ require_curl() {
     fi
 }
 
-# install Miniforge (conda-forge only) if no conda is found
+# install Miniforge (conda-forge only) if the user agrees when conda is missing
 if ! [ -x "$(command -v conda)" ]; then
+    echo "Conda was not found on PATH."
+    echo "Install Miniforge to continue, or stop and install conda yourself."
+    if ! read -r -p "Install Miniforge now? [y/N] " MINIFORGE_CONFIRM; then
+        MINIFORGE_CONFIRM=n
+    fi
+    case "$MINIFORGE_CONFIRM" in
+        [yY]|[yY][eE][sS]) ;;
+        *) echo "PuMA installation stopped. Install conda, open a new terminal, and rerun ./installer.sh."
+           exit 0;;
+    esac
+
+    while true; do
+        if ! read -r -p "Miniforge installation directory [$HOME/miniforge3]: " MINIFORGE_PREFIX; then
+            echo
+            echo "PuMA installation stopped."
+            exit 0
+        fi
+        MINIFORGE_PREFIX="${MINIFORGE_PREFIX:-$HOME/miniforge3}"
+        case "$MINIFORGE_PREFIX" in
+            "~") MINIFORGE_PREFIX="$HOME";;
+            "~/"*) MINIFORGE_PREFIX="$HOME/${MINIFORGE_PREFIX#\~/}";;
+        esac
+        case "$MINIFORGE_PREFIX" in
+            /*) ;;
+            *) echo "Enter an absolute path or a path starting with ~/."
+               continue;;
+        esac
+        if [ -e "$MINIFORGE_PREFIX" ] || [ -L "$MINIFORGE_PREFIX" ]; then
+            echo "That path already exists. Choose a new directory, or press Ctrl-D to stop."
+            continue
+        fi
+        break
+    done
+
     require_curl Miniforge
     curl -fL "https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-$MINIFORGE_PLATFORM.sh" -o ./install/miniforge.sh
     chmod +x ./install/miniforge.sh
-    ./install/miniforge.sh -b -p "$HOME/miniforge3"
+    ./install/miniforge.sh -b -p "$MINIFORGE_PREFIX"
     rm ./install/miniforge.sh
-    eval "$("$HOME/miniforge3/bin/conda" shell.bash hook)"
+    eval "$("$MINIFORGE_PREFIX/bin/conda" shell.bash hook)"
     # initialize the user's login shell (a bare "conda init" only does bash)
     case "${SHELL##*/}" in
         bash|zsh|fish|tcsh|xonsh) conda init "${SHELL##*/}";;
@@ -60,9 +94,9 @@ if [ ! -d "$PUMA_PREFIX" ]; then
 
     # python 3.12: newest version with a Qt 5 stack (needed by the GUI) on all supported platforms
     if [ "$(uname)" == "Darwin" ]; then
-            ./micromamba create -p "$PUMA_PREFIX" python=3.12 "numpy>=1.23" scikit-image "scipy>=1.14" matplotlib pyvista fftw eigen llvm-openmp cmake qt swig pip cython scikit-umfpack jupyterlab ipympl trame trame-vtk trame-vuetify jupyter-server-proxy -c conda-forge -y
+            ./micromamba create -p "$PUMA_PREFIX" python=3.12 "numpy>=1.23" scikit-image "scipy>=1.14" matplotlib "pyvista>=0.40,<0.47" fftw eigen llvm-openmp cmake qt swig pip cython scikit-umfpack jupyterlab ipympl trame trame-vtk trame-vuetify jupyter-server-proxy -c conda-forge -y
     else
-            ./micromamba create -p "$PUMA_PREFIX" python=3.12 "numpy>=1.23" scikit-image "scipy>=1.14" matplotlib pyvista fftw eigen llvm-openmp cmake "qt>=5.15.4" swig pip cython scikit-umfpack jupyterlab ipympl trame trame-vtk trame-vuetify jupyter-server-proxy -c conda-forge -y
+            ./micromamba create -p "$PUMA_PREFIX" python=3.12 "numpy>=1.23" scikit-image "scipy>=1.14" matplotlib "pyvista>=0.40,<0.47" fftw eigen llvm-openmp cmake "qt>=5.15.4" swig pip cython scikit-umfpack jupyterlab ipympl trame trame-vtk trame-vuetify jupyter-server-proxy -c conda-forge -y
     fi
 fi
 
