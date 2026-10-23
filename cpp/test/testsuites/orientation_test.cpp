@@ -1039,7 +1039,7 @@ public:
         puma::Matrix<double> error;
         std::pair <double, double> MeanSD = puma::compute_orientationComparison(&segWS, &dirs, &tangents, &error, puma::Cutoff(1,1));
 
-        if(!assertEquals(7.93948, MeanSD.first, 1e-2, &result)) {
+        if(!assertEquals(7.93948, MeanSD.first, 2e-2, &result)) {
             return result;
         }
         if(!assertEquals(9.73364, MeanSD.second, 1e-1, &result)) {

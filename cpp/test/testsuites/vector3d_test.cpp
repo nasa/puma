@@ -476,10 +476,10 @@ public:
         std::string testDescription;
         TestResult result(suiteName, testName, 22, testDescription);
 
-        puma::Vec3<float> vec1(1.2,-3.4,5.6);
-        puma::Vec3<float> vec2(1.3,3.5,5.7);
+        puma::Vec3<float> vec1(1.25,-3.5,5.5);
+        puma::Vec3<float> vec2(1.5,3.25,5.75);
 
-        puma::Vec3<float> vec3(-38.98, 0.44, 8.62);
+        puma::Vec3<float> vec3(-38, 1.0625, 9.3125);
 
         if(!myAssertEquals(vec1.cross(vec2), vec3, &result)) {
             return result;
