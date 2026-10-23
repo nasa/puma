@@ -7,6 +7,7 @@
 #include <QObject>
 #include <QTimer>
 #include <QFileDialog>
+#include <cmath>
 
 
 ThermalCond::ThermalCond(QWidget *parent) :
@@ -60,48 +61,42 @@ void ThermalCond::Calculate() {
     puma::Vec3<double> ky;
     puma::Vec3<double> kz;
 
+    std::map<int, double> matCond;
+    QCheckBox *included[] = {ui->includeCheckBox1, ui->includeCheckBox2,
+                            ui->includeCheckBox3, ui->includeCheckBox4,
+                            ui->includeCheckBox5, ui->includeCheckBox6};
+    QLineEdit *cutoffs[] = {ui->highCutoffEdit1, ui->highCutEdit2,
+                           ui->highCutOffEdit3, ui->highCutOffEdit4,
+                           ui->highCutOffEdit5, ui->highCutOffEdit6};
+    QLineEdit *coefficients[] = {ui->sigmaEdit1, ui->sigmaEdit2, ui->sigmaEdit3,
+                                ui->sigmaEdit4, ui->sigmaEdit5, ui->sigmaEdit6};
+    for(int i=0; i<6; i++) {
+        if(!included[i]->isChecked()) {
+            continue;
+        }
+        bool cutoffValid, coefficientValid;
+        int cutoff = cutoffs[i]->text().toInt(&cutoffValid);
+        double coefficient = coefficients[i]->text().toDouble(&coefficientValid);
+        if(!cutoffValid || cutoff < 0 || cutoff > 32767 || !coefficientValid ||
+           !std::isfinite(coefficient) || coefficient < 0) {
+            view->error("Included materials require integer cutoffs between 0 and 32767 and finite, nonnegative conductivities.");
+            return;
+        }
+        matCond[cutoff] = coefficient;
+    }
+    bool accuracyValid, threadsValid, iterationsValid;
+    double accuracy = ui->solverToleranceEdit->text().toDouble(&accuracyValid);
+    int numThreads = ui->numThreadsEdit->text().toInt(&threadsValid);
+    int iterations = ui->iterationsEdit->text().toInt(&iterationsValid);
+    if(matCond.empty() || !accuracyValid || !std::isfinite(accuracy) || accuracy <= 0 ||
+       !threadsValid || !iterationsValid || iterations <= 0) {
+        view->error("Select a material, a finite positive tolerance, an integer thread count and a positive integer iteration limit.");
+        return;
+    }
+
     Tx.resize(0,0,0);
     Ty.resize(0,0,0);
     Tz.resize(0,0,0);
-
-    std::map<int, double> matCond;
-
-    //Checks for which materials the user wants to include
-    if(ui->includeCheckBox1->isChecked()== true){
-        int highCutoff1 = ui->highCutoffEdit1->text().toInt();
-        double k1 = ui->sigmaEdit1->text().toDouble();
-        matCond[highCutoff1]=k1;
-    }
-    if(ui->includeCheckBox2->isChecked()== true){
-        int highCutoff2 = ui->highCutEdit2->text().toInt();
-        double k2 = ui->sigmaEdit2->text().toDouble();
-        matCond[highCutoff2]=k2;
-    }
-    if(ui->includeCheckBox3->isChecked()== true){
-        int highCutoff3 = ui->highCutOffEdit3->text().toInt();
-        double k3 = ui->sigmaEdit3->text().toDouble();
-        matCond[highCutoff3]=k3;
-    }
-    if(ui->includeCheckBox4->isChecked()== true){
-        int highCutOff4 = ui->highCutOffEdit4->text().toInt();
-        double k4 = ui->sigmaEdit4->text().toDouble();
-        matCond[highCutOff4]=k4;
-    }
-    if(ui->includeCheckBox5->isChecked()== true){
-        int highCutOff5 = ui->highCutOffEdit5->text().toInt();
-        double k5 = ui->sigmaEdit5->text().toDouble();
-        matCond[highCutOff5]=k5;
-    }
-    if(ui->includeCheckBox6->isChecked()== true){
-        int highCutOff6 = ui->highCutOffEdit6->text().toInt();
-        double k6 = ui->sigmaEdit6->text().toDouble();
-        matCond[highCutOff6]=k6;
-    }
-    //User input for accuracy, cores used, and # of iterations
-    double accuracy =  ui->solverToleranceEdit->text().toDouble();
-    int numThreads = ui->numThreadsEdit->text().toInt();
-    int iterations = ui->iterationsEdit->text().toInt();
-
 
     //Explicit Jump calculation
     if (ui->comboBox->currentIndex() == 0){

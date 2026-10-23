@@ -2,6 +2,7 @@
 #include "ui_randomfibergencurvedcircle.h"
 #include <iostream>
 #include <QFileDialog>
+#include <cmath>
 
 RandomFiberGenCurvedCircle::RandomFiberGenCurvedCircle(QWidget *parent) :
     QDialog(parent),
@@ -42,8 +43,14 @@ void RandomFiberGenCurvedCircle::on_Generate_clicked()
     bool Intersect = ui->Intersect->isChecked();
     double Porosity = ui->porosityEdit_2->text().toDouble();
     int randomSeed = ui->randSeedEdit_2->text().toInt();
-    double avgRadiusCurvature = ui->avgRadiusCurvEdit->text().toInt();
-    double radiusCurvatureDev = ui->curvDeviationEdit->text().toInt();
+    bool curvatureValid, deviationValid;
+    double avgRadiusCurvature = ui->avgRadiusCurvEdit->text().toDouble(&curvatureValid);
+    double radiusCurvatureDev = ui->curvDeviationEdit->text().toDouble(&deviationValid);
+    if(!curvatureValid || !deviationValid || !std::isfinite(avgRadiusCurvature) ||
+       !std::isfinite(radiusCurvatureDev) || avgRadiusCurvature <= 0 || radiusCurvatureDev < 0) {
+        view->error("Curvature radius must be finite and positive; its deviation must be finite and nonnegative.");
+        return;
+    }
     double  Accuracy = ui->accuracyEdit->text().toDouble();
     double binderRadius = ui->bindRadiusEdit->text().toDouble();
     bool bindFibers = ui->bindCheck->isChecked();

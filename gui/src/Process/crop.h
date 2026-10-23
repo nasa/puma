@@ -43,6 +43,7 @@ private:
     Viewer *view;
 
     void updateWindow();
+    bool readBounds(int bounds[6]);
 
 };
 
