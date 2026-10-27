@@ -55,7 +55,7 @@ bc.xfaces[1, :, :, 0] = 1
 bc.xfaces[1, :, :, 1] = 0
 bc.xfaces[1, :, :, 2] = 0
 
-u, s, t = puma.experimental.compute_stress_analysis(ws, elast_map, bc, side_bc='s', solver_type="bicgstab")
+u, s, t = puma.experimental.compute_stress_analysis(ws, elast_map, bc, side_bc='s')
 
 u[ws.matrix == 0] = 0  # set air to zero
 puma.experimental.warp_elasticity_fields(ws[:, 1:-1, 1:2], u[:, 1:-1, 1:2], s[:, 1:-1, 1:2], t[:, 1:-1, 1:2], 5, show_original=0., show_edges=False, xy_view=True, rm_id=0, notebook=notebook)

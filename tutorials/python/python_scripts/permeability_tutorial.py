@@ -126,8 +126,8 @@ p.show()
 # larger. At this size, we assemble the sparse A matrix (matrix_free=False) to make the solve faster (refer to the
 # notes at the beginning of this tutorial or to the documentation for more specs on the solver types and options):
 
-keff1, (u_x1, u_y1, u_z1) = puma.compute_permeability(ws1, (1, ws1.max()), tol=1e-8, maxiter=10000, solver_type='minres', matrix_free=False)
-keff2, (u_x2, u_y2, u_z2) = puma.compute_permeability(ws2, (1, ws2.max()), tol=1e-8, maxiter=10000, solver_type='minres', matrix_free=False)
+keff1, (u_x1, u_y1, u_z1) = puma.compute_permeability(ws1, (1, ws1.max()), tol=1e-8, maxiter=10000, matrix_free=False)
+keff2, (u_x2, u_y2, u_z2) = puma.compute_permeability(ws2, (1, ws2.max()), tol=1e-8, maxiter=10000, matrix_free=False)
 
 print("Porosity of the two samples:", ws1.porosity(), ws2.porosity())
 print("Diagonal permeabilities, random orientation:", np.diag(keff1))

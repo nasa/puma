@@ -50,9 +50,9 @@ cond_map.add_material_to_orient((90, 255), 12., 0.7)
 #.  8. method - 'fv' selects MPFA for this map; 'fv-mpfa' selects MPFA for either map type; 'fe' selects FE
 
 # With method='fv', the anisotropic map selects MPFA
-k_eff_x, T_x, q_x = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'x', 'p', tolerance=1e-4, solver_type='bicgstab', method='fv')
-k_eff_y, T_y, q_y = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'y', 'p', tolerance=1e-4, solver_type='bicgstab', method='fv')
-k_eff_z, T_z, q_z = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'z', 'p', tolerance=1e-4, solver_type='bicgstab', method='fv')
+k_eff_x, T_x, q_x = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'x', 'p', tolerance=1e-4, method='fv')
+k_eff_y, T_y, q_y = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'y', 'p', tolerance=1e-4, method='fv')
+k_eff_z, T_z, q_z = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'z', 'p', tolerance=1e-4, method='fv')
 
 print("Effective thermal conductivity tensor:")
 print("[", k_eff_x[0], k_eff_y[0], k_eff_z[0], "]")
@@ -86,9 +86,9 @@ cond_map.add_material((0, 89), 0.0257)
 cond_map.add_material((90, 255), 12)
 
 print("\nIsotropic solver")
-k_eff_x, T_x, q_x = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'x', 'p', tolerance=1e-4)
-k_eff_y, T_y, q_y = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'y', 'p', tolerance=1e-4)
-k_eff_z, T_z, q_z = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'z', 'p', tolerance=1e-4)
+k_eff_x, T_x, q_x = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'x', 'p', tolerance=1e-4, method='fv')
+k_eff_y, T_y, q_y = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'y', 'p', tolerance=1e-4, method='fv')
+k_eff_z, T_z, q_z = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'z', 'p', tolerance=1e-4, method='fv')
 
 puma.compute_orientation_st(ws_fiberform, cutoff=(90, 255))
 
@@ -97,9 +97,9 @@ cond_map.add_isotropic_material((0, 89), 0.0257)
 cond_map.add_material_to_orient((90, 255), 12., 12)
 
 print("\nAnisotropic solver")
-k_eff_x_ani, T_x_ani, q_x_ani = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'x', 'p', tolerance=1e-4)
-k_eff_y_ani, T_y_ani, q_y_ani = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'y', 'p', tolerance=1e-4)
-k_eff_z_ani, T_z_ani, q_z_ani = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'z', 'p', tolerance=1e-4)
+k_eff_x_ani, T_x_ani, q_x_ani = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'x', 'p', tolerance=1e-4, method='fv')
+k_eff_y_ani, T_y_ani, q_y_ani = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'y', 'p', tolerance=1e-4, method='fv')
+k_eff_z_ani, T_z_ani, q_z_ani = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'z', 'p', tolerance=1e-4, method='fv')
 
 print("\nEffective conductivity using isotropic solver")
 print("[", k_eff_x[0], k_eff_y[0], k_eff_z[0], "]")
@@ -122,8 +122,10 @@ print("[", k_eff_x_ani[2], k_eff_y_ani[2], k_eff_z_ani[2], "]")
 # - Only periodic conditions are available: side_bc must be 'p' (the default); any other value raises an error
 # - Like the FV solvers with side_bc='p', it computes the effective conductivity of the periodic cell, loaded
 #   by a unit temperature drop across the domain in the requested direction
-# - The matrix-free operator (default) supports isotropic and oriented materials. Set matrix_free=False to assemble
-#   the sparse matrix instead; see the README for memory guidance
+# - The matrix-free operator (default) supports isotropic and oriented materials. With anisotropic or oriented phases
+#   it needs less memory than MPFA, so prefer method='fe' for large domains; with isotropic phases, the default FV
+#   solver is the leanest. Set matrix_free=False to assemble the sparse matrix instead; see the README for memory
+#   guidance
 # - The default solver is 'cg'. At high conductivity contrast, 'minres' can stop far from the solution
 
 ws_fiberform = puma.import_3Dtiff(puma.path_to_example_file("100_fiberform.tif"), 1.3e-6)

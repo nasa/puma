@@ -25,8 +25,8 @@ notebook = False  # when running locally, actually open pyvista window
 # 
 # Each solve returns (keff, T, q): one column of the effective conductivity tensor, the temperature field with shape
 # (X, Y, Z), and the flux field with shape (X, Y, Z, 3). The flux convention is q = +K grad(T); physical heat flux is
-# -q. Here we use conjugate gradient with a matrix-free operator, which applies matrix-vector products without
-# assembling the sparse system matrix.
+# -q. By default, this solver uses conjugate gradient with a matrix-free operator, which applies matrix-vector
+# products without assembling the sparse system matrix.
 
 # Import an example tomography file of size 200^3 and voxel length 1.3e-6
 ws_fiberform = puma.import_3Dtiff(puma.path_to_example_file("200_fiberform.tif"), 1.3e-6)
@@ -63,9 +63,9 @@ cond_map.add_material((90, 255), 12)
 puma.estimate_max_memory('isotropic_conductivity', (500, 500, 500), solver_type='cg')
 
 # Here we solve the plate problem (side_bc='s'):
-k_eff_x, T_x, q_x = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'x', 's', tolerance=1e-4, solver_type='cg', matrix_free=True, method='fv')
-k_eff_y, T_y, q_y = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'y', 's', tolerance=1e-4, solver_type='cg', matrix_free=True, method='fv')
-k_eff_z, T_z, q_z = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'z', 's', tolerance=1e-4, solver_type='cg', matrix_free=True, method='fv')
+k_eff_x, T_x, q_x = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'x', 's', tolerance=1e-4, method='fv')
+k_eff_y, T_y, q_y = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'y', 's', tolerance=1e-4, method='fv')
+k_eff_z, T_z, q_z = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'z', 's', tolerance=1e-4, method='fv')
 
 print("Effective thermal conductivity tensor:")
 print("[", k_eff_x[0], k_eff_y[0], k_eff_z[0], "]")
@@ -94,7 +94,7 @@ puma.render_volume(np.linalg.norm(q_x, axis=3), notebook=notebook, cmap='jet')
 bc = puma.IsotropicConductivityBC(ws_fiberform)
 bc.dirichlet[0, 30:70, 30:70] = 1  # a heater covering 16% of the -x face is held at 1
 bc.dirichlet[-1] = 0  # the +x face is held at 0
-T_bc, q_bc = puma.compute_thermal_analysis(ws_fiberform, cond_map, bc, 's', tolerance=1e-4, solver_type='cg')
+T_bc, q_bc = puma.compute_thermal_analysis(ws_fiberform, cond_map, bc, 's', tolerance=1e-4)
 
 # compute_thermal_analysis returns only the temperature and flux fields: prescribed temperatures do not, in general,
 # define an effective material conductivity. We compare the total x flux through the middle slice with the plate
@@ -126,9 +126,9 @@ cond_map.add_material((1, 1), 12)
 
 # The thermal conductivity calculation needs to be run for each of the three simulation directions. 
 # For each simulation, a temperature gradient is forced in the simulation direction, and converged to steady state
-k_eff_x, T_x, q_x = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'x', 'p', tolerance=1e-4, solver_type='cg')
-k_eff_y, T_y, q_y = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'y', 'p', tolerance=1e-4, solver_type='cg')
-k_eff_z, T_z, q_z = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'z', 'p', tolerance=1e-4, solver_type='cg')
+k_eff_x, T_x, q_x = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'x', 'p', tolerance=1e-4, method='fv')
+k_eff_y, T_y, q_y = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'y', 'p', tolerance=1e-4, method='fv')
+k_eff_z, T_z, q_z = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'z', 'p', tolerance=1e-4, method='fv')
 
 print("Effective thermal conductivity tensor:")
 print("[", k_eff_x[0], k_eff_y[0], k_eff_z[0], "]")

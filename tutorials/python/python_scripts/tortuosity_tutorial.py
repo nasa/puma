@@ -42,9 +42,9 @@ ws_fiberform = puma.import_3Dtiff(puma.path_to_example_file("200_fiberform.tif")
 #.  6. maxiter - iteration limit passed to the iterative solver, defaults to 10,000
 #.  7. solver_type - the linear solver used. Can be 'cg' (default), 'bicgstab', 'gmres', or 'direct'
 
-n_eff_x, Deff_x, poro, C_x = puma.compute_continuum_tortuosity(ws_fiberform, (0,89), 'x', side_bc='s', tolerance=1e-4, solver_type='cg')
-n_eff_y, Deff_y, poro, C_y = puma.compute_continuum_tortuosity(ws_fiberform, (0,89), 'y', side_bc='s', tolerance=1e-4, solver_type='cg')
-n_eff_z, Deff_z, poro, C_z = puma.compute_continuum_tortuosity(ws_fiberform, (0,89), 'z', side_bc='s', tolerance=1e-4, solver_type='cg')
+n_eff_x, Deff_x, poro, C_x = puma.compute_continuum_tortuosity(ws_fiberform, (0,89), 'x', side_bc='s', tolerance=1e-4)
+n_eff_y, Deff_y, poro, C_y = puma.compute_continuum_tortuosity(ws_fiberform, (0,89), 'y', side_bc='s', tolerance=1e-4)
+n_eff_z, Deff_z, poro, C_z = puma.compute_continuum_tortuosity(ws_fiberform, (0,89), 'z', side_bc='s', tolerance=1e-4)
 
 print("\nTortuosity factors (x, y, z):", n_eff_x[0], n_eff_y[1], n_eff_z[2])
 print("Normalized effective diffusivity tensor:")
@@ -65,9 +65,9 @@ ws_fiberform.binarize(90)
 
 # Simulation inputs: the same as above, except for the cutoff, which is now [0,0] for the void phase
 
-n_eff_x, Deff_x, poro, C_x = puma.compute_continuum_tortuosity(ws_fiberform, (0,0), 'x', side_bc='s', tolerance=1e-4, solver_type='cg')
-n_eff_y, Deff_y, poro, C_y = puma.compute_continuum_tortuosity(ws_fiberform, (0,0), 'y', side_bc='s', tolerance=1e-4, solver_type='cg')
-n_eff_z, Deff_z, poro, C_z = puma.compute_continuum_tortuosity(ws_fiberform, (0,0), 'z', side_bc='s', tolerance=1e-4, solver_type='cg')
+n_eff_x, Deff_x, poro, C_x = puma.compute_continuum_tortuosity(ws_fiberform, (0,0), 'x', side_bc='s', tolerance=1e-4)
+n_eff_y, Deff_y, poro, C_y = puma.compute_continuum_tortuosity(ws_fiberform, (0,0), 'y', side_bc='s', tolerance=1e-4)
+n_eff_z, Deff_z, poro, C_z = puma.compute_continuum_tortuosity(ws_fiberform, (0,0), 'z', side_bc='s', tolerance=1e-4)
 
 print("\nTortuosity factors (x, y, z):", n_eff_x[0], n_eff_y[1], n_eff_z[2])
 print("Normalized effective diffusivity tensor:")

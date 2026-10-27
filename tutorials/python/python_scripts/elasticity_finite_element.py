@@ -10,18 +10,15 @@ notebook = False  # when running locally, actually open pyvista window
 
 # ### Finite Element Elasticity
 # 
-# An extra method to compute the elasticity was recently added, which leverages a Finite Element solver based on
-# trilinear Q1 elements with an element-by-element implementation. To learn more about the element-by-element approach,
-# please refer to the permeability tutorial.
-# In order to use it, a user can simply run similar options as for the MPSA examples, adding a flag specifying that the
-# method to be used is 'fe'. Some details on the solver:
+# Select method='fe' to use the finite element solver, based on trilinear Q1 elements with an element-by-element
+# implementation (the permeability tutorial explains the element-by-element approach). Some details on the solver:
 #
 # - Only periodic boundary conditions are available: side_bc must be 'p' (the default), any other value raises an error
 # - Like the MPSA solver with side_bc='p', it computes the effective response of the periodic cell, loaded by a unit
 #   displacement drop across the domain in the requested direction
-# - The matrix-free approach (default) handles both isotropic and oriented materials, and it needs far less memory than
-#   assembling the sparse matrix (matrix_free=False): for large domains, method='fe' is the low-memory choice (an
-#   estimated 26 GB at 300^3, against 221 GB for MPSA)
+# - Its matrix-free operator (default) handles both isotropic and oriented materials and needs far less memory than
+#   MPSA, so prefer method='fe' for large domains (an estimated 26 GB at 300^3, against 221 GB for MPSA);
+#   matrix_free=False assembles the sparse matrix instead, at a much higher memory cost
 # - The default solver is 'cg'. 'minres' is also available, but it should be avoided for high-contrast materials (more
 #   than 100:1, such as the fibers and the air of the FiberForm example below): its convergence test can stop far from
 #   the solution

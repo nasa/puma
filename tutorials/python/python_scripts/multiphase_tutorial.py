@@ -209,17 +209,18 @@ print("Percent Error: ", np.abs((Exposed_SSA_1 + Exposed_SSA_2 + Exposed_SSA_3 -
 #.  1. workspace - the computational domain for the simulation, containing your material microstructure
 #.  2. cutoff - the grayscale values for the void phase. [0,0] for this sample
 #.  3. direction - the simulation direction, 'x', 'y', or 'z'
-#.  4. side_bc - boundary condition in the non-simulation direction. Can be 'p' - periodic (default) or 's' - symmetric
-#.  5. tolerance - accuracy of the numerical solver, defaults to 1e-4
-#.  6. maxiter - maximum number of iterations, defaults to 10,000
+#.  4. side_bc - 'p' (default) solves a periodic cell; 's' holds the two loaded faces at 0 and 1, with no flux
+#.     through the side faces, as in the thermal conductivity tutorial
+#.  5. tolerance - relative tolerance of the iterative solver, defaults to 1e-4
+#.  6. maxiter - iteration limit passed to the iterative solver, defaults to 10,000
 #.  7. solver_type - the linear solver used. Can be 'cg' (default), 'bicgstab', 'gmres', or 'direct'
 
 ws_cropped = ws_multiphase.copy()  # creating a copy of the workspace to crop
 ws_cropped.matrix = ws_cropped.matrix[50:150,50:150,50:150]  # cropping the sample to 100^3
 
-n_eff_x, Deff_x, poro, C_x = puma.compute_continuum_tortuosity(ws_cropped, (0,0), 'x', side_bc='s', tolerance=1e-4, solver_type='cg')
-n_eff_y, Deff_y, poro, C_y = puma.compute_continuum_tortuosity(ws_cropped, (0,0), 'y', side_bc='s', tolerance=1e-4, solver_type='cg')
-n_eff_z, Deff_z, poro, C_z = puma.compute_continuum_tortuosity(ws_cropped, (0,0), 'z', side_bc='s', tolerance=1e-4, solver_type='cg')
+n_eff_x, Deff_x, poro, C_x = puma.compute_continuum_tortuosity(ws_cropped, (0,0), 'x', side_bc='s', tolerance=1e-4)
+n_eff_y, Deff_y, poro, C_y = puma.compute_continuum_tortuosity(ws_cropped, (0,0), 'y', side_bc='s', tolerance=1e-4)
+n_eff_z, Deff_z, poro, C_z = puma.compute_continuum_tortuosity(ws_cropped, (0,0), 'z', side_bc='s', tolerance=1e-4)
 
 # only the entry along each simulation direction is a tortuosity factor (see the tortuosity tutorial)
 print("\nTortuosity factors (x, y, z):", n_eff_x[0], n_eff_y[1], n_eff_z[2])
@@ -252,15 +253,16 @@ cond_map.add_material((3, 3), 100)
 #.  1. workspace - the computational domain for the simulation, containing your material microstructure
 #.  2. cond_map - the conductivity values for each material phase
 #.  3. direction - the simulation direction, 'x', 'y', or 'z'
-#.  4. side_bc - boundary condition in the non-simulation direction. Can be 'p' - periodic (default) or 's' - symmetric
+#.  4. side_bc - 'p' (default) solves a periodic cell; 's' holds the two loaded faces at 0 and 1 with insulated sides
 #.     (see the thermal conductivity tutorial)
-#.  5. tolerance - accuracy of the numerical solver, defaults to 1e-5
-#.  6. maxiter - maximum number of iterations, defaults to 10,000
+#.  5. tolerance - relative tolerance of the iterative solver, defaults to 1e-5
+#.  6. maxiter - iteration limit passed to the iterative solver, defaults to 10,000
 #.  7. solver_type - the linear solver used. Can be 'cg' (default), 'bicgstab', 'gmres', or 'direct'
+#.  8. method - 'fv' selects isotropic FV for this map; 'fv-mpfa' selects MPFA; 'fe' selects FE
 
-k_eff_x, T_x, q_x = puma.compute_thermal_conductivity(ws_cropped,cond_map, 'x', 's', tolerance=1e-4, solver_type='bicgstab')
-k_eff_y, T_y, q_y = puma.compute_thermal_conductivity(ws_cropped,cond_map, 'y', 's', tolerance=1e-4, solver_type='bicgstab')
-k_eff_z, T_z, q_z = puma.compute_thermal_conductivity(ws_cropped,cond_map, 'z', 's', tolerance=1e-4, solver_type='bicgstab')
+k_eff_x, T_x, q_x = puma.compute_thermal_conductivity(ws_cropped, cond_map, 'x', 's', tolerance=1e-4, method='fv')
+k_eff_y, T_y, q_y = puma.compute_thermal_conductivity(ws_cropped, cond_map, 'y', 's', tolerance=1e-4, method='fv')
+k_eff_z, T_z, q_z = puma.compute_thermal_conductivity(ws_cropped, cond_map, 'z', 's', tolerance=1e-4, method='fv')
 
 print("\nEffective Thermal Conductivity")
 print("[", k_eff_x[0], k_eff_y[0], k_eff_z[0], "]")
