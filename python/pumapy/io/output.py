@@ -15,6 +15,7 @@ import pickle
 from os import path
 import json
 import struct
+import warnings
 import pyvista as pv
 from pumapy.utilities.workspace import Workspace
 from pumapy.utilities.logger import print_warning
@@ -112,12 +113,15 @@ def export_vti(filename, dict_data, voxel_length=None):
 def export_3Dtiff(filename, ws_or_nparray, to8bit=True):
     """ Export either a puma.Workspace or numpy array to 3Dtiff
 
+        Writes whole numbers in 0-65535, the values a workspace holds; other values raise before the file is
+        written (save physical fields with export_vti). Use to8bit=False to keep the values exactly.
+
         :param filename: filepath and name
         :type filename: string
         :param ws_or_nparray: to be exported
         :type ws_or_nparray: Workspace or ndarray
         :param to8bit: if True, it converts the image to 8bit (data with a maximum above 255 is scaled by
-            255/max, with a warning), otherwise 16bit is exported
+            255/max and truncated to whole numbers, with a warning), otherwise 16bit is exported
         :type to8bit: bool
 
         :Example:
@@ -139,19 +143,29 @@ def export_3Dtiff(filename, ws_or_nparray, to8bit=True):
         raise Exception("Directory " + filename_split[0] + " not found.")
     if isinstance(ws_or_nparray, Workspace):
         io_logs(ws_or_nparray, filename, input=False)
-        data = ws_or_nparray.matrix.copy()
+        data = ws_or_nparray.matrix
     elif isinstance(ws_or_nparray, np.ndarray):
-        data = ws_or_nparray.copy()
+        data = ws_or_nparray
     else:
         raise Exception("Data to export to 3Dtiff needs to be either a pumapy.Workspace or Numpy array")
+
+    with np.errstate(invalid='ignore'):
+        converted = data.astype(np.uint16)
+    # compared slice by slice to avoid a full-size temporary
+    if not np.can_cast(data.dtype, np.uint16) and \
+            not all(np.array_equal(c, a) for c, a in zip(converted, data)):
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore', RuntimeWarning)  # all-NaN input
+            low, high = np.nanmin(data), np.nanmax(data)
+        raise Exception("export_3Dtiff writes whole numbers in 0-65535, got {0} values in [{1}, {2}]: save physical "
+                        "fields with export_vti, or convert the data first.".format(data.dtype, low, high))
+    data = converted
 
     if to8bit:
         if data.max() > 255:
             print_warning("Data max is more than 255, normalizing to range 0-255.")
             data = data * 255. / data.max()
         data = data.astype(np.uint8)
-    else:
-        data = data.astype(np.uint16)
 
     print("Exporting " + filename + " ... ", end='')
     # explicit grayscale: axes of size 3 or 4 must not be written as RGB(A) samples

@@ -205,6 +205,18 @@ class TestImportExport3Dtiff(unittest.TestCase):
             tifffile.imwrite(f, labels)
             np.testing.assert_equal(puma.import_3Dtiff(f, import_ws=False), labels.transpose(2, 1, 0))
 
+    def test_export_3Dtiff_rejects_inexact_input(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            f = os.path.join(tmp, "out.tif")
+            for data in (np.full((2, 5, 6), 0.25), np.full((2, 5, 6), -5), np.full((2, 5, 6), 70000)):
+                for to8bit in (True, False):
+                    with self.assertRaisesRegex(Exception, "0-65535"):
+                        puma.export_3Dtiff(f, data, to8bit=to8bit)
+            self.assertFalse(os.path.exists(f))
+            labels = np.arange(60, dtype=np.float64).reshape(2, 5, 6)
+            puma.export_3Dtiff(f, labels)
+            np.testing.assert_equal(puma.import_3Dtiff(f, import_ws=False), labels)
+
     def test_import_3Dtiff_reads_every_page(self):
         ws = puma.import_3Dtiff(puma.path_to_example_file("200_fiberform_segmented.tif"))
         self.assertEqual(ws.get_shape(), (200, 200, 200))
