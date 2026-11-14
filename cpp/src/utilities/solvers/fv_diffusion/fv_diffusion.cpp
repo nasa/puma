@@ -88,11 +88,12 @@ puma::Vec3<double> FV_Diffusion::compute_DiffusionCoefficient()
     addLinearProfile();
 
     puma::Vec3<double> fluxes = A.computeFluxes(T, dir);
-    puma::Vec3<double> length(X, Y, Z);
+    // every component responds to the unit drop across the loaded axis
+    double length = (dir == 'x' || dir == 'X') ? X : ((dir == 'y' || dir == 'Y') ? Y : Z);
 
-    diffusionCoefficient.x = fluxes.x * length.x;
-    diffusionCoefficient.y = fluxes.y * length.y;
-    diffusionCoefficient.z = fluxes.z * length.z;
+    diffusionCoefficient.x = fluxes.x * length;
+    diffusionCoefficient.y = fluxes.y * length;
+    diffusionCoefficient.z = fluxes.z * length;
 
     return diffusionCoefficient;
 }
