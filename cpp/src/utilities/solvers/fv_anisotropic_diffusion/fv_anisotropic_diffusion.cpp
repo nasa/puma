@@ -261,6 +261,21 @@ bool FV_anisotropic_Diffusion::computeEMatrix() {
                     kl[i2+42] = (*kMat).at(indexAt(i,X),indexAt(j,Y),indexAt(k,Z))[i2];       // Cell TNE
                 }
 
+                // Symmetric sides: ghost cells hold the mirror image of their boundary cell's tensor
+                if (sideBC == "s") {
+                    const long ci[8] = {i-1, i, i-1, i, i-1, i, i-1, i};
+                    const long cj[8] = {j-1, j-1, j, j, j-1, j-1, j, j};
+                    const long ck[8] = {k-1, k-1, k-1, k-1, k, k, k, k};
+                    for (int c=0;c<8;c++) {
+                        bool gx = ci[c] < 0 || ci[c] >= X;
+                        bool gy = cj[c] < 0 || cj[c] >= Y;
+                        bool gz = ck[c] < 0 || ck[c] >= Z;
+                        if (gx != gy) { kl[6*c+3] = -kl[6*c+3]; } // kxy
+                        if (gx != gz) { kl[6*c+4] = -kl[6*c+4]; } // kxz
+                        if (gy != gz) { kl[6*c+5] = -kl[6*c+5]; } // kyz
+                    }
+                }
+
                 // Carrying out: A*C^(-1)*D + B
                 if (method == "m") {
                     // MPFA
