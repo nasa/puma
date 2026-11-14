@@ -6,6 +6,7 @@ puma::Vec3<double> puma::compute_FVanisotropicThermalConductivity(Workspace *gra
                                                                   std::string method, std::string sideBC, std::string solverType, char dir, double solverTol,
                                                                   int solverMaxIt, bool print, int numThreads) {
     Workspace segWS(grayWS->getShape(), grayWS->log);
+    segWS.voxelLength = grayWS->voxelLength;
     puma::MatCond condPairs;
     int matId = 0;
     int lowCutOff = 0;
@@ -53,6 +54,7 @@ puma::Vec3<double> puma::compute_FVanisotropicThermalConductivity(Workspace *gra
                                                                   std::string method, std::string sideBC, puma::Matrix<double> *prescribedBC, std::string solverType, char dir, double solverTol,
                                                                   int solverMaxIt, bool print, int numThreads) {
     Workspace segWS(grayWS->getShape(), grayWS->log);
+    segWS.voxelLength = grayWS->voxelLength;
     puma::MatCond condPairs;
     int matId = 0;
     int lowCutOff = 0;
@@ -105,6 +107,7 @@ puma::Vec3<double> puma::compute_FVanisotropicThermalConductivity(Workspace *gra
     }
 
     Workspace segWS(grayWS->getShape(), grayWS->log);
+    segWS.voxelLength = grayWS->voxelLength;
     std::map<int, std::vector<double>> condPairs;
     int matId = 0;
     int lowCutOff = 0;
@@ -162,6 +165,7 @@ puma::Vec3<double> puma::compute_FVanisotropicThermalConductivity(Workspace *gra
     }
 
     Workspace segWS(grayWS->getShape(), grayWS->log);
+    segWS.voxelLength = grayWS->voxelLength;
     std::map<int, std::vector<double>> condPairs;
     int matId = 0;
     int lowCutOff = 0;
@@ -306,6 +310,10 @@ bool FV_anisotropic_ThermalConductivity::errorCheck(std::string *errorMessage) {
     }
     else if (segWS->X() < 3 || segWS->Y() < 3 || segWS->Z() < 3) {
         *errorMessage = "Domain for anisotropic calculation must be at least 3 voxels in each direction";
+        return false;
+    }
+    else if (!std::isfinite(segWS->voxelLength) || segWS->voxelLength <= 0) {
+        *errorMessage = "Voxel length must be finite and positive";
         return false;
     }
 

@@ -15,6 +15,7 @@ puma::TortuosityReturn puma::compute_particle_cuberille_Tortuosity(puma::Workspa
     }
 
     puma::Workspace segWS(grayWS->shape(), grayWS->log);
+    segWS.voxelLength = grayWS->voxelLength;
     segWS.setPrinter(grayWS->printer);
 
     segWS.setMaterialID(grayWS,cutoff,1);
@@ -703,6 +704,11 @@ bool TortuosityParticles::errorCheck(std::string *errorMessage) {
 
     if(X < 2 || Y < 2 || Z < 2) {
         *errorMessage = "Invalid dimensions. Must be >=2 in each direction to place the walkers";
+        return false;
+    }
+
+    if(!std::isfinite(segWS->voxelLength) || segWS->voxelLength <= 0) {
+        *errorMessage = "Invalid Voxel Length. Must be finite and > 0";
         return false;
     }
 

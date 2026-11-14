@@ -1034,6 +1034,11 @@ bool TortuosityParticles_Isosurface::errorCheck(std::string *errorMessage) {
         return false;
     }
 
+    if(!std::isfinite(voxelLength) || voxelLength <= 0) {
+        *errorMessage = "Invalid Voxel Length. Must be finite and > 0";
+        return false;
+    }
+
     if(numParticles < 1 || numParticles > 1e9) {
         *errorMessage = "Invalid Number of Particles. Should be between 1 and 1e9 (Usually 100,000 - 1,000,000) ";
         return false;
