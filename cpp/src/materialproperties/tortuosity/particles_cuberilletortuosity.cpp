@@ -731,17 +731,17 @@ bool TortuosityParticles::errorCheck(std::string *errorMessage) {
         return false;
     }
 
-    if(meanFreePath < 0) {
-        *errorMessage = "Invalid Mean Free Path. Must be > 0 ";
+    if(!std::isfinite(meanFreePath) || meanFreePath <= 0) {
+        *errorMessage = "Invalid Mean Free Path. Must be finite and > 0";
         return false;
     }
 
-    if(meanVelocity < 0) {
-        *errorMessage = "Invalid Mean Velocity. Must be > 0 ";
+    if(!std::isfinite(meanVelocity) || meanVelocity <= 0) {
+        *errorMessage = "Invalid Mean Velocity. Must be finite and > 0";
         return false;
     }
-    if(totalLength < 0) {
-        *errorMessage = "Invalid Total Length. Must be > 0 ";
+    if(!std::isfinite(totalLength) || totalLength < 0) {
+        *errorMessage = "Invalid Total Length. Must be finite and >= 0";
         return false;
     }
     if(randomSeed < 0 || randomSeed > UINT32_MAX) {

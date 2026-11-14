@@ -57,7 +57,9 @@ bool EJ_Diffusion::computeKMatrix(puma::Workspace *segWS, std::map<int, double> 
     for (long i=0; i<kMat->X(); i++) {
         for (long j=0; j<kMat->Y(); j++) {
             for (long k=0; k<kMat->Z(); k++) {
-                kMat->operator ()(i,j,k) = matCond[(*segWS)(i,j,k)];
+                // find, not operator[]: inserting from the parallel loop is a data race; missing labels are 0
+                auto it = matCond.find((*segWS)(i,j,k));
+                kMat->operator ()(i,j,k) = it != matCond.end() ? it->second : 0.;
             }
         }
     }

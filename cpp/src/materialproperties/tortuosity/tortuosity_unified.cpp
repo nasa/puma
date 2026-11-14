@@ -11,12 +11,21 @@ static puma::TortuosityUnifiedReturn errorReturn() {
     return returnVals;
 }
 
+// the walkers' rule: a walk length below 1 selects 100 times the longest side
+static double resolvedLength(puma::Workspace *grayWS, double totalLength) {
+    if (totalLength >= 0 && totalLength < 1) {
+        return 100. * std::max(std::max(grayWS->X(), grayWS->Y()), grayWS->Z());
+    }
+    return totalLength;
+}
+
 puma::TortuosityUnifiedReturn puma::compute_TortuosityUnified_particle(puma::Workspace *grayWS, puma::Cutoff cutoff, int numParticles, int randomSeed, double totalLength, bool print, int numThreads) {
 
     if (cutoff.first < -0.5 || cutoff.second > 32767.5 || cutoff.first > cutoff.second) {
         grayWS->printer->print("DiffusivityError: Invalid Cutoff Ranges");
         return errorReturn();
     }
+    totalLength = resolvedLength(grayWS, totalLength);  // also the rarefied run's mean free path
 
     // Intercept length here is not the same definition as in the isosurface tortuosity. However, it does provide a rough estimate of the mean pore diameter
     puma::Vec3<double> porediameter = puma::compute_MeanInterceptLength(grayWS, cutoff, 0);
@@ -68,6 +77,7 @@ puma::TortuosityUnifiedReturn puma::compute_TortuosityUnified(puma::Workspace *g
         grayWS->printer->print("DiffusivityError: Invalid Cutoff Ranges");
         return errorReturn();
     }
+    totalLength = resolvedLength(grayWS, totalLength);  // also the rarefied run's mean free path
 
     puma::Workspace segWS(grayWS->getShape(),grayWS->log);
     segWS.setPrinter(grayWS->printer);

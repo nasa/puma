@@ -268,7 +268,7 @@ namespace puma {
             if(identifier < 0) {
                 return;
             }
-            if(identifier > 1000) {
+            if(identifier > 32767) {
                 return;
             }
 
@@ -295,7 +295,7 @@ namespace puma {
             if(identifier < 0) {
                 return;
             }
-            if(identifier > 1000) {
+            if(identifier > 32767) {
                 return;
             }
 
