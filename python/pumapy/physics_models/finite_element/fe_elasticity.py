@@ -189,8 +189,9 @@ class ElasticityFE(PropertySolver):
                         self.bvec[self.pElemDOFNum[a, sl]] += b_chunk[:, a]
             # otherwise filled in assemble_Amatrix, where each element C chunk
             # is built once for the stiffness and RHS contributions together
-        self.rhs_zero_threshold = 1e-12 * max(
-            float(np.abs(np.asarray(v)).max()) for v in self.mat_elast.values()) * np.sqrt(self.bvec.size)
+        # stiffness scale: a 5-entry oriented tuple also holds two Poisson ratios
+        scale = max(float(np.abs(v[[0, 1, 4]] if len(v) == 5 else v).max()) for v in self.mat_elast.values())
+        self.rhs_zero_threshold = 1e-12 * scale * np.sqrt(self.bvec.size)
         print("Done")
 
     def assemble_Amatrix(self):

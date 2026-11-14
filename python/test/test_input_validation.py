@@ -125,6 +125,9 @@ class TestPropertyMapValidation(unittest.TestCase):
         # oriented entry with a valid negative Poisson ratio
         puma.experimental.ElasticityMap().add_material_to_orient(
             (1, 1), 200.0, 100.0, -0.2, 0.3, 50.0)
+        # nu_23 < -1 with delta > 0 is still indefinite
+        with self.assertRaises(Exception):
+            puma.experimental.ElasticityMap().add_material_to_orient((1, 1), 100.0, 100.0, 1.2, -1.5, 30.0)
         # all-positive but non-positive-semi-definite tuple must be rejected
         with self.assertRaises(Exception):
             puma.experimental.ElasticityMap().add_material(

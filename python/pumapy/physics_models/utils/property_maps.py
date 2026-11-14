@@ -259,7 +259,8 @@ class ElasticityMap(MaterialPropertyMap):
         # auxetic Poisson ratios), so validate 21-component entries as a
         # positive semi-definite engineering 6x6 (the stored shear diagonal
         # is 2G). 5-component oriented entries are validated by
-        # add_material_to_orient (moduli/delta) and only checked finite here.
+        # add_material_to_orient (moduli and Poisson ratios) and only
+        # checked finite here.
         if not isinstance(cutoff, tuple) or len(cutoff) != 2:
             raise Exception("Cutoff has to be a tuple(int,int) specifying the low and high cutoffs")
 
@@ -467,8 +468,8 @@ class ElasticityMap(MaterialPropertyMap):
             raise Exception("Shear modulus must be positive (G > 0).")
         nu_21 = nu_poissrat_12 * E_radial / E_axial
         delta = 1 - 2 * nu_poissrat_12 * nu_21 - nu_poissrat_23 ** 2 - 2 * nu_21 * nu_poissrat_12 * nu_poissrat_23
-        if delta <= 0:
-            raise Exception("Invalid Poisson's ratios: stiffness matrix is not positive-definite (delta <= 0).")
+        if nu_poissrat_23 <= -1 or delta <= 0:
+            raise Exception("Invalid Poisson's ratios: stiffness matrix is not positive-definite.")
         elasticity = (E_axial, E_radial, nu_poissrat_12, nu_poissrat_23, G12)
         elasticity = self.error_check(cutoff, elasticity)
         if isinstance(elasticity, bool):
