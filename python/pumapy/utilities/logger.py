@@ -39,8 +39,9 @@ class Logger:
             return
 
         now = datetime.datetime.now()
+        # absolute: a later os.chdir must not move the log
         self.location = os.path.join(
-            self.location,
+            os.path.abspath(self.location),
             "pumapy_log_" + now.strftime("%Y-%m-%d_%H;%M;%S")
             + "_p{0}_{1}".format(os.getpid(), next(_LOG_SEQ)) + ".txt")
 
@@ -77,6 +78,6 @@ class Logger:
         try:
             with open(self.location, "w") as txt_file:
                 txt_file.write(self.log)
-        except PermissionError:
+        except OSError:  # an unwritable log never fails the logged operation
             self.location = ""
             print_warning("Invalid log location. No log will be generated")

@@ -1,3 +1,4 @@
+import os
 import shutil
 import tempfile
 import unittest
@@ -345,6 +346,25 @@ class TestLogger(unittest.TestCase):
             paths = [puma.Workspace.from_shape((2, 2, 2)).log.location for _ in range(20)]
             self.assertEqual(len(set(paths)), 20)
         finally:
+            puma.settings['log_location'] = prev
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_log_survives_chdir_and_removed_folder(self):
+        # writing the log never fails the logged operation
+        cwd, prev = os.getcwd(), puma.settings['log_location']
+        tmp = tempfile.mkdtemp(prefix='pumapy_log_test_')
+        try:
+            puma.settings['log_location'] = 'logs'
+            os.makedirs(os.path.join(tmp, 'a'))
+            os.chdir(os.path.join(tmp, 'a'))
+            ws = puma.Workspace.from_array(np.arange(8, dtype=np.uint16).reshape(2, 2, 2))
+            os.chdir(tmp)  # no logs/ here
+            ws.binarize(4)
+            shutil.rmtree(os.path.join(tmp, 'a', 'logs'))
+            ws.set_material_id((1, 1), 2)
+            np.testing.assert_array_equal(ws.matrix, (np.arange(8).reshape(2, 2, 2) >= 4) * 2)
+        finally:
+            os.chdir(cwd)
             puma.settings['log_location'] = prev
             shutil.rmtree(tmp, ignore_errors=True)
 
