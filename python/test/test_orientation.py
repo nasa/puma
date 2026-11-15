@@ -36,6 +36,9 @@ class TestOrientationST(unittest.TestCase):
         ws.matrix[10, :, 10] = 1
         with self.assertRaises(Exception):
             puma.compute_orientation_st(ws, cutoff=(1, 1), sigma=0.124, rho=1.1)
+        # likewise rho: below 0.125 the smoothing is the identity
+        with self.assertRaises(Exception):
+            puma.compute_orientation_st(ws, cutoff=(1, 1), sigma=0.7, rho=0.124)
         puma.compute_orientation_st(ws, cutoff=(1, 1), sigma=0.125, rho=1.1)
         np.testing.assert_allclose(np.abs(ws.orientation[10, :, 10]), [[0., 1., 0.]] * 20, atol=1e-12)
 

@@ -1,6 +1,7 @@
 #include "structuretensor.h"
 
 #include <algorithm>
+#include <cmath>
 
 
 ////// STRUCTURE TENSOR METHOD //////
@@ -326,13 +327,14 @@ bool StructureTensor::errorCheck(std::string *errorMessage) {
         numThreads = omp_get_num_procs();
     }
 
-    if(dogSigma<=0 || gausRho<=0) {
-        *errorMessage = "Kernel window size must be > 0";
+    // both Gaussian kernels have radius int(4 s + 0.5), zero below 0.125
+    if(!std::isfinite(dogSigma) || dogSigma < 0.125) {
+        *errorMessage = "Sigma must be finite and >= 0.125";
         return false;
     }
 
-    if(dogSigma < 0.125) { // the derivative kernel's radius int(4 sigma + 0.5) is zero below 0.125
-        *errorMessage = "Sigma must be >= 0.125";
+    if(!std::isfinite(gausRho) || gausRho < 0.125) {
+        *errorMessage = "Rho must be finite and >= 0.125";
         return false;
     }
 

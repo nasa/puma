@@ -1216,6 +1216,12 @@ public:
             return result;
         }
 
+        check = puma::compute_orientationST(&segWS, 0.7, 0.124, puma::Cutoff(1, 1), &dirs,false);
+
+        if(!assertEquals(false, check, &result)) {
+            return result;
+        }
+
         check = puma::compute_orientationST(&segWS, 0.125, 1.1, puma::Cutoff(1, 1), &dirs,false);
 
         if(!assertEquals(true, check, &result)) {

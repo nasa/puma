@@ -68,7 +68,8 @@ def compute_orientation_st(ws, cutoff, sigma=0.7, rho=1.4, edt=False):
         :type cutoff: (int, int)
         :param sigma: kernel size parameter for Gaussian derivatives (at least 0.125, should be lower than rho)
         :type sigma: float
-        :param rho: kernel size parameter for Gaussian filter of derivatives of grayscales (should be higher than sigma)
+        :param rho: kernel size parameter for Gaussian filter of derivatives of grayscales (at least 0.125, should be
+            higher than sigma)
         :type rho: float
         :param edt: indicating if we need to apply Euclidean Distance Transform before computing ST
         :type edt: bool
@@ -181,6 +182,8 @@ class OrientationST:
 
     def error_check(self):
         check_ws_cutoff(self.ws, self.cutoff)
-        # the derivative kernel's radius int(4 sigma + 0.5) is zero below 0.125
-        if not self.sigma >= 0.125:
-            raise Exception("Invalid sigma. Must be >= 0.125")
+        # both Gaussian kernels have radius int(4 s + 0.5), zero below 0.125
+        if not (np.isfinite(self.sigma) and self.sigma >= 0.125):
+            raise Exception("Invalid sigma. Must be finite and >= 0.125")
+        if not (np.isfinite(self.rho) and self.rho >= 0.125):
+            raise Exception("Invalid rho. Must be finite and >= 0.125")
