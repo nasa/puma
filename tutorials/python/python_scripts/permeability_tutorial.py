@@ -27,29 +27,30 @@ notebook = False  # when running locally, actually open pyvista window
 # The permeability is one of the most demanding material property computations in PuMA, both in memory and in runtime
 # (every solver prints an estimate of its memory requirement before starting, and puma.estimate_max_memory computes it
 # in advance). For this reason, several solver types and options are available to tailor the use of this function to
-# the specific requirement. Three different solver
-# types can be used: a direct sparse solver (solver_type='direct') and two iterative solvers, the MINimum RESidual
-# (solver_type='minres', the default) and the Conjugate Gradient (solver_type='cg'). The system solved is symmetric but
-# indefinite: minres stops on its own backward error estimate, so the true residual can exceed the requested tolerance
-# (a warning reports large discrepancies), whereas cg carries no convergence guarantee on this system, but it has been
-# measured accurate and stable. The direct solver solves the discretized system by sparse factorization, and it does
+# the specific requirement. Two solver types can be used: a direct sparse solver (solver_type='direct') and the
+# iterative MINimum RESidual solver (solver_type='minres', the default). The system solved is symmetric but
+# indefinite, which rules out the Conjugate Gradient method. MINRES stops on its own error estimate, so the solution is
+# checked against the system and corrected until its true residual meets the requested tolerance; if maxiter iterations
+# are not enough, an error is raised.
+# The direct solver solves the discretized system by sparse factorization, and it does
 # not need to be called three times for the three directions, since the factorization of the sparse A matrix is reused
 # for the three $b$ forcing vectors. However, the factorization needs far more memory than the assembly of A alone
 # (which already needs about 9 GB at $64^3$ for a sample with 89% porosity), so it is only practical on small domains,
-# such as the 2D array of cylinders below. The iterative solvers are what needs to be used for production runs on
-# larger domains. For them, a crucial flag is the matrix_free parameter, which tells the solver whether to assemble the
+# such as the 2D array of cylinders below. Its solution is checked too, and a direct solve that does not meet the
+# tolerance falls back to MINRES with a warning. The iterative solver is what needs to be used for production runs on
+# larger domains. For it, a crucial flag is the matrix_free parameter, which tells the solver whether to assemble the
 # large A sparse matrix (matrix_free=False) or to apply the matrix-vector operation element by element instead
 # (matrix_free=True, the default). The assembled route is usually faster, but it requires far more memory: about 9 GB
-# against 0.3 GB at $64^3$ with minres, for a sample with 89% porosity (the memory grows with the fluid fraction).
-# Finally, the Jacobi preconditioner of the system can be applied with precondition=True. This preconditioner is
-# indefinite, whereas minres requires a positive definite one, so with minres it is skipped with a warning; with cg it
-# carries no theoretical guarantee, but it has been measured stable and up to about twice as fast on tight media. For
-# very large runs where only the effective permeability is needed, the following options minimize the memory:
-# matrix_free=True, precondition=False, output_fields=False.
+# against 0.3 GB at $64^3$ with MINRES, for a sample with 89% porosity (the memory grows with the fluid fraction).
+# Finally, the system is scaled by a positive diagonal by default (precondition=True), which usually reduces the
+# number of MINRES iterations (to about half on the fibrous samples tested) at the cost of extra storage for the
+# diagonal scaling; direct solves ignore it. For very large runs where only the effective permeability is needed, the
+# following options reduce memory: matrix_free=True, output_fields=False.
 #
 # Note also that narrow channels and throats need to be resolved by several voxels: a slit 10 voxels wide reads about 1%
 # below its analytical permeability, while curved walls, staircased by the voxels, converge more slowly (a circular
-# tube 10 voxels wide reads about 15% low).
+# tube 10 voxels wide reads about 15% low). Closed pores and blocked directions carry no flow, but a throat only one or
+# two voxels wide is not resolved, and its flow can be far from the true one.
 
 # ### Transverse flow through a square array of cylinders
 # 
@@ -122,7 +123,7 @@ p.add_text("Aligned with the XZ plane")
 puma.render_volume(ws2, (1, ws2.max()), solid_color=None, cmap='jet', style='surface', add_to_plot=p, plot_directly=False, notebook=notebook)
 p.show()
 
-# Now, we compute their permeabilities using the minres iterative solver, since the sparse system is significantly
+# Now, we compute their permeabilities using the MINRES iterative solver, since the sparse system is significantly
 # larger. At this size, we assemble the sparse A matrix (matrix_free=False) to make the solve faster (refer to the
 # notes at the beginning of this tutorial or to the documentation for more specs on the solver types and options):
 

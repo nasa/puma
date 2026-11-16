@@ -9,8 +9,8 @@ Computational Materials Science, 219, p.112021.
 from pumapy.physics_models.finite_element.fe_permeability import Permeability
 
 
-def compute_permeability(workspace, solid_cutoff, direction='xyz', tol=1e-8, maxiter=10000, solver_type='minres',
-                         display_iter=True, matrix_free=True, precondition=False, output_fields=True):
+def compute_permeability(workspace, solid_cutoff, direction='xyz', tol=1e-6, maxiter=50000, solver_type='minres',
+                         display_iter=True, matrix_free=True, precondition=True, output_fields=True):
     """ Compute the permeability tensor of a periodic cell with a Q1-Q1 FE Stokes solver
 
         :param workspace: domain containing both solid and fluid voxels
@@ -19,17 +19,18 @@ def compute_permeability(workspace, solid_cutoff, direction='xyz', tol=1e-8, max
         :type solid_cutoff: (int, int)
         :param direction: loaded direction(s), 'xyz', 'x', 'y' or 'z'; solver_type='direct' always solves all three
         :type direction: string
-        :param tol: relative tolerance of the iterative solver
+        :param tol: relative tolerance of the solver, on the true residual ||b - Ax|| / ||b||
         :type tol: float
-        :param maxiter: iteration limit passed to the iterative solver
+        :param maxiter: iteration limit of the iterative solver for each loaded direction, restarts included
         :type maxiter: int
-        :param solver_type: 'minres' (default), 'cg' or 'direct'
+        :param solver_type: 'minres' (default) or 'direct'
         :type solver_type: string
-        :param display_iter: display iterations and residual
+        :param display_iter: display iteration progress
         :type display_iter: bool
         :param matrix_free: use the matrix-free operator (iterative solvers only)
         :type matrix_free: bool
-        :param precondition: apply the Jacobi preconditioner, with 'cg' only ('minres' skips it with a warning)
+        :param precondition: scale MINRES by a positive diagonal, which usually reduces the iterations; direct
+            solves ignore it
         :type precondition: bool
         :param output_fields: return the velocity fields; otherwise each field is None
         :type output_fields: bool
@@ -42,17 +43,21 @@ def compute_permeability(workspace, solid_cutoff, direction='xyz', tol=1e-8, max
               output_fields=False.
         :rtype: (numpy.ndarray, tuple)
         :raises ValueError: if solver_type is unsupported
-        :raises Exception: if inputs are invalid, the solver reports failure or its solution is non-finite
+        :raises Exception: if inputs are invalid, the solver does not reach tol within maxiter iterations, or its
+            solution is non-finite
 
         Each solve uses unit viscosity and a unit mean pressure gradient along the loaded direction. The domain
         mean of its velocity field equals the corresponding column of keff. The pressure field is not returned.
 
-        MINRES can stop with a true relative residual above tol; a large discrepancy prints a warning. CG has no
-        convergence guarantee on this indefinite system. Direct solves are practical only for small domains.
+        Every solve must meet tol on the true relative residual. MINRES stops on its own estimate of the residual, so
+        it is restarted from the current solution until the true residual meets tol; an Exception is raised if
+        maxiter iterations are not enough. A direct solve that does not meet tol falls back to MINRES with a warning.
+        Direct solves are practical only for small domains.
 
-        Channels and throats must span several voxels; curved walls converge more slowly than flat ones. A blocked
-        direction can still give a small nonzero permeability, so a small value alone does not establish an open
-        flow path.
+        Channels and throats must span several voxels; curved walls converge more slowly than flat ones. Closed
+        pores and blocked directions carry no flow, to solver tolerance. Throats one or two voxels wide are not
+        resolved and can carry spurious flow. The pressure stabilization also relaxes mass conservation locally, so
+        in a narrow throat the flux through one cross-section can differ from the mean flow.
 
         :Example:
 
@@ -78,7 +83,7 @@ def compute_permeability(workspace, solid_cutoff, direction='xyz', tol=1e-8, max
         ...     fibers, (1, fibers.max()), direction='x', display_iter=False)
         Approximate memory requirement for simulation: ...
         >>> print("k_xx = {:.2e} m^2".format(keff[0, 0]))
-        k_xx = 1.06e-12 m^2
+        k_xx = 9.49e-13 m^2
         >>> ux.shape  # the full velocity field for loading along x
         (32, 32, 32, 3)
     """

@@ -248,7 +248,7 @@ def estimate_max_memory(material_property, workspace_shape, solver_type='iterati
         base = 50 * N + 224 * nf           # connectivity, DOF tables, preconditioner
         phases['initialize'] = base + 64 * N
         if mf and not direct:
-            phases['solve'] = base + 32 * N + (kry + 1) * 8 * ndof_red + 550 * nf
+            phases['solve'] = base + 32 * N + (kry + 1) * 8 * ndof_red + 840 * nf
         else:
             ent = 1024 * nf                # raw triplet entries (K, G, G^T, P blocks)
             phases['assemble'] = base + 28 * ent
