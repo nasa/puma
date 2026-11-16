@@ -18,8 +18,8 @@ for filepathname in glob.glob("../../tutorials/python/jupyter_notebooks/*.ipynb"
 # module reference of the solver internals only: python_api.md documents the public API
 public = ["experimental", "filters", "generation", "io", "material_properties", "segmentation", "utilities",
           "visualization", "*.pyx"]
-subprocess.run([sys.executable, "-m", "sphinx.ext.apidoc", "-fMT", "../../python/pumapy", "-o", "python_api",
-                "--templatedir=template"] + ["../../python/pumapy/" + p for p in public], check=True)
+subprocess.run([sys.executable, "-m", "sphinx.ext.apidoc", "-fMT", "-o", "python_api", "--templatedir=template",
+                "../../python/pumapy"] + ["../../python/pumapy/" + p for p in public], check=True)
 
 
 # -- Project information -----------------------------------------------------
