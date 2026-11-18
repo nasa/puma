@@ -1253,7 +1253,6 @@ class TestCrossSolverConsistency(unittest.TestCase):
         # the affine load must equal b = -A g - (seam jumps) rebuilt from the
         # assembled operator alone, with seam entries identified by their
         # wrap distance; gauge rows are the ones without off-diagonals
-        from pumapy.physics_models.finite_volume.isotropic_conductivity import IsotropicConductivity
         from pumapy.physics_models.finite_volume.mpfa_conductivity import AnisotropicConductivity
         import contextlib
         import io

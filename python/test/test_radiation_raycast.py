@@ -23,27 +23,25 @@ class TestRadiation(unittest.TestCase):
 
     def test_novoid(self):
         ws = puma.Workspace.from_shape_value((10, 10, 10), 1)
-        try:
+        with self.assertRaises(Exception):
             puma.experimental.compute_radiation(ws, (0, 0), 1, 50)
-        except:
-            print("Correctly caught exception.")
-            return
-        self.assertTrue(False)
-
 
     def test_nosolid(self):
         ws = puma.Workspace.from_shape_value((10, 10, 10), 0)
-        try:
+        with self.assertRaises(Exception):
             puma.experimental.compute_radiation(ws, (0, 0), 1, 50)
-        except:
-            print("Correctly caught exception.")
-            return
-        self.assertTrue(False)
 
     def test_basic(self):
+        # one void voxel in solid: each ray leaves it at the face its direction reaches first
         ws = puma.Workspace.from_shape_value((10, 10, 10), 1)
         ws[4, 4, 4] = 0
-        self.assertTrue(puma.experimental.compute_radiation(ws, (0, 0), 1, 100) is not False)
+        beta, _, ray_lengths, hit_mask = puma.experimental.compute_radiation(ws, (0, 0), 1, 100)
+        tracer = RayCasting(ws.matrix, 100, np.argwhere(ws.matrix == 0), 0)
+        tracer.generate_spherical_walkers()
+        exact = 0.5 / np.abs(tracer.spherical_walkers[:, :3]).max(axis=1)
+        self.assertTrue(hit_mask.all())
+        np.testing.assert_allclose(ray_lengths / ws.voxel_length, exact, rtol=1e-9)
+        np.testing.assert_allclose(beta, hit_mask.size / ray_lengths.sum(), rtol=1e-12)
 
     def test_sphere(self):
         # spherical cavity, R = 40 voxels: forward distances from interior points average 3R/4, beta = 4 / (3R)
@@ -95,31 +93,23 @@ class TestAxialRadiation(unittest.TestCase):
 
     def test_novoid(self):
         ws = puma.Workspace.from_shape_value((10, 10, 10), 1)
-        try:
+        with self.assertRaises(Exception):
             puma.experimental.compute_radiation_axial(ws, (0, 0), 'z', 10)
-        except:
-            print("Correctly caught exception.")
-            return
-        self.assertTrue(False)
-
 
     def test_nosolid(self):
         ws = puma.Workspace.from_shape_value((10, 10, 10), 0)
-        try:
+        with self.assertRaises(Exception):
             puma.experimental.compute_radiation_axial(ws, (0, 0), 'z', 10)
-        except:
-            print("Correctly caught exception.")
-            return
-        self.assertTrue(False)
 
     def test_basic(self):
+        # one solid voxel: only the nine sources in its column hit it, along +z across the periodic boundary; the
+        # other rays are censored at the domain length
         ws = puma.Workspace.from_shape_value((10, 10, 10), 1)
         ws[4, 4, 4] = 0
-        try:
-            puma.experimental.compute_radiation_axial(ws, (1, 1), 'z', 1000)
-        except:
-            self.assertTrue(False)
-            return
+        beta, _, ray_lengths, hit_mask = puma.experimental.compute_radiation_axial(ws, (1, 1), 'z', 1000)
+        np.testing.assert_allclose(np.sort(ray_lengths[hit_mask]), np.arange(0.5, 9.) * ws.voxel_length, rtol=1e-12)
+        np.testing.assert_allclose(ray_lengths[~hit_mask], 10. * ws.voxel_length, rtol=1e-12)
+        np.testing.assert_allclose(beta, 9. / ray_lengths.sum(), rtol=1e-12)
 
     def test_sphere(self):
         # spherical cavity, R = 40 voxels: forward distances average 3R/4 along any fixed direction too
@@ -131,9 +121,7 @@ class TestAxialRadiation(unittest.TestCase):
             self.assertTrue(hit_mask.all())
             np.testing.assert_allclose(beta, 4. / (3. * 40e-6), rtol=0.03)
 
-    def test_void_cutoff_above_old_sentinel(self):
-        # void cutoffs above 1e4 (a value the binarization once used as a
-        # sentinel) must run cleanly
+    def test_large_void_cutoff(self):
         ws = puma.Workspace.from_shape_value((20, 20, 20), 5000)
         ws.matrix[:, :, :8] = 15000
         beta, _, _, _ = puma.experimental.compute_radiation_axial(

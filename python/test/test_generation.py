@@ -159,7 +159,7 @@ class TestRandomFibers(unittest.TestCase):
         ws = puma.generate_random_fibers(shape=(100, 100, 100), radius=3, porosity=porosity, phi=20, theta=90, length=200,
                                          allow_intersect=True, max_iter=20)
 
-        self.assertTrue(abs(puma.compute_volume_fraction(ws, (0, 0)) - porosity) < 1e-2, 3)
+        self.assertLess(abs(puma.compute_volume_fraction(ws, (0, 0)) - porosity), 1e-2)
 
     def test_fibers_nfibers_nointersection(self):
         nfibers = 100
@@ -173,7 +173,7 @@ class TestRandomFibers(unittest.TestCase):
         ws = puma.generate_random_fibers(shape=(100, 100, 100), radius=3, porosity=porosity, phi=20, theta=90, length=200,
                                          allow_intersect=False, max_iter=20)
 
-        self.assertTrue(abs(puma.compute_volume_fraction(ws, (0, 0)) - porosity) < 1e-2, 3)
+        self.assertLess(abs(puma.compute_volume_fraction(ws, (0, 0)) - porosity), 1e-2)
 
     def test_fibers_porosity_labels_never_reused(self):
         # a fully overwritten fiber must not free its ID for the next pass:
@@ -203,19 +203,12 @@ class TestTPMS(unittest.TestCase):
 
     def test_tpms(self):
         shape = (100, 100, 100)  # size of the domain, in voxels.
-        w = 0.08  # value of w in the equations above
-        q = 0.2  # value of q in the equations above
-        ws = puma.generate_tpms(shape, w, q, equation=0)
-        np.testing.assert_equal(ws.matrix.shape, (100, 100, 100))
-        print(ws.porosity())
-
-        ws = puma.generate_tpms(shape, w, q, equation=1)
-        np.testing.assert_equal(ws.matrix.shape, (100, 100, 100))
-        print(ws.porosity())
-
-        ws = puma.generate_tpms(shape, w, q, equation=2)
-        np.testing.assert_equal(ws.matrix.shape, (100, 100, 100))
-        print(ws.porosity())
+        w = 0.08  # angular frequency, in radians per voxel
+        q = 0.2  # offset added to the field
+        for equation, porosity in enumerate((0.816441, 0.737627, 0.616221)):
+            ws = puma.generate_tpms(shape, w, q, equation=equation)
+            np.testing.assert_equal(ws.matrix.shape, (100, 100, 100))
+            self.assertAlmostEqual(ws.porosity(), porosity, places=4)
 
     def test_tpms_cyclic_invariance(self):
         # all three nodal equations are invariant under the cyclic axis

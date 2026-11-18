@@ -182,7 +182,7 @@ class TestPropertyMapValidation(unittest.TestCase):
         aniso_map.add_material((1, 1), np.float32(10), np.int64(11), 12, 0, 0, 0)
         _, _, kt = aniso_map.get_material(0)
         self.assertTrue(all(type(v) is float for v in kt))
-        # end-to-end through the FE dispatch that used to crash
+        # end-to-end through the FE dispatch
         ws = puma.Workspace.from_shape_value((4, 4, 4), 1)
         keff, _, _ = puma.compute_thermal_conductivity(
             ws, iso_map, 'x', 'p', solver_type='direct', method='fe', display_iter=False)
@@ -205,6 +205,46 @@ class TestPropertyMapValidation(unittest.TestCase):
         cond_map.add_isotropic_material((10, 10), 1.)
         with self.assertRaises(Exception):
             puma.compute_thermal_conductivity(ws, cond_map, 'x', 'p', solver_type='direct')
+
+    def test_mpsa_rejects_uncovered_material(self):
+        ws = puma.Workspace.from_shape_value((5, 5, 5), 1)
+        ws[3:, :, :] = 2  # value 2 not covered
+        elast_map = puma.experimental.ElasticityMap()
+        elast_map.add_isotropic_material((1, 1), 200, 0.3)
+        with self.assertRaises(Exception):
+            puma.experimental.compute_elasticity(ws, elast_map, 'x', 'p')
+
+    def test_elasticity_map_nu_bounds(self):
+        cases = [
+            ("nu_0.5_singular",   0.5,  True),
+            ("nu_above_0.5",      0.6,  True),
+            ("nu_minus_1",       -1.0,  True),
+            ("nu_below_minus_1", -1.5,  True),
+            ("nu_valid",          0.3,  False),
+        ]
+        for label, nu, should_raise in cases:
+            with self.subTest(case=label):
+                emap = puma.experimental.ElasticityMap()
+                if should_raise:
+                    with self.assertRaises(Exception):
+                        emap.add_isotropic_material((1, 1), 200.0, nu)
+                else:
+                    emap.add_isotropic_material((1, 1), 200.0, nu)
+
+    def test_elasticity_map_E_positive(self):
+        for label, E in [("E_zero", 0.0), ("E_negative", -100.0)]:
+            with self.subTest(case=label):
+                emap = puma.experimental.ElasticityMap()
+                with self.assertRaises(Exception):
+                    emap.add_isotropic_material((1, 1), E, 0.3)
+
+    def test_orthotropic_delta_positivity(self):
+        # Large off-diagonal Poisson ratios drive the orthotropic delta <= 0,
+        # making the stiffness matrix non-positive-definite.
+        emap = puma.experimental.ElasticityMap()
+        with self.assertRaises(Exception):
+            emap.add_orthotropic_material((1, 1), 1.0, 1.0, 1.0,
+                                          0.9, 0.9, 0.9, 1.0, 1.0, 1.0)
 
 
 class TestCutoffValidation(unittest.TestCase):

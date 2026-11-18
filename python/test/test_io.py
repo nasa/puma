@@ -135,41 +135,29 @@ class TestImportExportVTKI(unittest.TestCase):
 
 class TestImportExport3Dtiff(unittest.TestCase):
 
-    def test_export_3Dtiff_ws(self):
+    def test_3Dtiff_ws_roundtrip(self):
         ws = puma.Workspace.from_shape_value((10, 11, 12), 34)
         ws.matrix[0, -1, 0] = 1
         ws.matrix[0, 0, -1] = 2
         ws.matrix[-1, -1, -1] = 3
         ws.matrix[-1, 0, 0] = 4
-        puma.export_3Dtiff(os.path.join(test_dir, "out", "ws"), ws)
-        np.testing.assert_equal("ws.tif" in os.listdir(os.path.join(test_dir, "out")), True)
+        expected = ws.matrix.copy()
+        with tempfile.TemporaryDirectory() as tmp:
+            puma.export_3Dtiff(os.path.join(tmp, "ws"), ws)
+            ws2 = puma.import_3Dtiff(os.path.join(tmp, "ws.tif"))
+        np.testing.assert_equal(ws2.matrix, expected)
 
-    def test_import_3Dtiff_ws(self):
-        ws = puma.import_3Dtiff(os.path.join(test_dir, "out", "ws.tif"))
-        ws2 = puma.Workspace.from_shape_value((10, 11, 12), 34)
-        ws2.matrix[0, -1, 0] = 1
-        ws2.matrix[0, 0, -1] = 2
-        ws2.matrix[-1, -1, -1] = 3
-        ws2.matrix[-1, 0, 0] = 4
-        np.testing.assert_equal(ws.matrix, ws2.matrix)
-
-    def test_export_3Dtiff_nparray(self):
+    def test_3Dtiff_nparray_roundtrip(self):
         nparray = np.full((10, 11, 12), 34, dtype=np.uint16)
         nparray[0, -1, 0] = 1
         nparray[0, 0, -1] = 2
         nparray[-1, -1, -1] = 3
         nparray[-1, 0, 0] = 4
-        puma.export_3Dtiff(os.path.join(test_dir, "out", "nparray"), nparray)
-        np.testing.assert_equal("nparray.tif" in os.listdir(os.path.join(test_dir, "out")), True)
-
-    def test_import_3Dtiff_nparray(self):
-        nparray = puma.import_3Dtiff(os.path.join(test_dir, "out", "nparray.tif"), import_ws=False)
-        nparray2 = np.full((10, 11, 12), 34, dtype=np.uint16)
-        nparray2[0, -1, 0] = 1
-        nparray2[0, 0, -1] = 2
-        nparray2[-1, -1, -1] = 3
-        nparray2[-1, 0, 0] = 4
-        np.testing.assert_equal(nparray, nparray2)
+        expected = nparray.copy()
+        with tempfile.TemporaryDirectory() as tmp:
+            puma.export_3Dtiff(os.path.join(tmp, "nparray"), nparray)
+            nparray2 = puma.import_3Dtiff(os.path.join(tmp, "nparray.tif"), import_ws=False)
+        np.testing.assert_equal(nparray2, expected)
 
     def test_3Dtiff_thin_domains_roundtrip(self):
         # axes of size 3 or 4 must stay grayscale pages, never RGB(A) samples
@@ -224,23 +212,17 @@ class TestImportExport3Dtiff(unittest.TestCase):
 
 class TestImportExportbin(unittest.TestCase):
 
-    def test_export_bin_ws(self):
+    def test_bin_ws_roundtrip(self):
         ws = puma.Workspace.from_shape_value((10, 11, 12), 34)
         ws.matrix[0, -1, 0] = 1
         ws.matrix[0, 0, -1] = 2
         ws.matrix[-1, -1, -1] = 3
         ws.matrix[-1, 0, 0] = 4
-        puma.export_bin(os.path.join(test_dir, "out", "ws"), ws)
-        np.testing.assert_equal("ws.pumapy" in os.listdir(os.path.join(test_dir, "out")), True)
-
-    def test_import_bin_ws(self):
-        ws = puma.import_bin(os.path.join(test_dir, "out", "ws.pumapy"), trusted=True)
-        ws2 = puma.Workspace.from_shape_value((10, 11, 12), 34)
-        ws2.matrix[0, -1, 0] = 1
-        ws2.matrix[0, 0, -1] = 2
-        ws2.matrix[-1, -1, -1] = 3
-        ws2.matrix[-1, 0, 0] = 4
-        np.testing.assert_equal(ws.matrix, ws2.matrix)
+        expected = ws.matrix.copy()
+        with tempfile.TemporaryDirectory() as tmp:
+            puma.export_bin(os.path.join(tmp, "ws"), ws)
+            ws2 = puma.import_bin(os.path.join(tmp, "ws.pumapy"), trusted=True)
+        np.testing.assert_equal(ws2.matrix, expected)
 
 
 class TestImportExportSparta(unittest.TestCase):

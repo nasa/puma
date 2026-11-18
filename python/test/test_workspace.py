@@ -39,36 +39,22 @@ class TestWorkspace(unittest.TestCase):
         np.testing.assert_equal(ws.orientation, test)
 
         # wrong shape
-        try:
-            ws = puma.Workspace.from_shape((1, 1))
-        except:
-            print("Correctly caught exception.")
+        with self.assertRaises(Exception):
+            puma.Workspace.from_shape((1, 1))
 
         # wrong nparray dims
-        try:
-            ws = puma.Workspace.from_array(np.full((10, 12), 34))
-        except:
-            print("Correctly caught exception.")
+        with self.assertRaises(Exception):
+            puma.Workspace.from_array(np.full((10, 12), 34))
 
         # wrong nparray type
-        try:
-            ws = puma.Workspace.from_array([10, 19])
-        except:
-            print("Correctly caught exception.")
+        with self.assertRaises(Exception):
+            puma.Workspace.from_array([10, 19])
 
-        # wrong keyword
-        try:
-            ws = puma.Workspace(wrong=[10, 12])
-        except:
-            print("Correctly caught exception.")
-
-        # wrong keyword
-        try:
-            ws = puma.Workspace(size=(20, 11, 12))
-        except:
-            print("Correctly caught exception.")
-            return
-        self.assertTrue(False)
+        # wrong keywords
+        with self.assertRaises(Exception):
+            puma.Workspace(wrong=[10, 12])
+        with self.assertRaises(Exception):
+            puma.Workspace(size=(20, 11, 12))
 
     def test_set_voxel_length(self):
         self.ws.set_voxel_length(12)
@@ -91,22 +77,15 @@ class TestWorkspace(unittest.TestCase):
         self.ws.set_matrix(matrix)
         np.testing.assert_equal(self.ws.matrix, matrix)
 
-        # wrong numpy array input
-        try:
-            self.ws.set_matrix([1, 2, 3])
-        except:
-            print("Correctly caught exception.")
-            np.testing.assert_equal(self.ws.matrix, matrix)
+        # a non-array input is ignored with a warning
+        self.ws.set_matrix([1, 2, 3])
+        np.testing.assert_equal(self.ws.matrix, matrix)
 
         # wrong numpy array dims
-        try:
-            ws2 = np.random.randint(0, 255, size=(self.ws.get_shape()[0], self.ws.get_shape()[1]), dtype=np.uint16)
+        ws2 = np.random.randint(0, 255, size=(self.ws.get_shape()[0], self.ws.get_shape()[1]), dtype=np.uint16)
+        with self.assertRaises(Exception):
             self.ws.set_matrix(ws2)
-        except:
-            print("Correctly caught exception.")
-            np.testing.assert_equal(self.ws.matrix, matrix)
-            return
-        self.assertTrue(False)
+        np.testing.assert_equal(self.ws.matrix, matrix)
 
     def test_copy(self):
         ws = puma.Workspace.from_shape_value((10, 11, 12), 34)

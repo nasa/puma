@@ -553,11 +553,10 @@ class TestFiniteVolumeElasticity(unittest.TestCase):
         the loaded boundary layers): the production right-hand side must
         equal the raw divergence stencils evaluated on the affinely
         continued (unwrapped) displacement, its pre-gauge translation
-        resultants must vanish (the system is compatible, where the old
-        plate construction had no solution), and direct and iterative
-        solves must agree on finite results. The reference enumerates the
-        81 stencil slots as three (k, j, i) offset blocks independently of
-        the production seam-slot lists.
+        resultants must vanish (the system is compatible), and direct and
+        iterative solves must agree on finite results. The reference
+        enumerates the 81 stencil slots as three (k, j, i) offset blocks
+        independently of the production seam-slot lists.
         """
         shape = (3, 4, 5)
         labels = np.indices(shape).sum(axis=0) % 3 + 1
@@ -708,6 +707,32 @@ class TestFiniteVolumeElasticity(unittest.TestCase):
                         + solver.Ed[0, n // 2, n // 2, :, 0])
             np.testing.assert_allclose(traction[rows], 0.0, atol=1e-10,
                                        err_msg="normal='{}'".format(normal))
+
+    def test_mpsa_transverse_offset_indexing(self):
+        # periodic results must be invariant under cyclic material
+        # translation; ny = 128 makes vertex 127 interior, the smallest
+        # size where the transverse offset addition must not wrap
+        ix, iy, iz = np.indices((3, 128, 5))
+        values = (1 + ((3 * ix + 7 * iz + (iy // 2) + (iy // 3)) % 2)).astype(np.uint16)
+        emap = puma.experimental.ElasticityMap()
+        emap.add_isotropic_material((1, 1), 100.0, 0.23)
+        emap.add_isotropic_material((2, 2), 0.7, 0.19)
+
+        probe = ElasticityFV(puma.Workspace.from_array(values), emap, 'x', 'p',
+                             1e-10, 10000, 'direct', False, None)
+        self.assertEqual(int((127 + probe.c_j_inds).min()), 127)
+        self.assertEqual(int((127 + probe.c_j_inds).max()), 128)
+        self.assertEqual(int((127 + probe.c_k_inds).max()), 128)
+
+        ceff = []
+        for vals in (values, np.roll(values, 11, axis=1)):
+            solver = ElasticityFV(puma.Workspace.from_array(vals), emap, 'x', 'p',
+                                  1e-10, 10000, 'direct', False, None)
+            solver.error_check()
+            solver.compute()
+            ceff.append(np.asarray(solver.Ceff, dtype=float))
+        relative = np.linalg.norm(ceff[0] - ceff[1]) / np.linalg.norm(ceff[0])
+        self.assertLess(relative, 1e-12)
 
 
 class TestFiniteElementElasticity(unittest.TestCase):
@@ -1016,9 +1041,6 @@ class TestFiniteElementElasticity(unittest.TestCase):
         Ceff, u, _, _ = puma.experimental.compute_elasticity(ws, elast_map, 'z', 'p', solver_type='direct', method='fe')
         np.testing.assert_array_almost_equal(Ceff, [9.418509418509425, 9.418509418509425, 14.33251433251433, 0, 0, 0], decimal=7)
 
-
-class TestElasticityFixes(unittest.TestCase):
-
     def test_orientation_dtype_not_truncated(self):
         ws = puma.Workspace.from_array(np.ones((4, 4, 4)))
         ws.set(orientation_value=(0.6, 0.8, 0.0))
@@ -1049,16 +1071,6 @@ class TestElasticityFixes(unittest.TestCase):
         np.testing.assert_almost_equal(Ceff_xz[4], twoG_reuss, decimal=4)
         Ceff_xy, _, _, _ = puma.experimental.compute_elasticity(ws, elast_map, 'xy', 'p', solver_type='direct', method='fe')
         np.testing.assert_almost_equal(Ceff_xy[5], twoG_voigt, decimal=4)
-
-    def test_displacement_element_zero_no_wraparound(self):
-        ws = puma.Workspace.from_shape_value((6, 4, 8), 1)
-        ws[3:, :] = 2
-        elast_map = puma.experimental.ElasticityMap()
-        elast_map.add_isotropic_material((1, 1), 200, 0.3)
-        elast_map.add_isotropic_material((2, 2), 50, 0.25)
-        _, u, _, _ = puma.experimental.compute_elasticity(ws, elast_map, 'x', 'p', solver_type='direct', method='fe')
-        self.assertFalse(np.allclose(u[0, 0, 0], u[-1, -1, -1]),
-                         "Element (0,0,0) displacement should differ from last element")
 
     def test_fe_field_load_convention(self):
         # returned fields correspond to a unit displacement drop across the
@@ -1155,29 +1167,6 @@ class TestElasticityFixes(unittest.TestCase):
         np.testing.assert_allclose(u[..., 2], np.broadcast_to(0.5 * gam * ramp(0), dims), atol=1e-12)
         np.testing.assert_allclose(u[..., 1], 0, atol=1e-12)
 
-    def test_orient_ti_ortho_match_full_tensor(self):
-        E_a, E_t, nu_a, nu_t, G_a = 200, 150, 0.23, 0.3, 50
-        G_t = E_t / (2 * (1 + nu_t))
-        ti_map = puma.experimental.ElasticityMap()
-        ti_map.add_transverse_isotropic_material((1, 1), E_a, E_t, nu_a, nu_t, G_a)
-        ori_map = puma.experimental.ElasticityMap()
-        ori_map.add_material_to_orient((1, 1), E_a, E_t, nu_a, nu_t, G_a)
-        ort_map = puma.experimental.ElasticityMap()
-        ort_map.add_orthotropic_material((1, 1), E_a, E_t, E_t, nu_t, nu_a, nu_a, G_t, G_a, G_a)
-        for method in ['fe', 'fv']:
-            for d in ['x', 'y', 'z', 'yz', 'xz', 'xy']:
-                ws_ti = puma.Workspace.from_shape_value((6, 6, 6), 1)
-                Ceff_ti, _, _, _ = puma.experimental.compute_elasticity(ws_ti, ti_map, d, 'p', solver_type='direct', method=method)
-                ws_ori = puma.Workspace.from_shape_value((6, 6, 6), 1)
-                ws_ori.set(orientation_value=(1, 0, 0))
-                Ceff_ori, _, _, _ = puma.experimental.compute_elasticity(ws_ori, ori_map, d, 'p', solver_type='direct', method=method)
-                ws_ort = puma.Workspace.from_shape_value((6, 6, 6), 1)
-                Ceff_ort, _, _, _ = puma.experimental.compute_elasticity(ws_ort, ort_map, d, 'p', solver_type='direct', method=method)
-                np.testing.assert_array_almost_equal(Ceff_ori, Ceff_ti, decimal=4,
-                                                     err_msg=f"orient vs TI: direction='{d}' method='{method}'")
-                np.testing.assert_array_almost_equal(Ceff_ori, Ceff_ort, decimal=4,
-                                                     err_msg=f"orient vs ortho: direction='{d}' method='{method}'")
-
     def test_fe_oriented_ti_laminate_matches_backus(self):
         """FE must assemble oriented anisotropic tensors in physical engineering notation."""
         material_a = (230.0, 120.0, 0.2, 0.3, 50.0)
@@ -1210,6 +1199,32 @@ class TestElasticityFixes(unittest.TestCase):
                 ws, elast_map, direction, 'p', solver_type='direct', display_iter=False, method='fe')
 
         np.testing.assert_allclose(c_num, exact, rtol=1e-11, atol=1e-10)
+
+
+class TestCrossSolverConsistency(unittest.TestCase):
+
+    def test_orient_ti_ortho_routes_agree(self):
+        E_a, E_t, nu_a, nu_t, G_a = 200, 150, 0.23, 0.3, 50
+        G_t = E_t / (2 * (1 + nu_t))
+        ti_map = puma.experimental.ElasticityMap()
+        ti_map.add_transverse_isotropic_material((1, 1), E_a, E_t, nu_a, nu_t, G_a)
+        ori_map = puma.experimental.ElasticityMap()
+        ori_map.add_material_to_orient((1, 1), E_a, E_t, nu_a, nu_t, G_a)
+        ort_map = puma.experimental.ElasticityMap()
+        ort_map.add_orthotropic_material((1, 1), E_a, E_t, E_t, nu_t, nu_a, nu_a, G_t, G_a, G_a)
+        for method in ['fe', 'fv']:
+            for d in ['x', 'y', 'z', 'yz', 'xz', 'xy']:
+                ws_ti = puma.Workspace.from_shape_value((6, 6, 6), 1)
+                Ceff_ti, _, _, _ = puma.experimental.compute_elasticity(ws_ti, ti_map, d, 'p', solver_type='direct', method=method)
+                ws_ori = puma.Workspace.from_shape_value((6, 6, 6), 1)
+                ws_ori.set(orientation_value=(1, 0, 0))
+                Ceff_ori, _, _, _ = puma.experimental.compute_elasticity(ws_ori, ori_map, d, 'p', solver_type='direct', method=method)
+                ws_ort = puma.Workspace.from_shape_value((6, 6, 6), 1)
+                Ceff_ort, _, _, _ = puma.experimental.compute_elasticity(ws_ort, ort_map, d, 'p', solver_type='direct', method=method)
+                np.testing.assert_array_almost_equal(Ceff_ori, Ceff_ti, decimal=4,
+                                                     err_msg=f"orient vs TI: direction='{d}' method='{method}'")
+                np.testing.assert_array_almost_equal(Ceff_ori, Ceff_ort, decimal=4,
+                                                     err_msg=f"orient vs ortho: direction='{d}' method='{method}'")
 
     def test_get_E_nu_roundtrip_isotropic(self):
         E_in, nu_in = 200, 0.3
@@ -1327,6 +1342,9 @@ class TestElasticityFixes(unittest.TestCase):
         np.testing.assert_allclose(Ceff_s, C_exact_diag, rtol=0.02,
             err_msg="Symmetric Ceff deviates from Schoenberg-Muir analytical solution")
 
+
+class TestIterativeTolerance(unittest.TestCase):
+
     def test_fe_cg_respects_tolerance(self):
         """FE CG with tol=1e-8 should match direct to better than 1e-8."""
         ws = puma.Workspace.from_shape_value((10, 10, 10), 1)
@@ -1353,45 +1371,8 @@ class TestElasticityFixes(unittest.TestCase):
             ws.copy(), elast_map, 'x', 'p', solver_type='bicgstab', tolerance=1e-8, display_iter=False, method='fv')
         np.testing.assert_allclose(C_bicg, C_ref, rtol=1e-8, atol=1e-8)
 
-    def test_mpsa_rejects_uncovered_material(self):
-        ws = puma.Workspace.from_shape_value((5, 5, 5), 1)
-        ws[3:, :, :] = 2  # value 2 not covered
-        elast_map = puma.experimental.ElasticityMap()
-        elast_map.add_isotropic_material((1, 1), 200, 0.3)
-        with self.assertRaises(Exception):
-            puma.experimental.compute_elasticity(ws, elast_map, 'x', 'p')
 
-    def test_elasticity_map_nu_bounds(self):
-        cases = [
-            ("nu_0.5_singular",   0.5,  True),
-            ("nu_above_0.5",      0.6,  True),
-            ("nu_minus_1",       -1.0,  True),
-            ("nu_below_minus_1", -1.5,  True),
-            ("nu_valid",          0.3,  False),
-        ]
-        for label, nu, should_raise in cases:
-            with self.subTest(case=label):
-                emap = puma.experimental.ElasticityMap()
-                if should_raise:
-                    with self.assertRaises(Exception):
-                        emap.add_isotropic_material((1, 1), 200.0, nu)
-                else:
-                    emap.add_isotropic_material((1, 1), 200.0, nu)
-
-    def test_elasticity_map_E_positive(self):
-        for label, E in [("E_zero", 0.0), ("E_negative", -100.0)]:
-            with self.subTest(case=label):
-                emap = puma.experimental.ElasticityMap()
-                with self.assertRaises(Exception):
-                    emap.add_isotropic_material((1, 1), E, 0.3)
-
-    def test_orthotropic_delta_positivity(self):
-        # Large off-diagonal Poisson ratios drive the orthotropic delta <= 0,
-        # making the stiffness matrix non-positive-definite.
-        emap = puma.experimental.ElasticityMap()
-        with self.assertRaises(Exception):
-            emap.add_orthotropic_material((1, 1), 1.0, 1.0, 1.0,
-                                          0.9, 0.9, 0.9, 1.0, 1.0, 1.0)
+class TestRemoveFloatingComponents(unittest.TestCase):
 
     def test_remove_floating_components_basic(self):
         # x-spanning bar of solid id=7 plus an isolated 3^3 island.
@@ -1417,9 +1398,7 @@ class TestElasticityFixes(unittest.TestCase):
         np.testing.assert_array_equal(cleaned.orientation[island_mask], 0.0)
 
     def test_remove_floating_components_void_id_nonzero(self):
-        # void_id=5 with solid voxels labelled 1. Old code initialized the
-        # output at void_id and then forced > 0 voxels to 1, turning the
-        # void phase into solid. New code preserves void value 5.
+        # void_id=5 with solid voxels labelled 1: the void keeps its value 5
         ws = puma.Workspace.from_shape_value((8, 8, 8), 5)
         ws.matrix[:, 3:5, 3:5] = 1  # x-spanning bar
         cleaned = puma.experimental.remove_floating_components(ws, 5, 'x')
@@ -1451,7 +1430,7 @@ class TestElasticityFixes(unittest.TestCase):
         self.assertIn("'any'", str(ctx.exception))
 
     def test_compute_elasticity_after_explicit_clean_baseline(self):
-        # F-3 Case B fixture: 24^3 x-spanning bar + 3 floating islands.
+        # 24^3 x-spanning bar and three floating islands.
         # After explicit cleanup, FE compute_elasticity converges; this
         # documents the recommended user workflow.
         ws = puma.Workspace.from_shape_value((24, 24, 24), 0)
@@ -1471,32 +1450,6 @@ class TestElasticityFixes(unittest.TestCase):
             tolerance=1e-6, display_iter=False)
         self.assertGreater(Ceff[0], 0.0)
         self.assertTrue(np.all(np.isfinite(Ceff)))
-
-    def test_mpsa_transverse_offset_indexing(self):
-        # periodic results must be invariant under cyclic material
-        # translation; ny = 128 makes vertex 127 interior, the smallest
-        # size where the transverse offset addition must not wrap
-        ix, iy, iz = np.indices((3, 128, 5))
-        values = (1 + ((3 * ix + 7 * iz + (iy // 2) + (iy // 3)) % 2)).astype(np.uint16)
-        emap = puma.experimental.ElasticityMap()
-        emap.add_isotropic_material((1, 1), 100.0, 0.23)
-        emap.add_isotropic_material((2, 2), 0.7, 0.19)
-
-        probe = ElasticityFV(puma.Workspace.from_array(values), emap, 'x', 'p',
-                             1e-10, 10000, 'direct', False, None)
-        self.assertEqual(int((127 + probe.c_j_inds).min()), 127)
-        self.assertEqual(int((127 + probe.c_j_inds).max()), 128)
-        self.assertEqual(int((127 + probe.c_k_inds).max()), 128)
-
-        ceff = []
-        for vals in (values, np.roll(values, 11, axis=1)):
-            solver = ElasticityFV(puma.Workspace.from_array(vals), emap, 'x', 'p',
-                                  1e-10, 10000, 'direct', False, None)
-            solver.error_check()
-            solver.compute()
-            ceff.append(np.asarray(solver.Ceff, dtype=float))
-        relative = np.linalg.norm(ceff[0] - ceff[1]) / np.linalg.norm(ceff[0])
-        self.assertLess(relative, 1e-12)
 
 
 if __name__ == '__main__':
