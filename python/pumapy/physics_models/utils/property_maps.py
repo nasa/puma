@@ -1,3 +1,4 @@
+import numbers
 import numpy as np
 
 
@@ -11,14 +12,22 @@ class MaterialPropertyMap:
         self._highCutoffs = []
         self._properties = []
 
-    def error_check(self, cutoff, conductivity):
-        """ Validate a new entry (called by the add methods) """
-        if not isinstance(cutoff, tuple) or len(cutoff) != 2:
-            raise Exception("Cutoff has to be a tuple(int,int) specifying the low and high cutoffs")
+    def _check_range(self, cutoff):
+        # whole numbers in the workspace's uint16 range; floats such as 1.0 and NumPy integers are accepted
+        if not (isinstance(cutoff, tuple) and len(cutoff) == 2
+                and all(isinstance(c, numbers.Real) and not isinstance(c, bool) and float(c).is_integer()
+                        for c in cutoff)
+                and 0 <= cutoff[0] <= cutoff[1] <= 65535):
+            raise Exception("Cutoff has to be a tuple of two whole numbers (low, high) with "
+                            "0 <= low <= high <= 65535, got {}".format(cutoff))
 
         for i in range(len(self._lowCutoffs)):
             if self._lowCutoffs[i] <= cutoff[1] and cutoff[0] <= self._highCutoffs[i]:
                 raise Exception("Invalid material range. The range overlaps an existing material range")
+
+    def error_check(self, cutoff, conductivity):
+        """ Validate a new entry (called by the add methods) """
+        self._check_range(cutoff)
 
         if not np.all(np.isfinite(conductivity)):
             raise Exception("Invalid property. NaN or Inf values not allowed.")
@@ -41,8 +50,8 @@ class MaterialPropertyMap:
             conductivity = tuple(float(v) for v in conductivity)
         elif np.asarray(conductivity).ndim == 0:
             conductivity = float(conductivity)
-        self._lowCutoffs.append(cutoff[0])
-        self._highCutoffs.append(cutoff[1])
+        self._lowCutoffs.append(int(cutoff[0]))
+        self._highCutoffs.append(int(cutoff[1]))
         self._properties.append(conductivity)
 
     def get_size(self):
@@ -103,9 +112,10 @@ class IsotropicConductivityMap(MaterialPropertyMap):
             :param conductivity: conductivity (finite, >= 0)
             :type conductivity: float
         """
+        k = np.asarray(conductivity)
+        if k.ndim != 0 or k.dtype.kind not in 'iuf':
+            raise Exception("Invalid conductivity. Must be a single real number, got {!r}".format(conductivity))
         conductivity = self.error_check(cutoff, conductivity)
-        if isinstance(conductivity, bool):
-            return
         self._append_inputs(cutoff, conductivity)
 
 
@@ -113,8 +123,7 @@ class AnisotropicConductivityMap(MaterialPropertyMap):
     """ Conductivity tensor of each material. Cutoffs are inclusive (low, high) ranges of workspace values that
         cannot overlap and must together cover every value in the workspace. A tensor is given by its six
         components (kxx, kyy, kzz, kxy, kxz, kyz) and must be positive semi-definite (off-diagonal components
-        may be negative). The map accepts a zero conductivity, but the MPFA solver (method='fv') cannot solve it:
-        use a small value such as 1e-5 instead.
+        may be negative).
 
         :Example:
 
@@ -131,12 +140,7 @@ class AnisotropicConductivityMap(MaterialPropertyMap):
         # Off-diagonal conductivities are legitimately negative (e.g. rotated
         # tensors), so validate the assembled 3x3 tensor as positive
         # semi-definite (semi: zero-conductivity phases stay accepted).
-        if not isinstance(cutoff, tuple) or len(cutoff) != 2:
-            raise Exception("Cutoff has to be a tuple(int,int) specifying the low and high cutoffs")
-
-        for i in range(len(self._lowCutoffs)):
-            if self._lowCutoffs[i] <= cutoff[1] and cutoff[0] <= self._highCutoffs[i]:
-                raise Exception("Invalid material range. The range overlaps an existing material range")
+        self._check_range(cutoff)
 
         if not np.all(np.isfinite(conductivity)):
             raise Exception("Invalid property. NaN or Inf values not allowed.")
@@ -177,8 +181,6 @@ class AnisotropicConductivityMap(MaterialPropertyMap):
         """
         conductivity = (kxx, kyy, kzz, kxy, kxz, kyz)
         conductivity = self.error_check(cutoff, conductivity)
-        if isinstance(conductivity, bool):
-            return
         self._append_inputs(cutoff, conductivity)
 
     def add_isotropic_material(self, cutoff, k):
@@ -191,8 +193,6 @@ class AnisotropicConductivityMap(MaterialPropertyMap):
         """
         conductivity = (k, k, k, 0., 0., 0.)
         conductivity = self.error_check(cutoff, conductivity)
-        if isinstance(conductivity, bool):
-            return
         self._append_inputs(cutoff, conductivity)
 
     def add_orthotropic_material(self, cutoff, kxx, kyy, kzz):
@@ -209,8 +209,6 @@ class AnisotropicConductivityMap(MaterialPropertyMap):
         """
         conductivity = (kxx, kyy, kzz, 0., 0., 0.)
         conductivity = self.error_check(cutoff, conductivity)
-        if isinstance(conductivity, bool):
-            return
         self._append_inputs(cutoff, conductivity)
 
     def add_material_to_orient(self, cutoff, k_axial, k_radial):
@@ -228,8 +226,6 @@ class AnisotropicConductivityMap(MaterialPropertyMap):
         """
         conductivity = (k_axial, k_radial)
         conductivity = self.error_check(cutoff, conductivity)
-        if isinstance(conductivity, bool):
-            return
         self._append_inputs(cutoff, conductivity)
 
 
@@ -261,12 +257,7 @@ class ElasticityMap(MaterialPropertyMap):
         # is 2G). 5-component oriented entries are validated by
         # add_material_to_orient (moduli and Poisson ratios) and only
         # checked finite here.
-        if not isinstance(cutoff, tuple) or len(cutoff) != 2:
-            raise Exception("Cutoff has to be a tuple(int,int) specifying the low and high cutoffs")
-
-        for i in range(len(self._lowCutoffs)):
-            if self._lowCutoffs[i] <= cutoff[1] and cutoff[0] <= self._highCutoffs[i]:
-                raise Exception("Invalid material range. The range overlaps an existing material range")
+        self._check_range(cutoff)
 
         if not np.all(np.isfinite(elasticity)):
             raise Exception("Invalid property. NaN or Inf values not allowed.")
@@ -305,8 +296,6 @@ class ElasticityMap(MaterialPropertyMap):
                       C55, C56,
                       C66)
         elasticity = self.error_check(cutoff, elasticity)
-        if isinstance(elasticity, bool):
-            return
         self._append_inputs(cutoff, elasticity)
 
     def add_isotropic_material(self, cutoff, E_youngmod, nu_poissrat):
@@ -334,8 +323,6 @@ class ElasticityMap(MaterialPropertyMap):
                       2 * mu)
 
         elasticity = self.error_check(cutoff, elasticity)
-        if isinstance(elasticity, bool):
-            return
         self._append_inputs(cutoff, elasticity)
 
     def add_orthotropic_material(self, cutoff, E_x, E_y, E_z, nu_yz, nu_xz, nu_xy, G_yz, G_xz, G_xy):
@@ -384,8 +371,6 @@ class ElasticityMap(MaterialPropertyMap):
                       2 * G_xy)
 
         elasticity = self.error_check(cutoff, elasticity)
-        if isinstance(elasticity, bool):
-            return
         self._append_inputs(cutoff, elasticity)
 
     def add_transverse_isotropic_material(self, cutoff, E_a, E_t, nu_a, nu_t, G_a):
@@ -439,8 +424,6 @@ class ElasticityMap(MaterialPropertyMap):
                       c66)
 
         elasticity = self.error_check(cutoff, elasticity)
-        if isinstance(elasticity, bool):
-            return
         self._append_inputs(cutoff, elasticity)
 
     def add_material_to_orient(self, cutoff, E_axial, E_radial, nu_poissrat_12, nu_poissrat_23, G12):
@@ -472,8 +455,6 @@ class ElasticityMap(MaterialPropertyMap):
             raise Exception("Invalid Poisson's ratios: stiffness matrix is not positive-definite.")
         elasticity = (E_axial, E_radial, nu_poissrat_12, nu_poissrat_23, G12)
         elasticity = self.error_check(cutoff, elasticity)
-        if isinstance(elasticity, bool):
-            return
         self._append_inputs(cutoff, elasticity)
 
     def show(self):

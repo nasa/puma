@@ -1,8 +1,8 @@
 import numpy as np
 from pumapy.utilities.logger import print_warning
 from scipy.sparse.linalg import bicgstab, spsolve, cg, gmres, minres
-import inspect
 import sys
+import time
 import warnings
 
 
@@ -45,11 +45,6 @@ class PropertySolver:
         self._validate_solver_type()
 
         print(f"Solving Ax=b using {self.solver_type} solver", end='')
-        if self.display_iter:
-            if self.solver_type == "minres":
-                self.callback = MinResSolverDisplay()
-            else:
-                self.callback = SolverDisplay()
 
         info = 0
         solver_warnings = []
@@ -63,16 +58,19 @@ class PropertySolver:
         else:  # the iterative solvers take a dense right-hand side
             if not isinstance(self.bvec, np.ndarray):
                 self.bvec = np.asarray(self.bvec.todense()).ravel()
+            bnorm = np.linalg.norm(self.bvec)
             # Near-zero RHS (assembly noise) has trivial solution x=0; solvers
             # whose RHS carries a physical scale set rhs_zero_threshold to a
             # problem-relative value
-            if np.linalg.norm(self.bvec) <= getattr(self, 'rhs_zero_threshold', 1e-12):
+            if bnorm <= getattr(self, 'rhs_zero_threshold', 1e-12):
                 self.x = np.zeros(self.bvec.shape[0], dtype=self.bvec.dtype)
                 if self.del_matrices:
                     del self.Amat, self.bvec, self.initial_guess, self.M
                 print(" ... Done (zero RHS)")
                 return
             print()
+            self.callback = SolverDisplay(self.display_iter, self.tolerance,
+                                          lambda x: np.linalg.norm(self.Amat @ x - self.bvec) / bnorm)
 
         # iterative solvers
         if self.solver_type == 'gmres' and self.solver_type in self.allowed_solvers:
@@ -114,15 +112,16 @@ class PropertySolver:
 
         done = " ... Done"
         if self.solver_type != 'direct':
-            # solvers stop on their own residual estimates; bicgstab's last displayed one can be half an iteration old
+            # solvers stop on their own residual estimates: report the true one
             rel_res = np.linalg.norm(self.Amat @ self.x - self.bvec) / np.linalg.norm(self.bvec)
-            done = " ... Done (relative residual {:.1e}, tolerance {:.1e})".format(rel_res, self.tolerance)
+            done = " ... Done ({} iterations, relative residual {:.1e}, tolerance {:.1e})".format(
+                self.callback.niter, rel_res, self.tolerance)
             # MINRES rtol controls backward error ||r||/(||A||*||x||), not ||r||/||b||.
             # For ill-conditioned systems this can be much looser than expected.
             if self.solver_type == 'minres' and rel_res > 10 * self.tolerance:
                 alts = " or ".join("'{0}'".format(s) for s in ('cg', 'bicgstab')
                                    if s in self.allowed_solvers) or "'direct'"
-                if self.callback is not None and self.callback.niter > 0:
+                if self.display_iter and self.callback.niter > 0:
                     print()  # end the progress line
                 print_warning(f"MINRES converged but the true relative residual ({rel_res:.2e}) "
                               f"exceeds the requested tolerance ({self.tolerance:.0e}) by "
@@ -135,41 +134,27 @@ class PropertySolver:
 
 
 class SolverDisplay(object):
-    def __init__(self):
+    """ Iterative solver callback: counts the iterations and, with display on, prints the count with the relative
+        residual of the current iterate (gmres passes its own estimate instead), refreshed at most once a second
+        and at most every 20 evaluation times, so that it costs at most about 5% of the solve """
+    def __init__(self, display, tolerance, residual):
         self.niter = 0
+        self.display = display
+        self.tolerance = tolerance
+        self.residual = residual
+        self.shown = ''
+        self.refreshed = time.time()
+        self.interval = 1.
 
-    def __call__(self, rk=None):
+    def __call__(self, xk):
         self.niter += 1
-        try:
-            frame = inspect.currentframe().f_back
-            loc = frame.f_locals
-            resid = loc.get('resid', loc.get('presid', None))
-            if resid is None and 'r' in loc:
-                resid = np.linalg.norm(loc['r'])
-            target = loc.get('atol', loc.get('rtol', None))
-            if resid is not None and target is not None:
-                sys.stdout.write(f"\rIteration: {self.niter}, residual = {resid:0.10f} --> target = {target:0.10f}")
-            else:
-                sys.stdout.write(f"\rIteration: {self.niter}")
-        except Exception:
-            sys.stdout.write(f"\rIteration: {self.niter}")
-
-
-class MinResSolverDisplay(object):
-    def __init__(self):
-        self.niter = 0
-
-    def __call__(self, rk=None):
-        self.niter += 1
-        try:
-            frame = inspect.currentframe().f_back
-            loc = frame.f_locals
-            test1 = loc.get('test1', None)
-            test2 = loc.get('test2', None)
-            tol = loc.get('rtol', loc.get('tol', None))
-            if test1 is not None and test2 is not None and tol is not None:
-                sys.stdout.write(f"\rIteration: {self.niter}, residual ({test1:0.10f}, {test2:0.10f}) --> target = {tol:0.10f}")
-            else:
-                sys.stdout.write(f"\rIteration: {self.niter}")
-        except Exception:
-            sys.stdout.write(f"\rIteration: {self.niter}")
+        if not self.display:
+            return
+        if np.isscalar(xk):
+            self.shown = ", estimated residual {:.1e} (tolerance {:.1e})".format(xk, self.tolerance)
+        elif time.time() - self.refreshed >= self.interval:
+            start = time.perf_counter()
+            self.shown = ", relative residual {:.1e} (tolerance {:.1e})".format(self.residual(xk), self.tolerance)
+            self.interval = max(1., 20 * (time.perf_counter() - start))
+            self.refreshed = time.time()
+        sys.stdout.write("\rIteration: {}{}".format(self.niter, self.shown))

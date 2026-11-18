@@ -291,7 +291,8 @@ class AnisotropicConductivity(PropertySolver):
         try:
             sol = np.linalg.solve(self.mpfa12x12, self.mpfa_rhs)
         except np.linalg.LinAlgError:
-            raise Exception("Singular MPFA matrix: remember that a phase cannot have conductivity of exactly 0 (set it to a low value e.g. 1e-5).")
+            raise Exception("Singular MPFA local system: MPFA needs positive definite conductivity tensors (replace "
+                            "a zero principal conductivity with a small positive value).")
         self.Eu[i] = sol[:, :, :, :8]
         self.Ed[i] = sol[:, :, :, 8:]
         del sol
@@ -582,14 +583,16 @@ class AnisotropicConductivity(PropertySolver):
         # validate orientation only for ranges actually present in the workspace
         entries = [self.cond_map.get_material(i) for i in range(self.cond_map.get_size())]
         map_ranges = [(low, high) for low, high, _ in entries]
-        range_has_voxels = validate_material_coverage(self.ws.matrix, map_ranges, "ConductivityMap")
+        range_has_voxels = validate_material_coverage(self.ws.matrix, map_ranges, type(self.cond_map).__name__)
 
         for low, high, k in entries:
             if not range_has_voxels[(int(low), int(high))]:
                 continue
+            if not np.any(k):
+                raise Exception("MPFA does not support a conductivity of exactly 0: use a small positive value instead "
+                                "(e.g. 1e-8 of the other phases), or method='fe' for periodic effective conductivity.")
             if isinstance(k, (int, float)):
                 # Convert scalar isotropic conductivity to 6-component anisotropic format.
-                # For isotropic materials, method='fv' is recommended for better performance.
                 k = (k, k, k, 0., 0., 0.)
             self.mat_cond[low] = np.array(k)
             if len(k) == 2:

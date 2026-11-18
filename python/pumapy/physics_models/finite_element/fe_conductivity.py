@@ -448,7 +448,7 @@ class ConductivityFE(PropertySolver):
             raise Exception("cond_map has to be an AnisotropicConductivityMap or IsotropicConductivityMap object.")
         entries = [self.cond_map.get_material(i) for i in range(self.cond_map.get_size())]
         map_ranges = [(low, high) for low, high, _ in entries]
-        range_has_voxels = validate_material_coverage(self.ws.matrix, map_ranges, "ConductivityMap")
+        range_has_voxels = validate_material_coverage(self.ws.matrix, map_ranges, type(self.cond_map).__name__)
 
         for low, high, k in entries:
             if not range_has_voxels[(int(low), int(high))]:

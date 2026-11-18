@@ -23,7 +23,7 @@ def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', to
 
         :param workspace: domain (at least 3x3x3 voxels with the FV solvers)
         :type workspace: pumapy.Workspace
-        :param cond_map: thermal conductivity of each material phase (zero is allowed except with MPFA).
+        :param cond_map: thermal conductivity of each material phase.
             The map must cover every voxel. Axial/radial material definitions require workspace.orientation.
         :type cond_map: pumapy.IsotropicConductivityMap or pumapy.AnisotropicConductivityMap
         :param direction: loaded direction, 'x', 'y' or 'z' (prescribed temperatures: see compute_thermal_analysis)
@@ -38,7 +38,7 @@ def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', to
         :param solver_type: 'bicgstab', 'gmres' or 'direct' for any method; isotropic FV and FE also support 'cg',
             and FE supports 'minres'. None selects 'cg' for isotropic FV and FE, or 'bicgstab' for MPFA
         :type solver_type: string or None
-        :param display_iter: display iterations and residual
+        :param display_iter: display iteration progress
         :type display_iter: bool
         :param method: 'fv' selects isotropic FV for IsotropicConductivityMap or MPFA for
             AnisotropicConductivityMap; 'fv-mpfa' selects MPFA for either map; 'fe' selects FE
@@ -158,7 +158,7 @@ def compute_electrical_conductivity(workspace, cond_map, direction, side_bc='p',
 
         :param workspace: domain (at least 3x3x3 voxels with the FV solvers)
         :type workspace: pumapy.Workspace
-        :param cond_map: electrical conductivity of each material phase (zero is allowed except with MPFA).
+        :param cond_map: electrical conductivity of each material phase.
             The map must cover every voxel. Axial/radial material definitions require workspace.orientation.
         :type cond_map: pumapy.IsotropicConductivityMap or pumapy.AnisotropicConductivityMap
         :param direction: loaded direction, 'x', 'y' or 'z' (prescribed potentials: see compute_electrical_analysis)
@@ -173,7 +173,7 @@ def compute_electrical_conductivity(workspace, cond_map, direction, side_bc='p',
         :param solver_type: 'bicgstab', 'gmres' or 'direct' for any method; isotropic FV and FE also support 'cg',
             and FE supports 'minres'. None selects 'cg' for isotropic FV and FE, or 'bicgstab' for MPFA
         :type solver_type: string or None
-        :param display_iter: display iterations and residual
+        :param display_iter: display iteration progress
         :type display_iter: bool
         :param method: 'fv' selects isotropic FV for IsotropicConductivityMap or MPFA for
             AnisotropicConductivityMap; 'fv-mpfa' selects MPFA for either map; 'fe' selects FE
@@ -232,7 +232,7 @@ def compute_thermal_analysis(workspace, cond_map, prescribed_bc, side_bc='p', to
 
         :param workspace: domain (at least 3x3x3 voxels)
         :type workspace: pumapy.Workspace
-        :param cond_map: thermal conductivity of each material phase (zero is allowed except with MPFA).
+        :param cond_map: thermal conductivity of each material phase.
             The map must cover every voxel. Axial/radial material definitions require workspace.orientation.
         :type cond_map: pumapy.IsotropicConductivityMap or pumapy.AnisotropicConductivityMap
         :param prescribed_bc: fixed temperatures. An IsotropicConductivityBC holds voxel values and selects the
@@ -250,7 +250,7 @@ def compute_thermal_analysis(workspace, cond_map, prescribed_bc, side_bc='p', to
         :param solver_type: 'bicgstab', 'gmres' or 'direct' for either solver; the isotropic FV solver also
             supports 'cg'. None selects 'cg' for the isotropic FV solver or 'bicgstab' for MPFA
         :type solver_type: string or None
-        :param display_iter: display iterations and residual
+        :param display_iter: display iteration progress
         :type display_iter: bool
         :param matrix_free: use the matrix-free operator (isotropic FV solver, iterative solvers only)
         :type matrix_free: bool
@@ -343,7 +343,7 @@ def compute_electrical_analysis(workspace, cond_map, prescribed_bc, side_bc='p',
 
         :param workspace: domain (at least 3x3x3 voxels)
         :type workspace: pumapy.Workspace
-        :param cond_map: electrical conductivity of each material phase (zero is allowed except with MPFA).
+        :param cond_map: electrical conductivity of each material phase.
             The map must cover every voxel. Axial/radial material definitions require workspace.orientation.
         :type cond_map: pumapy.IsotropicConductivityMap or pumapy.AnisotropicConductivityMap
         :param prescribed_bc: fixed potentials. An IsotropicConductivityBC holds voxel values and selects the
@@ -361,7 +361,7 @@ def compute_electrical_analysis(workspace, cond_map, prescribed_bc, side_bc='p',
         :param solver_type: 'bicgstab', 'gmres' or 'direct' for either solver; the isotropic FV solver also
             supports 'cg'. None selects 'cg' for the isotropic FV solver or 'bicgstab' for MPFA
         :type solver_type: string or None
-        :param display_iter: display iterations and residual
+        :param display_iter: display iteration progress
         :type display_iter: bool
         :param matrix_free: use the matrix-free operator (isotropic FV solver, iterative solvers only)
         :type matrix_free: bool

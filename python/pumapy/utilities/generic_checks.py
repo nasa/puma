@@ -1,6 +1,7 @@
 from pumapy.utilities.workspace import Workspace
 from pumapy.utilities.logger import print_warning
 import math
+import numbers
 import numpy as np
 
 
@@ -106,7 +107,7 @@ def validate_material_coverage(workspace_matrix, map_ranges, map_name):
     if not covered.all():
         uncovered_values = np.unique(workspace_matrix[~covered])
         raise Exception("Workspace contains values not covered by " +
-                        str(map_name) + ": " + str(list(uncovered_values)) + ".")
+                        str(map_name) + ": " + str(uncovered_values.tolist()) + ".")
     unused = [r for r, has in range_has_voxels.items() if not has]
     if unused:
         print_warning(str(map_name) + " contains range(s) not present in the "
@@ -152,6 +153,9 @@ def estimate_max_memory(material_property, workspace_shape, solver_type='iterati
 
     if material_property not in mat_properties:
         raise Exception(f"material_property input can only be one of the following types: {mat_properties}")
+    if not (isinstance(workspace_shape, (tuple, list)) and len(workspace_shape) == 3
+            and all(isinstance(s, numbers.Integral) and not isinstance(s, bool) and s > 0 for s in workspace_shape)):
+        raise Exception("workspace_shape must be three positive integers, got {}".format(workspace_shape))
 
     def convert_bytes_size(size_bytes):
         if size_bytes == 0:
@@ -162,7 +166,7 @@ def estimate_max_memory(material_property, workspace_shape, solver_type='iterati
         s = round(size_bytes / p, 2)
         return "%s %s" % (s, size_name[i])
 
-    len_x, len_y, len_z = workspace_shape
+    len_x, len_y, len_z = (int(s) for s in workspace_shape)
     N = len_x * len_y * len_z
     direct = solver_type == 'direct'
     # workspace vectors each Krylov solver keeps alive (solution and rhs

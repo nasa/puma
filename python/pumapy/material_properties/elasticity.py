@@ -28,7 +28,7 @@ def compute_elasticity(workspace, elast_map, direction, side_bc='p', tolerance=1
         :param solver_type: 'bicgstab', 'gmres' or 'direct' for MPSA; FE also supports 'cg' and 'minres'. None
             selects 'bicgstab' for MPSA or 'cg' for FE
         :type solver_type: string or None
-        :param display_iter: display iterations and residual
+        :param display_iter: display iteration progress
         :type display_iter: bool
         :param method: 'fv' for MPSA, or 'fe' for FE
         :type method: string
@@ -142,7 +142,7 @@ def compute_stress_analysis(workspace, elast_map, prescribed_bc, side_bc='p', to
         :type maxiter: int
         :param solver_type: 'bicgstab' (default), 'gmres' or 'direct'
         :type solver_type: string
-        :param display_iter: display iterations and residual
+        :param display_iter: display iteration progress
         :type display_iter: bool
         :return: ``(u, s, t)``:
 

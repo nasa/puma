@@ -5,6 +5,7 @@ from pumapy.utilities.workspace import Workspace
 from pumapy.physics_models.finite_volume.isotropic_conductivity_utils import setup_matrices_cy, compute_flux
 from pumapy.utilities.generic_checks import estimate_max_memory, normalize_side_bc, validate_material_coverage
 from pumapy.utilities.logger import print_warning
+from scipy import ndimage
 from scipy.sparse import coo_matrix, diags
 from scipy.sparse.linalg import LinearOperator
 import numpy as np
@@ -140,6 +141,15 @@ class IsotropicConductivity(PropertySolver):
                 self.bc_check = 1
                 self.prescribed_bc[(self._matrix >= low) * (self._matrix <= high)] = 0
 
+        if self.direction != '' and not affine_p and self.cond.min() == 0:
+            # conducting pieces touching neither loaded face float: pin one cell of each
+            labels, _ = ndimage.label(self.cond > 0)
+            anchored = set(np.unique(labels[[0, -1]]).tolist())
+            for label, sl in enumerate(ndimage.find_objects(labels), start=1):
+                if label not in anchored:
+                    local = np.argwhere(labels[sl] == label)[0]
+                    self.prescribed_bc[tuple(int(local[d] + sl[d].start) for d in range(3))] = 0.0
+
         if affine_p:
             # the periodic operator is singular on each conducting
             # component's constant mode: gauge-pin one cell per component
@@ -193,7 +203,6 @@ class IsotropicConductivity(PropertySolver):
             return [(0, 0, 0)]
         if self.cond.max() == 0:
             return []
-        from scipy import ndimage
         conducting = self.cond > 0
         labels, n = ndimage.label(conducting)
         if n == 0:

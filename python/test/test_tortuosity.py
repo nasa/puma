@@ -102,10 +102,10 @@ class TestTortuosity(unittest.TestCase):
 
     def test_fiberform(self):
         ws = puma.import_3Dtiff(puma.path_to_example_file("100_fiberform.tif"), 1.3e-6)
-        n_eff_x, Deff_x, poro, C_x = puma.compute_continuum_tortuosity(ws, (0, 89), 'x', side_bc='s', tolerance=1e-5,
+        n_eff_x, Deff_x, poro, C_x = puma.compute_continuum_tortuosity(ws, (0, 89), 'x', side_bc='s', tolerance=1e-10,
                                                                        solver_type='cg', matrix_free=False)
-        np.testing.assert_array_almost_equal(n_eff_x, [1.3133487164843647, 51.124052632447885, -19.286810954243887], decimal=4)
-        np.testing.assert_array_almost_equal(Deff_x, [0.6341499325704143, 0.0162909620250135, -0.043182877769470586], decimal=4)
+        np.testing.assert_array_almost_equal(n_eff_x, [1.3133462187223128, 51.08294587718097, -19.31396731435837], decimal=4)
+        np.testing.assert_array_almost_equal(Deff_x, [0.634151138616173, 0.016304071460609384, -0.04312216058172762], decimal=4)
 
     def test_high_material_id(self):
         # Solid ids above 32000 must be covered by the tortuosity property map.

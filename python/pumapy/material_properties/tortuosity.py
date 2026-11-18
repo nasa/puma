@@ -1,6 +1,7 @@
 from pumapy.material_properties.volume_fraction import compute_volume_fraction
 from pumapy.physics_models.utils.property_maps import IsotropicConductivityMap
 from pumapy.physics_models.finite_volume.isotropic_conductivity import IsotropicConductivity
+from pumapy.utilities.generic_checks import check_ws_cutoff
 from pumapy.utilities.logger import print_warning
 from scipy import ndimage
 import numpy as np
@@ -25,7 +26,7 @@ def compute_continuum_tortuosity(workspace, cutoff, direction, side_bc='p',
         :type maxiter: int
         :param solver_type: 'cg' (default), 'bicgstab', 'gmres' or 'direct'
         :type solver_type: string
-        :param display_iter: display iterations and residual
+        :param display_iter: display iteration progress
         :type display_iter: bool
         :param matrix_free: use the matrix-free operator (iterative solvers only)
         :type matrix_free: bool
@@ -76,13 +77,15 @@ def compute_continuum_tortuosity(workspace, cutoff, direction, side_bc='p',
     if direction not in ('x', 'y', 'z'):
         raise Exception("Invalid simulation direction, it can only be 'x', 'y' or 'z'.")
 
-    cond_map = IsotropicConductivityMap()
-    cond_map.add_material(cutoff, 1)  # assigning void k=1
+    check_ws_cutoff(workspace, cutoff)
 
-    if cutoff[0] > 0:  # assigning the solid k=0
-        cond_map.add_material((0, cutoff[0]-1),0)
-    if cutoff[1] < 65535:
-        cond_map.add_material((cutoff[1]+1,65535),0)
+    cond_map = IsotropicConductivityMap()
+    cond_map.add_material(cutoff, 1)  # the diffusing phase
+    # the other values present conduct nothing
+    if workspace.matrix.min() < cutoff[0]:
+        cond_map.add_material((0, cutoff[0] - 1), 0)
+    if workspace.matrix.max() > cutoff[1]:
+        cond_map.add_material((cutoff[1] + 1, 65535), 0)
 
     solver = IsotropicConductivity(workspace, cond_map, direction, side_bc, None,
                                    tolerance, maxiter, solver_type, display_iter, matrix_free)
@@ -96,7 +99,7 @@ def compute_continuum_tortuosity(workspace, cutoff, direction, side_bc='p',
     solver.log_input()
     solver.compute()
     if not percolating:
-        print_warning("Void phase does not percolate along '" + solver.direction +
+        print_warning("The diffusing phase does not percolate along '" + solver.direction +
                       "': returning zero diffusivity and infinite tortuosity")
         solver.keff = [0.0, 0.0, 0.0]
     solver.log_output()

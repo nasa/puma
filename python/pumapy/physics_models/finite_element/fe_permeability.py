@@ -22,7 +22,7 @@ pressures.
 from pumapy.utilities.timer import Timer
 from pumapy.utilities.logger import print_warning
 from pumapy.utilities.workspace import Workspace
-from pumapy.physics_models.utils.linear_solvers import PropertySolver
+from pumapy.physics_models.utils.linear_solvers import PropertySolver, SolverDisplay
 from pumapy.material_properties.volume_fraction import compute_volume_fraction
 from pumapy.utilities.generic_checks import estimate_max_memory
 from scipy.sparse import coo_matrix, diags
@@ -30,7 +30,6 @@ from scipy.sparse.csgraph import connected_components
 from scipy.sparse.linalg import LinearOperator, minres
 import numpy as np
 import numbers
-import sys
 
 
 # element corner coordinates on the unit cell; the element axes run along the grid's +j, -i and +k
@@ -103,8 +102,9 @@ class Permeability(PropertySolver):
         if not (isinstance(solid_cutoff, tuple) and len(solid_cutoff) == 2
                 and all(isinstance(c, numbers.Integral) and not isinstance(c, bool)
                         for c in solid_cutoff)
-                and solid_cutoff[0] <= solid_cutoff[1]):
-            raise Exception("solid_cutoff must be a tuple(int, int) indicating the solid ID range in the workspace.")
+                and 0 <= solid_cutoff[0] <= solid_cutoff[1] <= 65535):
+            raise Exception("solid_cutoff must be a tuple(int, int) with 0 <= low <= high <= 65535 indicating the "
+                            "solid ID range in the workspace.")
 
         allowed_solvers = ['minres', 'direct']
         super().__init__(workspace, solver_type, allowed_solvers, tolerance, maxiter, display_iter)
@@ -390,18 +390,16 @@ class Permeability(PropertySolver):
             return solution
         residual, used, calls = load, 0, 0
         residual_norm, correction_rtol = norm, 1e-4
+        display = SolverDisplay(self.display_iter, self.tolerance, None)
         while True:
-            count = [0]
-
-            def callback(_):
-                count[0] += 1
-                if self.display_iter:
-                    sys.stdout.write("\rIteration: {}".format(used + count[0]))
+            # the live residual is the full solution's: the correction's iterate added
+            display.residual = lambda c, r=residual: np.linalg.norm(r - self.Amat @ c) / norm
             rtol = max(1e-15, 1e-3 * self.tolerance) if calls == 0 else \
                 max(1e-15, min(correction_rtol, 1e-4 * self.tolerance * norm / residual_norm))
             correction, info = minres(self.Amat, residual, rtol=rtol, maxiter=self.maxiter - used, M=self.M,
-                                      callback=callback)
-            used, calls = used + count[0], calls + 1
+                                      callback=display)
+            stalled = display.niter == used
+            used, calls = display.niter, calls + 1
             solution = solution + correction
             residual = load - self.Amat @ solution
             next_norm = np.linalg.norm(residual)
@@ -413,7 +411,7 @@ class Permeability(PropertySolver):
                 print(" ... Done ({} iterations, relative residual {:.1e}, tolerance {:.1e})".format(
                     used, relative, self.tolerance))
                 return solution
-            if info < 0 or count[0] == 0 or used >= self.maxiter:
+            if info < 0 or stalled or used >= self.maxiter:
                 raise Exception("The minres solve did not reach tol = {:.1e} within maxiter = {} iterations "
                                 "(relative residual {:.1e}): increase maxiter or tol.".format(
                                     self.tolerance, self.maxiter, relative))
