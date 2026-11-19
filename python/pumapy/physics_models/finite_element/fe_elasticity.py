@@ -310,8 +310,20 @@ class ElasticityFE(PropertySolver):
             del I, J
             self.Amat = Amat_coo.tocsc()
             del Amat_coo, V
+            if self.solver_type == 'direct':
+                self._pin_translations()
 
         print("Done")
+
+    def _pin_translations(self):
+        # with positive definite phases the only null modes are the three rigid translations: pin node 0 (Ceff,
+        # the stresses and the zero-mean u are translation invariant)
+        A = self.Amat
+        pinned = np.zeros(self.nDOFs, dtype=bool)
+        pinned[:3] = True
+        A.data[np.repeat(pinned, np.diff(A.indptr)) | pinned[A.indices]] = 0.0
+        self.Amat = (A + diags(pinned.astype(float))).tocsc()
+        self.bvec[:3] = 0.0
 
     def compute_effective_coefficient(self):
         print("Computing stresses ... ", flush=True, end='')
@@ -399,6 +411,7 @@ class ElasticityFE(PropertySolver):
         # fields and internals stay in engineering units
         if self.axis >= 3:
             self.Ceff[self.axis] *= 2
+        self.Ceff = [float(c) for c in self.Ceff]
 
         # total nodal fields for a unit drop across the domain (finite volume
         # convention): normal modes ramp the loaded component, shear modes
@@ -496,6 +509,12 @@ class ElasticityFE(PropertySolver):
                 validate_and_normalize_orientation(
                     self.ws, low, high,
                     "The Workspace needs an orientation in order to align the elasticity.")
+            if self.solver_type == 'direct':
+                # direct pins only the three translations; a zero or singular phase can leave other null modes
+                ev = np.linalg.eigvalsh(material_to_c6_engineering(C, input_two_g_convention=True))
+                if ev.min() <= 10.0 * np.finfo(float).eps * 6 * float(np.abs(ev).max()):
+                    raise Exception("solver_type='direct' does not support a zero or singular stiffness tensor "
+                                    "(material {}): use solver_type='cg'.".format((low, high)))
 
         # direction checks
         if self.direction.lower() in ['x', 'y', 'z', 'yz', 'xz', 'xy']:

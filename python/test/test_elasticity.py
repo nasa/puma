@@ -1200,6 +1200,20 @@ class TestFiniteElementElasticity(unittest.TestCase):
 
         np.testing.assert_allclose(c_num, exact, rtol=1e-11, atol=1e-10)
 
+    def test_direct_system_has_full_rank(self):
+        # the periodic system is singular in the three rigid translations, which the direct solve pins
+        ws = puma.Workspace.from_shape_value((3, 2, 2), 1)
+        ws[1:] = 2
+        elast_map = puma.experimental.ElasticityMap()
+        elast_map.add_isotropic_material((1, 1), 10, 0.3)
+        elast_map.add_isotropic_material((2, 2), 1, 0.2)
+        s = ElasticityFE(ws, elast_map, 'x', 1e-8, 1000, 'direct', False, False)
+        s.error_check()
+        s.initialize()
+        s.compute_rhs()
+        s.assemble_Amatrix()
+        self.assertEqual(np.linalg.matrix_rank(s.Amat.toarray()), s.nDOFs)
+
 
 class TestCrossSolverConsistency(unittest.TestCase):
 
@@ -1241,6 +1255,24 @@ class TestCrossSolverConsistency(unittest.TestCase):
             np.testing.assert_almost_equal(coeffs[0], E_in, decimal=2, err_msg=f"E method='{method}'")
             np.testing.assert_almost_equal(coeffs[3], G_in, decimal=2, err_msg=f"G method='{method}'")
             np.testing.assert_almost_equal(coeffs[8], nu_in, decimal=4, err_msg=f"nu method='{method}'")
+
+    def test_get_E_nu_rotated_transversely_isotropic(self):
+        # a TI material rotated in the xy plane couples normal and shear stiffness (C16, C26); its apparent E and G
+        # along x follow the classical rotation formulas
+        E_a, E_t, nu_a, nu_t, G_a = 10., 4., 0.3, 0.25, 3.
+        theta = np.pi / 6
+        c, s = np.cos(theta), np.sin(theta)
+        elast_map = puma.experimental.ElasticityMap()
+        elast_map.add_material_to_orient((1, 1), E_a, E_t, nu_a, nu_t, G_a)
+        C = np.zeros((6, 6))
+        for i, d in enumerate(['x', 'y', 'z', 'yz', 'xz', 'xy']):
+            ws = puma.Workspace.from_shape_value_vector((3, 3, 3), 1, (c, s, 0.))
+            C[:, i] = puma.experimental.compute_elasticity(ws, elast_map, d, method='fe', tolerance=1e-12,
+                                                           display_iter=False)[0]
+        coeffs = puma.experimental.get_E_nu_from_elasticity(C)
+        inv_E1 = c ** 4 / E_a + (1 / G_a - 2 * nu_a / E_a) * c ** 2 * s ** 2 + s ** 4 / E_t
+        inv_G12 = 4 * c ** 2 * s ** 2 * (1 / E_a + 1 / E_t + 2 * nu_a / E_a) + (c ** 2 - s ** 2) ** 2 / G_a
+        np.testing.assert_allclose([1 / coeffs[0], 1 / coeffs[5]], [inv_E1, inv_G12], rtol=1e-10)
 
     def test_laminate_against_exact_analytical(self):
         # Exact analytical effective stiffness for X-stacked binary orthotropic laminate (f1=f2=0.5)

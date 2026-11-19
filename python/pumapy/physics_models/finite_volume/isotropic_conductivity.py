@@ -3,7 +3,8 @@ from pumapy.physics_models.utils.linear_solvers import PropertySolver
 from pumapy.physics_models.utils.boundary_conditions import IsotropicConductivityBC
 from pumapy.utilities.workspace import Workspace
 from pumapy.physics_models.finite_volume.isotropic_conductivity_utils import setup_matrices_cy, compute_flux
-from pumapy.utilities.generic_checks import estimate_max_memory, normalize_side_bc, validate_material_coverage
+from pumapy.utilities.generic_checks import (check_bc_shapes, estimate_max_memory, normalize_side_bc,
+                                              validate_material_coverage)
 from pumapy.utilities.logger import print_warning
 from scipy import ndimage
 from scipy.sparse import coo_matrix, diags
@@ -525,6 +526,7 @@ class IsotropicConductivity(PropertySolver):
         else:
             if not isinstance(self.prescribed_bc, IsotropicConductivityBC):
                 raise Exception("prescribed_bc has to be a puma.IsotropicConductivityBC.")
+            check_bc_shapes(self.prescribed_bc, {'dirichlet': self.ws.matrix.shape})
             if np.isnan(self.prescribed_bc.dirichlet).any() or np.isneginf(self.prescribed_bc.dirichlet).any():
                 raise Exception("prescribed_bc values must be finite temperatures (np.inf marks unset voxels).")
             if not np.isfinite(self.prescribed_bc.dirichlet).any():

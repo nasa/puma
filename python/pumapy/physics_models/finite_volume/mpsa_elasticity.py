@@ -2,10 +2,11 @@ from pumapy.physics_models.finite_volume.elasticity_utils import pad_domain_cy, 
 from pumapy.physics_models.finite_volume.mpxa_matrices import (fill_Ampsa, fill_Bmpsa, fill_Cmpsa, fill_Dmpsa, create_d1_mpsa, create_d2_mpsa,
                                                                div_Eu_mpsa, div_Ed_mpsa, create_mpsa_indices)
 from pumapy.physics_models.utils.linear_solvers import PropertySolver
-from pumapy.physics_models.utils.local_tensors import ti_params_to_c6_engineering, rotate_c6_engineering_batch
+from pumapy.physics_models.utils.local_tensors import (material_to_c6_engineering, ti_params_to_c6_engineering,
+                                                       rotate_c6_engineering_batch)
 from pumapy.physics_models.utils.boundary_conditions import ElasticityBC
 from pumapy.utilities.timer import Timer
-from pumapy.utilities.generic_checks import (estimate_max_memory, validate_and_normalize_orientation,
+from pumapy.utilities.generic_checks import (check_bc_shapes, estimate_max_memory, validate_and_normalize_orientation,
                                               validate_material_coverage, normalize_side_bc)
 from scipy.sparse import coo_matrix, diags
 import numpy as np
@@ -369,7 +370,7 @@ class Elasticity(PropertySolver):
         try:
             sol = np.linalg.solve(self.mpsa36x36, self.mpsa_rhs)
         except np.linalg.LinAlgError:
-            raise Exception("Singular MPSA matrix: remember that air cannot be exactly 0 (set it to a low value e.g. 1e-5).")
+            raise Exception("Singular MPSA local system: MPSA needs positive definite stiffness tensors.")
         self.Eu[i] = sol[:, :, :, :24]
         self.Ed[i] = sol[:, :, :, 24:]
         del sol
@@ -923,6 +924,7 @@ class Elasticity(PropertySolver):
             self.t = self.t.transpose(0, 2, 1, 3)[:, :, :, [0, 2, 1]]
             self.Ceff = [self.Ceff[0], self.Ceff[2], self.Ceff[1],
                          self.Ceff[3], self.Ceff[5], self.Ceff[4]]
+        self.Ceff = [float(c) for c in self.Ceff]
 
     def log_input(self):
         self.ws.log.log_section("Computing Elasticity")
@@ -957,15 +959,27 @@ class Elasticity(PropertySolver):
         map_ranges = [(low, high) for low, high, _ in entries]
         range_has_voxels = validate_material_coverage(self.ws.matrix, map_ranges, "ElasticityMap")
 
+        levels = {}  # largest engineering stiffness entry, one measure for both material formats
         for low, high, C in entries:
             if not range_has_voxels[(int(low), int(high))]:
                 continue
             self.mat_elast[low] = np.array(C)
+            levels[(low, high)] = float(np.abs(material_to_c6_engineering(C, input_two_g_convention=True)).max())
             if len(C) == 5:
                 self.need_to_orient = True
                 validate_and_normalize_orientation(
                     self.ws, low, high,
                     "The Workspace needs an orientation in order to align the elasticity.")
+
+        # a far softer phase turns the direct solve silently wrong and stalls the iterative solvers; the limit
+        # itself passes despite round-off
+        stiffest = max(levels.values())
+        soft = [r for r, v in levels.items() if v == 0 or v < (1 - 4 * np.finfo(float).eps) * 1e-12 * stiffest]
+        if soft:
+            raise Exception("MPSA does not support a phase below 1e-12 of the stiffest one (largest engineering "
+                            "stiffness entries), zero included: material {}. Use a stiffer value (e.g. 1e-6 of the "
+                            "stiffest phase), or method='fe' with solver_type='cg' for periodic effective "
+                            "elasticity.".format(", ".join(str(r) for r in soft)))
 
         # direction and prescribed_bc checks
         if self.direction != '':
@@ -975,7 +989,9 @@ class Elasticity(PropertySolver):
                 raise Exception("Invalid simulation direction, it can only be 'x', 'y', 'z', 'yz', 'xz', 'xy'.")
         else:
             if not isinstance(self.dirichlet_bc, ElasticityBC):
-                raise Exception("For compute_stress_analysis function, dirichlet_bc needs to be a puma.ElasticityBC object.")
+                raise Exception("prescribed_bc has to be a puma.experimental.ElasticityBC.")
+            x, y, z = self.len_x + 1, self.len_y + 1, self.len_z + 1  # face-vertex grids
+            check_bc_shapes(self.dirichlet_bc, {'xfaces': (2, y, z, 3), 'yfaces': (2, x, z, 3), 'zfaces': (2, x, y, 3)})
             faces = (self.dirichlet_bc.xfaces, self.dirichlet_bc.yfaces, self.dirichlet_bc.zfaces)
             if any(np.isinf(f).any() for f in faces):
                 raise Exception("prescribed_bc values must be finite displacements (np.nan marks unset components).")

@@ -1,6 +1,7 @@
 from pumapy.physics_models.finite_volume.mpsa_elasticity import Elasticity
 from pumapy.physics_models.finite_element.fe_elasticity import ElasticityFE
 from pumapy.physics_models.utils.property_maps import ElasticityMap
+from pumapy.utilities.generic_checks import normalize_side_bc
 from pumapy.utilities.workspace import Workspace
 from pumapy.segmentation.ccl import identify_porespace
 from pumapy.io.output import export_vti
@@ -54,9 +55,10 @@ def compute_elasticity(workspace, elast_map, direction, side_bc='p', tolerance=1
         give different results on heterogeneous materials.
 
         Prefer FE for shear across high-contrast layers or orientations that vary voxel by voxel. MPSA requires
-        nonzero phase stiffness; a small stiffness can approximate void. FE accepts zero-stiffness phases, but
-        'direct' can fail on them; prefer 'cg'. In FE, 'bicgstab' can stall and 'minres' can stop far from the
-        solution at high contrast. The MPSA tensor can be asymmetric on heterogeneous media; do not symmetrize it.
+        nonzero phase stiffness; a small stiffness can approximate void. FE direct does not support zero or
+        singular phase stiffness; use solver_type='cg' for those phases. In FE, 'bicgstab' can stall and 'minres'
+        can stop far from the solution at high contrast. The MPSA tensor can be asymmetric on heterogeneous media;
+        do not symmetrize it.
 
         See also plot_elasticity_fields, warp_elasticity_fields and export_elasticity_fields_vti
         in pumapy.experimental.
@@ -94,9 +96,10 @@ def compute_elasticity(workspace, elast_map, direction, side_bc='p', tolerance=1
     if not isinstance(workspace, Workspace):
         raise Exception("Workspace must be a puma.Workspace.")
     if not isinstance(elast_map, ElasticityMap):
-        raise Exception("elast_map has to be an ElasticityMap")
-    if not isinstance(direction, str):
-        raise Exception("direction must be a string ('x', 'y', 'z', 'yz', 'xz', 'xy').")
+        raise Exception("elast_map has to be a puma.experimental.ElasticityMap.")
+    if not isinstance(direction, str) or direction.lower() not in ('x', 'y', 'z', 'yz', 'xz', 'xy'):
+        raise Exception("Invalid simulation direction, it can only be 'x', 'y', 'z', 'yz', 'xz' or 'xy' "
+                        "(for prescribed displacements, use compute_stress_analysis).")
     direction = direction.lower()
 
     if solver_type is None:
@@ -105,12 +108,12 @@ def compute_elasticity(workspace, elast_map, direction, side_bc='p', tolerance=1
     if method == "fv":
         solver = Elasticity(workspace, elast_map, direction, side_bc, tolerance, maxiter, solver_type, display_iter, dirichlet_bc=None)
     elif method == "fe":
-        if side_bc.lower() not in ['p', 'periodic']:
+        if normalize_side_bc(side_bc) != 'p':
             raise Exception("FE elasticity solver only supports periodic boundary conditions "
                             "(side_bc='p'). Use method='fv' for symmetric BCs.")
         solver = ElasticityFE(workspace, elast_map, direction, tolerance, maxiter, solver_type, display_iter, matrix_free)
     else:
-        raise Exception("The method can only be set as 'fv' (i.e. MPSA finite volume) or 'fe' (i.e. Q1 EBE finite element)")
+        raise Exception("The method can only be 'fv' (MPSA finite volume) or 'fe' (finite element).")
 
     solver.error_check()
 
@@ -119,7 +122,7 @@ def compute_elasticity(workspace, elast_map, direction, side_bc='p', tolerance=1
     solver.log_output()
 
     d = {'x': 'first', 'y': 'second', 'z': 'third', 'yz': 'fourth', 'xz': 'fifth', 'xy': 'sixth'}
-    print(f'\nEffective elasticity tensor ({d[solver.direction]} column): \n{solver.Ceff}\n')
+    print('\nEffective elasticity tensor ({} column): \n{}\n'.format(d[solver.direction], solver.Ceff))
     return solver.Ceff, solver.u, solver.s, solver.t
 
 
@@ -178,7 +181,7 @@ def compute_stress_analysis(workspace, elast_map, prescribed_bc, side_bc='p', to
     if not isinstance(workspace, Workspace):
         raise Exception("Workspace must be a puma.Workspace.")
     if not isinstance(elast_map, ElasticityMap):
-        raise Exception("elast_map has to be an ElasticityMap")
+        raise Exception("elast_map has to be a puma.experimental.ElasticityMap.")
 
     solver = Elasticity(workspace, elast_map, '', side_bc, tolerance, maxiter, solver_type, display_iter, prescribed_bc)
     solver.error_check()
@@ -208,7 +211,7 @@ def export_elasticity_fields_vti(filepath, workspace, u, s, t):
 
 def get_E_nu_from_elasticity(C):
     """ Compute the Young's moduli E1, E2, E3, shear moduli G23, G13, G12 and Poisson's ratios nu23, nu13, nu12
-        of an orthotropic material from its 6x6 stiffness tensor, and print them
+        along the x, y and z axes from a 6x6 stiffness tensor, and print them
 
         :param C: 6x6 stiffness tensor in PuMA's convention (shear diagonal storing 2G, as assembled from
             compute_elasticity; see ElasticityMap)
@@ -216,13 +219,16 @@ def get_E_nu_from_elasticity(C):
         :return: E1, E2, E3, G23, G13, G12, nu23, nu13, nu12 (nu_ij: contraction along j under a stress along i)
         :rtype: list
     """
-    compliance = np.linalg.inv(C)
+    # only the shear diagonal stores 2G: halving it gives the engineering tensor
+    C_eng = np.array(C, dtype=float)
+    C_eng[[3, 4, 5], [3, 4, 5]] *= 0.5
+    compliance = np.linalg.inv(C_eng)
     E1 = 1. / compliance[0, 0]
     E2 = 1. / compliance[1, 1]
     E3 = 1. / compliance[2, 2]
-    G23 = 1. / (2 * compliance[3, 3])
-    G13 = 1. / (2 * compliance[4, 4])
-    G12 = 1. / (2 * compliance[5, 5])
+    G23 = 1. / compliance[3, 3]
+    G13 = 1. / compliance[4, 4]
+    G12 = 1. / compliance[5, 5]
     nu23 = - E2 * compliance[2, 1]
     nu13 = - E1 * compliance[2, 0]
     nu12 = - E1 * compliance[1, 0]

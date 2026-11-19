@@ -11,6 +11,7 @@ from pumapy.physics_models.utils.property_maps import IsotropicConductivityMap, 
 from pumapy.physics_models.utils.boundary_conditions import IsotropicConductivityBC, AnisotropicConductivityBC
 from pumapy.physics_models.finite_element.fe_conductivity import ConductivityFE
 from pumapy.io.output import export_vti
+from pumapy.utilities.generic_checks import normalize_side_bc
 from pumapy.utilities.workspace import Workspace
 from pumapy.utilities.logger import print_warning
 import numpy as np
@@ -131,7 +132,7 @@ def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', to
         solver = AnisotropicConductivity(workspace, cond_map, direction, side_bc, None, tolerance, maxiter,
                                          solver_type, display_iter)
     elif method == "fe":
-        if side_bc.lower() not in ['p', 'periodic']:
+        if normalize_side_bc(side_bc) != 'p':
             raise Exception("FE conductivity solver only supports periodic boundary conditions "
                             "(side_bc='p'). Use method='fv' for symmetric BCs.")
         if isinstance(cond_map, IsotropicConductivityMap):
@@ -139,7 +140,7 @@ def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', to
         solver = ConductivityFE(workspace, cond_map, direction, tolerance, maxiter, solver_type, display_iter, matrix_free)
     else:
         raise Exception("The method can only be set as 'fv' (finite volume, isotropic or MPFA based on map type), "
-                        "'fv-mpfa' (force MPFA), or 'fe' (Q1 EBE finite element).")
+                        "'fv-mpfa' (force MPFA), or 'fe' (finite element).")
 
     solver.error_check()
 

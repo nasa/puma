@@ -52,11 +52,23 @@ def normalize_side_bc(side_bc):
     """ Canonicalise a side-boundary-condition string to 'p' or 's',
         raising on anything else.
     """
-    if side_bc.lower() in ["periodic", "p"]:
+    side = side_bc.lower() if isinstance(side_bc, str) else None
+    if side in ["periodic", "p"]:
         return "p"
-    if side_bc.lower() in ["symmetric", "s"]:
+    if side in ["symmetric", "s"]:
         return "s"
     raise Exception("Invalid side boundary conditions. Must be 'p' (periodic) or 's' (symmetric).")
+
+
+def check_bc_shapes(prescribed_bc, shapes):
+    """ Raise unless each array of a prescribed boundary-condition object has
+        the shape the workspace needs ({attribute name: shape}).
+    """
+    for name, shape in shapes.items():
+        found = np.shape(getattr(prescribed_bc, name))
+        if found != shape:
+            raise Exception("prescribed_bc was built for another workspace: its {} has shape {}, this workspace "
+                            "needs {}.".format(name, found, shape))
 
 
 def check_ws_cutoff(workspace, cutoff):

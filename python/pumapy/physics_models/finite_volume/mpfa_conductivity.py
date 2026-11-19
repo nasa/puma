@@ -14,7 +14,7 @@ from pumapy.physics_models.utils.boundary_conditions import AnisotropicConductiv
 from pumapy.physics_models.utils.local_tensors import orient_conductivity_tensor
 from pumapy.utilities.timer import Timer
 from pumapy.utilities.logger import print_warning
-from pumapy.utilities.generic_checks import (estimate_max_memory, validate_and_normalize_orientation,
+from pumapy.utilities.generic_checks import (check_bc_shapes, estimate_max_memory, validate_and_normalize_orientation,
                                               validate_material_coverage, normalize_side_bc)
 from scipy.sparse import coo_matrix, diags
 import numpy as np
@@ -612,6 +612,8 @@ class AnisotropicConductivity(PropertySolver):
         else:
             if not isinstance(self.dirichlet_bc, AnisotropicConductivityBC):
                 raise Exception("prescribed_bc has to be a puma.AnisotropicConductivityBC.")
+            x, y, z = self.len_x + 1, self.len_y + 1, self.len_z + 1  # face-vertex grids
+            check_bc_shapes(self.dirichlet_bc, {'xfaces': (2, y, z), 'yfaces': (2, x, z), 'zfaces': (2, x, y)})
             faces = (self.dirichlet_bc.xfaces, self.dirichlet_bc.yfaces, self.dirichlet_bc.zfaces)
             if any(np.isinf(f).any() for f in faces):
                 raise Exception("prescribed_bc values must be finite temperatures (np.nan marks unset vertices).")
