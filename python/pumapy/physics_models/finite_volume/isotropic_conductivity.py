@@ -110,10 +110,15 @@ class IsotropicConductivity(PropertySolver):
         print("Setting up b matrix ... ", end='')
         bsq = np.zeros([self.len_x, self.len_y, self.len_z])
         affine_p = self.direction != '' and self.side_bc == 'p'
+        # boundary voxels held at a value (the prescribed voxels, or the plates), for compute_flux under 's'
+        self.held_faces = (None, None, None)
 
         if self.direction == '':
             dirichlet = self.prescribed_bc.dirichlet
             np.copyto(bsq, dirichlet, where=dirichlet != np.inf)
+            if self.side_bc == 's':
+                self.held_faces = tuple(np.isfinite(f).view(np.uint8) for f in
+                                        (dirichlet[[0, -1]], dirichlet[:, [0, -1]], dirichlet[:, :, [0, -1]]))
 
             # array for cython; a copy keeps the zero-conductivity pins below out of the caller's BC
             self.prescribed_bc = dirichlet.copy()
@@ -133,6 +138,9 @@ class IsotropicConductivity(PropertySolver):
             self.domain_bc_check = 1
             self.prescribed_bc = np.full(self._matrix.shape, np.inf, dtype=float)
             bsq[-1, :, :] = 1
+            self.held_faces = (np.ones((2, self.len_y, self.len_z), np.uint8),
+                               np.zeros((self.len_x, 2, self.len_z), np.uint8),
+                               np.zeros((self.len_x, self.len_y, 2), np.uint8))
 
         # check for zero conductivity
         for i in range(self.cond_map.get_size()):
@@ -416,10 +424,10 @@ class IsotropicConductivity(PropertySolver):
         del self.x
 
         # Compute flux in the transposed domain where x is always the loading direction.
-        # Under 's' each flux component skips its normal boundary layers; under 'p' neighbors wrap.
+        # Under 'p' neighbors wrap; under 's' boundary voxels take their inner face flux, in full when held, else half.
         print("Computing flux from converged temperature field ... ", end='')
-        flux_x, flux_y, flux_z, self.q = compute_flux(self.T, self.cond, self.len_x, self.len_y, self.len_z,
-                                                      self.side_bc, self.domain_bc_check)
+        flux_x, flux_y, flux_z, self.q = compute_flux(self.T, self.cond, *self.held_faces, self.len_x, self.len_y,
+                                                      self.len_z, self.side_bc, self.domain_bc_check)
         print("Done")
 
         affine_p = self.direction != '' and self.side_bc == 'p'

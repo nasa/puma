@@ -229,7 +229,8 @@ def setup_matrices_cy(double [:] _kf, int l_x, int l_y, int l_z, short domain_bc
         for j in range(1, l_y - 1):
             for k in range(1, l_z - 1):
 
-                myCount = (nZ * nY) * (i-1) # startCount + ((nZ * nY) * (i-1) + nZ * (j-1) + (k-1)) * 7
+                # startCount + ((nZ * nY) * (i-1) + nZ * (j-1) + (k-1)) * 7, in 64 bits
+                myCount = (<unsigned long long> nZ * nY) * (i-1)
                 myCount += nZ * (j-1)
                 myCount += k-1
                 myCount *= 7
@@ -279,7 +280,16 @@ def setup_matrices_cy(double [:] _kf, int l_x, int l_y, int l_z, short domain_bc
 
     return _row, _col, _data
 
-def compute_flux(double[:,:,:] T, double[:,:,:] cond, l_x, l_y, l_z, str side_bc, short domain_bc_check):
+
+cdef inline double boundary_flux(double k_b, double k_n, double dT, unsigned char held) noexcept nogil:
+    # inner face flux of a boundary voxel: in full when held at a value, half when free (its insulated face has none)
+    if k_b + k_n == 0:
+        return 0.
+    return (2 if held else 1) * k_b * k_n / (k_b + k_n) * dT
+
+
+def compute_flux(double[:,:,:] T, double[:,:,:] cond, unsigned char[:,:,:] held_x, unsigned char[:,:,:] held_y,
+                 unsigned char[:,:,:] held_z, l_x, l_y, l_z, str side_bc, short domain_bc_check):
 
     cdef long long len_x = l_x
     cdef long long len_y = l_y
@@ -293,8 +303,8 @@ def compute_flux(double[:,:,:] T, double[:,:,:] cond, l_x, l_y, l_z, str side_bc
     _q = np.zeros([len_x, len_y, len_z, 3])
     cdef double[:,:,:,:] q = _q
 
-    # x-flux: the direction solve imposes Dirichlet x-faces (skip them);
-    # prescribed mode treats x like y/z (periodic wraps, symmetric skips)
+    # x-flux: periodic wraps boundary neighbors; otherwise the boundary layers take boundary_flux and the mean
+    # that defines keff covers the interior layers
     if domain_bc_check == 1 or side_bc != 'p':
         for i in range(1, len_x - 1):
             for j in range(len_y):
@@ -305,6 +315,11 @@ def compute_flux(double[:,:,:] T, double[:,:,:] cond, l_x, l_y, l_z, str side_bc
                         q[i, j, k, 0] += cond[i + 1, j, k] * cond[i, j, k] / (cond[i + 1, j, k] + cond[i, j, k]) * (T[i + 1, j, k] - T[i, j, k])
                     flux_x += q[i, j, k, 0]
         flux_x /= ((len_x - 2) * len_y * len_z)
+        for j in range(len_y):
+            for k in range(len_z):
+                q[0, j, k, 0] = boundary_flux(cond[0, j, k], cond[1, j, k], T[1, j, k] - T[0, j, k], held_x[0, j, k])
+                q[len_x - 1, j, k, 0] = boundary_flux(cond[len_x - 1, j, k], cond[len_x - 2, j, k],
+                                                      T[len_x - 1, j, k] - T[len_x - 2, j, k], held_x[1, j, k])
     else:
         for i in range(len_x):
             im = (i - 1) % len_x
@@ -318,7 +333,7 @@ def compute_flux(double[:,:,:] T, double[:,:,:] cond, l_x, l_y, l_z, str side_bc
                     flux_x += q[i, j, k, 0]
         flux_x /= (len_x * len_y * len_z)
 
-    # y-flux: periodic wraps boundary neighbors, symmetric skips boundaries
+    # y-flux: periodic wraps boundary neighbors; symmetric boundary layers take boundary_flux
     if side_bc == 'p':
         for i in range(len_x):
             for j in range(len_y):
@@ -341,8 +356,13 @@ def compute_flux(double[:,:,:] T, double[:,:,:] cond, l_x, l_y, l_z, str side_bc
                         q[i, j, k, 1] += cond[i, j + 1, k] * cond[i, j, k] / (cond[i, j + 1, k] + cond[i, j, k]) * (T[i, j + 1, k] - T[i, j, k])
                     flux_y += q[i, j, k, 1]
         flux_y /= (len_x * (len_y - 2) * len_z)
+        for i in range(len_x):
+            for k in range(len_z):
+                q[i, 0, k, 1] = boundary_flux(cond[i, 0, k], cond[i, 1, k], T[i, 1, k] - T[i, 0, k], held_y[i, 0, k])
+                q[i, len_y - 1, k, 1] = boundary_flux(cond[i, len_y - 1, k], cond[i, len_y - 2, k],
+                                                      T[i, len_y - 1, k] - T[i, len_y - 2, k], held_y[i, 1, k])
 
-    # z-flux: periodic wraps boundary neighbors, symmetric skips boundaries
+    # z-flux: periodic wraps boundary neighbors; symmetric boundary layers take boundary_flux
     if side_bc == 'p':
         for i in range(len_x):
             for j in range(len_y):
@@ -365,5 +385,10 @@ def compute_flux(double[:,:,:] T, double[:,:,:] cond, l_x, l_y, l_z, str side_bc
                         q[i, j, k, 2] += cond[i, j, k + 1] * cond[i, j, k] / (cond[i, j, k + 1] + cond[i, j, k]) * (T[i, j, k + 1] - T[i, j, k])
                     flux_z += q[i, j, k, 2]
         flux_z /= (len_x * len_y * (len_z - 2))
+        for i in range(len_x):
+            for j in range(len_y):
+                q[i, j, 0, 2] = boundary_flux(cond[i, j, 0], cond[i, j, 1], T[i, j, 1] - T[i, j, 0], held_z[i, j, 0])
+                q[i, j, len_z - 1, 2] = boundary_flux(cond[i, j, len_z - 1], cond[i, j, len_z - 2],
+                                                      T[i, j, len_z - 1] - T[i, j, len_z - 2], held_z[i, j, 1])
 
     return flux_x, flux_y, flux_z, _q

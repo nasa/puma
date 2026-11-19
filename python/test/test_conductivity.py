@@ -252,6 +252,23 @@ class TestFiniteVolumeIsotropicTC(unittest.TestCase):
                     np.testing.assert_array_equal(V, T)
                     np.testing.assert_array_equal(q_e, q)
 
+    def test_fv_symmetric_boundary_flux(self):
+        # under 's' every x layer, the plates included, carries the flux keff measures; an insulated face is a mirror
+        # plane, so its voxel layer matches the same voxels inside the domain mirrored across it
+        mat = np.where(np.random.default_rng(3).random((10, 8, 6)) < 0.4, 2, 1).astype(np.uint16)
+        nx, ny = mat.shape[:2]
+        cond_map = puma.IsotropicConductivityMap()
+        cond_map.add_material((1, 1), 1)
+        cond_map.add_material((2, 2), 10)
+        ws = puma.Workspace.from_array(mat)
+        keff, _, q = puma.compute_thermal_conductivity(ws, cond_map, 'x', 's', solver_type='direct',
+                                                       display_iter=False)
+        np.testing.assert_allclose(q[..., 0].mean(axis=(1, 2)) * (nx - 1) * ws.voxel_length, keff[0], rtol=1e-10)
+        ws = puma.Workspace.from_array(np.concatenate((mat[:, ::-1], mat), axis=1))
+        _, _, q_m = puma.compute_thermal_conductivity(ws, cond_map, 'x', 's', solver_type='direct',
+                                                      display_iter=False)
+        np.testing.assert_allclose(q[:, 0, :, 1], q_m[:, ny, :, 1], rtol=0, atol=1e-10 * np.abs(q).max())
+
     def test_conductivity_needs_a_direction(self):
         ws = puma.Workspace.from_shape_value((5, 5, 5), 1)
         cond_map = puma.IsotropicConductivityMap()

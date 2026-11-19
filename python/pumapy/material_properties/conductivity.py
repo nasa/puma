@@ -61,9 +61,9 @@ def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', to
         and 1. These two problems generally differ on heterogeneous materials.
 
         Use consistent units: with conductivity in W/(m K), temperature in K and workspace.voxel_length in m,
-        q is in W/m^2. Values in zero-conductivity cells are not physical. With side_bc='s', the isotropic FV flux
-        normal to each boundary is zero in its boundary voxel layer: leave that layer out when averaging that
-        component.
+        q is in W/m^2. Values in zero-conductivity cells are not physical. With side_bc='s', the normal component
+        of the isotropic FV q in a boundary voxel is the full flux through its inner face on the two loaded layers
+        and half of it on the insulated faces (voxel values, not the flux through the exterior face).
 
         Non-convergence reported by the iterative solver raises an Exception. At high contrast, MINRES can stop
         far from the solution and GMRES can converge slowly on periodic FV systems. In FE, BiCGSTAB can stall;
@@ -196,8 +196,9 @@ def compute_electrical_conductivity(workspace, cond_map, direction, side_bc='p',
         and 1. These two problems generally differ on heterogeneous materials.
 
         Use consistent units: with conductivity in S/m, potential in V and workspace.voxel_length in m, q is in
-        A/m^2. Values in zero-conductivity cells are not physical. With side_bc='s', the isotropic FV flux normal
-        to each boundary is zero in its boundary voxel layer: leave that layer out when averaging that component.
+        A/m^2. Values in zero-conductivity cells are not physical. With side_bc='s', the normal component of the
+        isotropic FV q in a boundary voxel is the full flux through its inner face on the two loaded layers and half
+        of it on the insulated faces (voxel values, not the flux through the exterior face).
 
         Non-convergence reported by the iterative solver raises an Exception. At high contrast, MINRES can stop
         far from the solution and GMRES can converge slowly on periodic FV systems. In FE, BiCGSTAB can stall;
@@ -268,10 +269,11 @@ def compute_thermal_analysis(workspace, cond_map, prescribed_bc, side_bc='p', to
         prescribed, side_bc='s'), use compute_thermal_conductivity along that axis with side_bc='s', which also
         returns the effective conductivity.
 
-        Isotropic FV: values can be prescribed on any voxel, interior voxels included. With side_bc='s' the flux
-        normal to each boundary is zero in its boundary voxel layer; with side_bc='p' the periodic seam also
-        connects prescribed boundary voxels, so the q of prescribed voxel layers on two opposite faces includes the
-        flux between them across the seam.
+        Isotropic FV: values can be prescribed on any voxel, interior voxels included. With side_bc='s' the normal
+        component of q in a boundary voxel is the full flux through its inner face for a prescribed voxel and half
+        of it for a free one (voxel values, not the flux through the exterior face); with side_bc='p' the periodic
+        seam also connects prescribed boundary voxels, so the q of prescribed voxel layers on two opposite faces
+        includes the flux between them across the seam.
 
         Use consistent units: with conductivity in W/(m K), temperature in K and workspace.voxel_length in m,
         q is in W/m^2. Values in zero-conductivity cells are not physical. Non-convergence reported by the
@@ -379,10 +381,11 @@ def compute_electrical_analysis(workspace, cond_map, prescribed_bc, side_bc='p',
         prescribed, side_bc='s'), use compute_electrical_conductivity along that axis with side_bc='s', which also
         returns the effective conductivity.
 
-        Isotropic FV: values can be prescribed on any voxel, interior voxels included. With side_bc='s' the flux
-        normal to each boundary is zero in its boundary voxel layer; with side_bc='p' the periodic seam also
-        connects prescribed boundary voxels, so the q of prescribed voxel layers on two opposite faces includes the
-        flux between them across the seam.
+        Isotropic FV: values can be prescribed on any voxel, interior voxels included. With side_bc='s' the normal
+        component of q in a boundary voxel is the full flux through its inner face for a prescribed voxel and half
+        of it for a free one (voxel values, not the flux through the exterior face); with side_bc='p' the periodic
+        seam also connects prescribed boundary voxels, so the q of prescribed voxel layers on two opposite faces
+        includes the flux between them across the seam.
 
         Use consistent units: with conductivity in S/m, potential in V and workspace.voxel_length in m, q is in
         A/m^2. Values in zero-conductivity cells are not physical. Non-convergence reported by the iterative
