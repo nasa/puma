@@ -2,6 +2,7 @@ from pumapy.utilities.workspace import Workspace
 from pumapy.utilities.timer import Timer
 from pumapy.generation.tpms_utils import generate
 import numpy as np
+import numbers
 
 
 def generate_tpms(shape, w, q, equation=0, segmented=True):
@@ -50,14 +51,14 @@ def generate_tpms(shape, w, q, equation=0, segmented=True):
 
     if isinstance(w, tuple):
         _w = w
-    elif isinstance(w, float):
+    elif isinstance(w, numbers.Real) and not isinstance(w, bool):
         _w = (w, w)
     else:
         raise Exception("Invalid w, must be float or tuple")
 
     if isinstance(q, tuple):
         _q = q
-    elif isinstance(q, float):
+    elif isinstance(q, numbers.Real) and not isinstance(q, bool):
         _q = (q, q)
     else:
         raise Exception("Invalid q, must be float or tuple")

@@ -42,6 +42,12 @@ class TestSphere(unittest.TestCase):
         analytical = 4. / 3. * np.pi * 5. ** 3
         self.assertLess(abs(np.count_nonzero(ws.matrix) - analytical) / analytical, 0.1)
 
+    def test_sphere_center(self):
+        # odd diameters center on the voxel, even ones on the corner half a voxel below it
+        for diameter, offset in [(11, 0.), (21, 0.), (10, -0.5), (20, -0.5)]:
+            ws = puma.generate_sphere((40, 36, 44), (20, 17, 23), diameter)
+            np.testing.assert_array_equal(np.argwhere(ws.matrix).mean(axis=0), np.add((20, 17, 23), offset))
+
 
 class TestRandomSpheres(unittest.TestCase):
 
@@ -77,6 +83,16 @@ class TestPitting(unittest.TestCase):
         self.assertGreater(ws.porosity(cutoff=(0, 127)), void_before)
         self.assertEqual(ws.matrix.dtype, np.uint16)
         self.assertTrue(ws.matrix.flags['C_CONTIGUOUS'])
+
+        # a fractional threshold selects the same solid as its ceiling and removes as much
+        pitted = []
+        for threshold in (127.5, 128):
+            ws = puma.Workspace.from_shape_value((30, 30, 30), 255)
+            ws.matrix[:15] = 127
+            random.seed(0)
+            puma.experimental.generate_pitting(ws, threshold, 2, 0, 0.0011)
+            pitted.append(ws.matrix)
+        np.testing.assert_array_equal(pitted[0], pitted[1])
 
 
 class TestRandomFibers(unittest.TestCase):
@@ -136,6 +152,7 @@ class TestRandomFibers(unittest.TestCase):
         ws = puma.generate_random_fibers_1D(shape=(100, 100, 100), radius=4, porosity=0.8, direction='x', length=50, max_iter=7,allow_intersect=True, segmented=True)
         np.testing.assert_equal(ws.matrix.shape, (100, 100, 100))
         self.assertLess(abs(ws.porosity() - 0.8), 0.01)
+        self.assertEqual(ws.orientation.dtype, np.float64)
 
         ws = puma.generate_random_fibers_1D(shape=(50, 50, 50), radius=2, porosity=0.8, direction='z', length=50, max_iter=7,allow_intersect=False, segmented=True)
         np.testing.assert_equal(ws.matrix.shape, (50, 50, 50))

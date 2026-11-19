@@ -15,7 +15,7 @@ def generate_pitting(workspace, surface_threshold, mean_radius, deviation_radius
 
         :param workspace: pumapy workspace to add pitting to (modified in place)
         :type workspace: pumapy.Workspace
-        :param surface_threshold: threshold value at which the solid starts. Void phase is contained in (0,surface_threshold-1)
+        :param surface_threshold: voxels below surface_threshold are void, voxels at or above it are solid
         :type surface_threshold: int
         :param mean_radius: mean radius of the pits, in voxels
         :type mean_radius: int
@@ -97,11 +97,15 @@ class GeneratorPits:
         # Determining what volume fraction we want to target in the while loop
         vf_previous = compute_volume_fraction(self._workspace, (0, self._surface_threshold-1))
         vf = vf_previous
-        vf_target = vf_previous + self._volume_fraction_removed
+        vf_target = vf_previous + float(self._volume_fraction_removed)
 
         my_iteration = 0
 
         while vf < vf_target: # Each iteration here is one pit
+
+            if my_iteration >= self._max_pits:
+                print_warning("Volume Fraction was not achieved. Maximum iterations reached. Check input parameters")
+                break
 
             # choosing a random surface voxel
             random_index = indices[random.randint(0,indices.shape[0]-1)]
@@ -113,7 +117,7 @@ class GeneratorPits:
             # change this to a pdf sampling if you want
             radius = self._mean_radius + random.randint(-self._deviation_radius, self._deviation_radius)
 
-            # creating a sphere
+            # creating a sphere centered on the drawn voxel: the voxels within radius are removed
             shape_val = int(radius * 2 + 2)
             if shape_val % 2 == 0:
                 shape_val += 1
@@ -121,11 +125,9 @@ class GeneratorPits:
             half_shape_val = int(shape_val/2)
 
             shape = (shape_val,shape_val,shape_val)
-            point = np.array([shape_val/2., shape_val/2., shape_val/2.])
+            point = np.array([half_shape_val, half_shape_val, half_shape_val])
             dist = np.linalg.norm(np.indices(shape) - point[:, None, None, None], axis=0)
-            sphere = (255. - 127.5 * (1 + np.tanh((dist - radius))))
-            sphere[sphere < 127.5] = 1
-            sphere[sphere > 127.5] = 0
+            sphere = dist > radius
 
             # putting the sphere into the buffered matrix
             mat_copy[random_index[0] - half_shape_val : random_index[0] + half_shape_val + 1,
@@ -139,10 +141,6 @@ class GeneratorPits:
 
             sys.stdout.write("\r{0}".format("Iteration: " + str(my_iteration) + "  Volume Fraction: " + str(vf) + "  Volume Fraction Target: " + str(vf_target)))
             sys.stdout.flush()
-
-            if my_iteration > self._max_pits :
-                print_warning("Volume Fraction was not achieved. Maximum iterations reached. Check input parameters")
-                break
 
         # Put the updated matrix back into the workspace removing the buffer
         self._workspace.matrix = mat_copy[buflength:new_x_length-buflength,buflength:new_y_length-buflength,buflength:new_z_length-buflength].astype(np.uint16)
@@ -165,23 +163,28 @@ class GeneratorPits:
     def error_check(self):
         if not isinstance(self._workspace, Workspace):
             raise Exception("Error, workspace must be passed")
-        if not (isinstance(self._surface_threshold, float) or isinstance(self._surface_threshold, int)):
+        if not isinstance(self._surface_threshold, numbers.Real) or isinstance(self._surface_threshold, bool):
             raise Exception("Error, surface_threshold must be a float/int")
         if not isinstance(self._mean_radius, numbers.Integral) or isinstance(self._mean_radius, bool):
             raise Exception("Error, mean_radius must be an integer number of voxels")
         if not isinstance(self._deviation_radius, numbers.Integral) or isinstance(self._deviation_radius, bool):
             raise Exception("Error, deviation_radius must be an integer number of voxels")
+        if not isinstance(self._max_pits, numbers.Integral) or isinstance(self._max_pits, bool) or self._max_pits < 1:
+            raise Exception("Error, max_pits must be a positive integer")
         # the radii size buffers and are negated: numpy integers could wrap or promote to float there
         self._mean_radius, self._deviation_radius = int(self._mean_radius), int(self._deviation_radius)
-        if not (isinstance(self._volume_fraction_removed, float)):
+        if (not isinstance(self._volume_fraction_removed, numbers.Real)
+                or isinstance(self._volume_fraction_removed, bool)):
             raise Exception("Error, volume_fraction must be a float")
-        if self._surface_threshold <= 0:
+        if not self._surface_threshold > 0:
             raise Exception("Error, invalid surface_threshold, must be a positive value")
-        if self._volume_fraction_removed < 0 or self._volume_fraction_removed > 1:
+        if not 0 <= self._volume_fraction_removed <= 1:
             raise Exception("Error, invalid volume_fraction, must be between 0 and 1 (likely << 1)")
-        if self._mean_radius < 0:
-            raise Exception("Error, invalid mean_radius, must be >= 0")
+        if self._mean_radius <= 0:
+            raise Exception("Error, invalid mean_radius, must be > 0")
         if self._deviation_radius < 0 or self._deviation_radius >= self._mean_radius:
             raise Exception("Error, invalid deviation_radius, must be >= 0 and < mean_radius")
         if self._volume_fraction_removed > compute_volume_fraction(self._workspace, (self._surface_threshold, 65535)):
-            raise Exception("Error, volume fraction to be removed is larger that solid volume fraction")
+            raise Exception("Error, volume fraction to be removed is larger than solid volume fraction")
+        # voxel values are integers: rounding up makes the void cutoff (0, threshold - 1) match the solid test
+        self._surface_threshold = int(np.ceil(self._surface_threshold))

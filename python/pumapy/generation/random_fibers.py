@@ -10,6 +10,7 @@ import numpy as np
 from pumapy.utilities.workspace import Workspace
 from pumapy.utilities.logger import print_warning
 from pumapy.filters.filters import filter_gaussian
+import numbers
 import sys
 
 
@@ -261,8 +262,16 @@ def generate_random_fibers_helper(shape, radius, nfibers, porosity, angle_type, 
     direction = str(direction).lower()
     if max_iter < 3:
         raise Exception("Iterations must be >= 3")
+    if not (np.isfinite(radius) and radius > 0):
+        raise Exception("radius must be finite and > 0")
+    if length is not None and not (np.isfinite(length) and length > 0):
+        raise Exception("length must be finite and > 0, or None")
     if nfibers is None and porosity is None:
         raise Exception("'nfibers' and 'porosity' can't be both None")
+    if nfibers is not None and (not isinstance(nfibers, numbers.Integral) or isinstance(nfibers, bool) or nfibers < 1):
+        raise Exception("nfibers must be an integer >= 1")
+    if nfibers is None and not 0 < porosity < 1:
+        raise Exception("porosity must be > 0 and < 1")
     if nfibers is not None and porosity is not None:
         print_warning("'nfibers' and 'porosity' have both been provided: only nfibers used.")
 
@@ -449,11 +458,11 @@ def _generate_fibers(shape, radius, nfibers, n_fibers_total, fiber_count, ids_or
 
         elif angle_type == 2: # 1D
             if direction == 'x':
-                unit_vector = np.array([1, 0, 0])
+                unit_vector = np.array([1., 0., 0.])
             elif direction == 'y':
-                unit_vector = np.array([0, 1, 0])
+                unit_vector = np.array([0., 1., 0.])
             else:
-                unit_vector = np.array([0, 0, 1])
+                unit_vector = np.array([0., 0., 1.])
 
         x0 = R * unit_vector
         [x0, x1] = [x + x0, x - x0]

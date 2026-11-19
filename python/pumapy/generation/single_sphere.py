@@ -47,14 +47,11 @@ class GeneratorSphere:
         self._center = center
         self._diameter = diameter
 
-        # size of the created sphere block
+        # size of the created sphere block; its voxel size_m lands on the center (get_sphere centers odd blocks on
+        # that voxel, even ones half a voxel below it)
         self._spheresize = int(self._diameter+4)
-        if self._spheresize % 2 == 0:
-            self._size_m = self._spheresize // 2
-            self._size_p = self._spheresize // 2
-        else:
-            self._size_m = self._spheresize // 2 + 1
-            self._size_p = self._spheresize // 2
+        self._size_m = self._spheresize // 2
+        self._size_p = self._spheresize - self._size_m
 
         # pad by the stamp reach so every in-domain center fits the sphere block
         self._start = self._size_m
