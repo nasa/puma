@@ -1,10 +1,10 @@
 from pumapy.physics_models.finite_volume.mpsa_elasticity import Elasticity
 from pumapy.physics_models.finite_element.fe_elasticity import ElasticityFE
 from pumapy.physics_models.utils.property_maps import ElasticityMap
-from pumapy.utilities.generic_checks import normalize_side_bc
+from pumapy.utilities.generic_checks import normalize_side_bc, check_ws_cutoff
 from pumapy.utilities.workspace import Workspace
-from pumapy.segmentation.ccl import identify_porespace
 from pumapy.io.output import export_vti
+from scipy import ndimage
 import numpy as np
 import pyvista as pv
 
@@ -406,19 +406,24 @@ def plot_elasticity_fields(workspace, u, s, t, show_cbar=True, show_edges=False,
     p.show()
 
 
-def remove_floating_components(workspace, void_id, direction):
+def remove_floating_components(workspace, void_id, direction, side_bc='p', method='fv'):
     """ Remove the solid components that do not span the domain along a direction ("floating" components).
         Solid is every voxel whose value is not void_id (segment grayscale images first, e.g. with
-        Workspace.binarize), and components are face-connected. Retained components keep their material IDs and
-        orientation; removed ones become void_id, with their orientation (if any) zeroed.
+        Workspace.binarize). Retained components keep their material IDs and orientation; removed ones become
+        void_id, with their orientation (if any) zeroed.
 
         :param workspace: domain
         :type workspace: pumapy.Workspace
         :param void_id: voxel value of the void (background) phase
         :type void_id: int
-        :param direction: 'x', 'y' or 'z' keeps the components touching both faces of that axis; 'any'
-            (recommended) keeps those touching both faces of at least one axis
+        :param direction: 'x', 'y' or 'z' keeps the components spanning that axis, which must be longer than one
+            voxel; 'any' (recommended) keeps those spanning at least one such axis (a slice is read in its plane)
         :type direction: string
+        :param side_bc: 'p' (periodic) keeps a component when it joins one of its own periodic images displaced
+            along the axis, through the domain boundaries; 's' (symmetric) when it touches both faces of the axis
+        :type side_bc: string
+        :param method: connectivity of the solver: 'fv' through the voxel faces, 'fe' also through edges and corners
+        :type method: string
         :return: a copy of the workspace without the floating components
         :rtype: pumapy.Workspace
         :raises ValueError: if no solid component spans the requested direction
@@ -437,16 +442,29 @@ def remove_floating_components(workspace, void_id, direction):
     direction = str(direction).lower()
     if direction not in ['x', 'y', 'z', 'any']:
         raise Exception("direction input can only be 'x', 'y', 'z', or 'any'")
+    side_bc = normalize_side_bc(side_bc)
+    if method not in ['fv', 'fe']:
+        raise Exception("method can only be 'fv' (finite volume) or 'fe' (finite element).")
+    check_ws_cutoff(workspace, (void_id, void_id))
+    shape = workspace.matrix.shape
+    if direction == 'any':
+        axes = [d for d in range(3) if shape[d] > 1]
+    elif shape['xyz'.index(direction)] > 1:
+        axes = ['xyz'.index(direction)]
+    else:
+        raise Exception("direction '{}' is along an axis one voxel long.".format(direction))
 
-    solid_labels = identify_porespace(workspace, (void_id, void_id), connectivity=1)
-    component_ids = np.unique(solid_labels)
-    component_ids = component_ids[component_ids != 0]
-
-    supported_mask = np.zeros_like(workspace.matrix, dtype=bool)
-    for cid in component_ids:
-        comp_mask = solid_labels == cid
-        if _component_spans(comp_mask, direction):
-            supported_mask |= comp_mask
+    solid = workspace.matrix != void_id
+    structure = ndimage.generate_binary_structure(3, 1 if method == 'fv' else 3)
+    if side_bc == 'p':
+        labels, spans = _periodic_spans(solid, structure)
+    else:
+        labels, count = ndimage.label(solid, structure)
+        spans = np.zeros((count + 1, 3), dtype=bool)
+        for d in axes:
+            spans[np.intersect1d(np.take(labels, 0, d), np.take(labels, -1, d)), d] = True
+        spans[0] = False
+    supported_mask = spans[:, axes].any(axis=1)[labels]
 
     if not supported_mask.any():
         raise ValueError(
@@ -461,20 +479,46 @@ def remove_floating_components(workspace, void_id, direction):
             "choosing a different direction, or verifying void_id.")
 
     output = workspace.copy()
-    removed_solid = (workspace.matrix != void_id) & ~supported_mask
+    removed_solid = solid & ~supported_mask
     output.matrix[removed_solid] = void_id
     if output.orientation.shape[:-1] == output.matrix.shape:
         output.orientation[removed_solid] = 0.0
     return output
 
 
-def _component_spans(mask, direction):
-    if direction == 'any':
-        return ((np.any(mask[0]) and np.any(mask[-1])) or
-                (np.any(mask[:, 0]) and np.any(mask[:, -1])) or
-                (np.any(mask[:, :, 0]) and np.any(mask[:, :, -1])))
-    if direction == 'x':
-        return np.any(mask[0]) and np.any(mask[-1])
-    if direction == 'y':
-        return np.any(mask[:, 0]) and np.any(mask[:, -1])
-    return np.any(mask[:, :, 0]) and np.any(mask[:, :, -1])
+def _periodic_spans(solid, structure):
+    """ Labels of the solid pieces inside the domain and, for each label, whether its piece on the periodic domain
+        joins one of its own periodic images displaced along each axis
+    """
+    shape = np.array(solid.shape)[:, None]
+    padded = np.pad(solid, 1, mode='wrap')
+    labels, count = ndimage.label(padded, structure)
+    # each voxel of the padded layer is an interior voxel shifted by whole periods: link their two labels
+    padded[1:-1, 1:-1, 1:-1] = False
+    p = np.array(np.nonzero(padded))
+    q = (p - 1) % shape + 1
+    links = np.unique(np.column_stack([labels[tuple(p)], labels[tuple(q)], ((p - q) // shape).T]), axis=0)
+    graph = {}
+    for a, b, *shift in links.tolist():
+        graph.setdefault(a, []).append((b, shift))
+        graph.setdefault(b, []).append((a, [-s for s in shift]))
+    # a label reached again in another period closes a loop through the boundaries along the axes where they differ
+    spans = np.zeros((count + 1, 3), dtype=bool)
+    period = {}
+    for start in graph:
+        if start in period:
+            continue
+        period[start] = (0, 0, 0)
+        group, stack, joined = [start], [start], np.zeros(3, dtype=bool)
+        while stack:
+            a = stack.pop()
+            for b, shift in graph[a]:
+                reached = tuple(x + s for x, s in zip(period[a], shift))
+                if b not in period:
+                    period[b] = reached
+                    group.append(b)
+                    stack.append(b)
+                else:
+                    joined |= np.array(reached) != period[b]
+        spans[group] = joined
+    return labels[1:-1, 1:-1, 1:-1], spans

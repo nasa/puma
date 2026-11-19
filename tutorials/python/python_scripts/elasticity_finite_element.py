@@ -60,8 +60,8 @@ puma.compute_orientation_st(ws, cutoff=(90, 255), sigma=0.7, rho=1.4)
 # threshold it to binary, 0=void 1=fibers
 ws.binarize_range((90, 255))
 
-# remove floating components, unconnected in a specific direction, since they would create singularities
-ws = puma.experimental.remove_floating_components(ws, 0, 'x')
+# remove floating components, the fibers not spanning the periodic cell along any axis
+ws = puma.experimental.remove_floating_components(ws, 0, 'any', method='fe')
 
 # visualize it
 puma.render_volume(ws, cutoff=(1, ws.max()), cmap='jet', style='edges', notebook=notebook)

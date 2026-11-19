@@ -1451,6 +1451,27 @@ class TestRemoveFloatingComponents(unittest.TestCase):
         with self.assertRaises(ValueError):
             puma.experimental.remove_floating_components(ws, 0, 'x')
 
+    def test_remove_floating_components_periodic(self):
+        # a bar along x crossing the y boundary twice (three pieces in the box, joined through the boundaries) and a
+        # stepped bar touching both x faces without joining its periodic image
+        ws = puma.Workspace.from_shape_value((8, 8, 8), 0)
+        ws.matrix[:3, 7, 4] = ws.matrix[2:6, 0, 4] = ws.matrix[5:, 7, 4] = 1
+        ws.matrix[:4, 2, 1] = ws.matrix[3:, 3, 1] = 2
+        periodic = puma.experimental.remove_floating_components(ws, 0, 'x')
+        symmetric = puma.experimental.remove_floating_components(ws, 0, 'x', side_bc='s')
+        np.testing.assert_array_equal(periodic.matrix, np.where(ws.matrix == 1, 1, 0))
+        np.testing.assert_array_equal(symmetric.matrix, np.where(ws.matrix == 2, 2, 0))
+
+    def test_remove_floating_components_method(self):
+        # two bar segments along x joined only through edges, on a slice (its one-voxel axis is ignored)
+        ws = puma.Workspace.from_shape_value((8, 8, 1), 0)
+        ws.matrix[:4, 3] = 1
+        ws.matrix[4:, 4] = 1
+        cleaned = puma.experimental.remove_floating_components(ws, 0, 'any', method='fe')
+        np.testing.assert_array_equal(cleaned.matrix, ws.matrix)
+        with self.assertRaises(ValueError):
+            puma.experimental.remove_floating_components(ws, 0, 'any', method='fv')
+
     def test_remove_floating_components_empty_result_message(self):
         # Single 4^3 floating cube in a 24^3 void domain, well separated
         # from every face. direction='any' has nothing to retain and must
