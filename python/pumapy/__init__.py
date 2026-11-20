@@ -33,6 +33,7 @@ Please refer to this publication for a detailed software architecture explanatio
 # - gh release create v$(python setup.py --version) --target main
 __version__ = "3.3.0"
 
+import importlib
 import warnings
 
 # experimental submodule:
@@ -51,11 +52,12 @@ from pumapy.io.input import (import_3Dtiff, import_bin, import_weave_vtu, import
                              import_vector_field_from_chfem, import_stress_field_from_chfem)
 from pumapy.io.output import export_vti, export_3Dtiff, export_bin, export_stl, export_for_chfem
 try:
+    importlib.import_module("TexGen.Core")  # optional: warns if TexGen is missing or fails to load
+except ImportError as e:
+    warnings.warn("'import TexGen.Core' failed: {} (TexGen is only made available when installing puma with conda on "
+                  "UNIX).".format(e))
+else:
     from pumapy.io.export_texgen_weave import export_weave_vtu
-except ModuleNotFoundError as e:
-    if e.name not in ("TexGen", "TexGen.Core"):
-        raise
-    warnings.warn("'import TexGen.Core' failed (TexGen is only made available when installing puma with conda on UNIX).")
 
 # material properties
 from pumapy.material_properties.surface_area import compute_surface_area
@@ -93,5 +95,5 @@ from pumapy.visualization.slicer import plot_slices, compare_slices
 # segmentation
 from pumapy.segmentation.ccl import identify_porespace, fill_closed_pores
 
-# global settings
+# global settings: log_location is the folder of the log files, None or "" turns logging off
 settings = {"log_location": 'logs'}

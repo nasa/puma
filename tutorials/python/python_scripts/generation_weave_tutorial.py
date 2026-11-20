@@ -70,11 +70,11 @@ domain = weave.GetDefaultDomain()
 # Then, we pass the weave and the domain to the PuMApy exporter, which creates the voxel grid and exports it to the
 # specified directory (this is the expensive step, which can take a minute or more):
 
-puma.export_weave_vtu(os.path.join(export_path, "weavetest"), weave, domain, 200)
+weave_file = puma.export_weave_vtu(os.path.join(export_path, "weavetest"), weave, domain, 200)
 
 # This can be then read back into a pumapy.Workspace:
 
-ws = puma.import_weave_vtu(os.path.join(export_path, "weavetest_200"))
+ws = puma.import_weave_vtu(weave_file)
 
 # And we can volume render it:
 

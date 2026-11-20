@@ -15,9 +15,8 @@ import pickle
 from os import path
 import json
 import struct
-import warnings
 import pyvista as pv
-from pumapy.utilities.workspace import Workspace
+from pumapy.utilities.workspace import Workspace, _value_range
 from pumapy.utilities.logger import print_warning
 from pumapy.utilities.isosurface import generate_isosurface
 from pumapy.io.input import io_logs
@@ -142,7 +141,6 @@ def export_3Dtiff(filename, ws_or_nparray, to8bit=True):
     if filename_split[0] != '' and not path.exists(path.split(filename)[0]):
         raise Exception("Directory " + filename_split[0] + " not found.")
     if isinstance(ws_or_nparray, Workspace):
-        io_logs(ws_or_nparray, filename, input=False)
         data = ws_or_nparray.matrix
     elif isinstance(ws_or_nparray, np.ndarray):
         data = ws_or_nparray
@@ -154,11 +152,8 @@ def export_3Dtiff(filename, ws_or_nparray, to8bit=True):
     # compared slice by slice to avoid a full-size temporary
     if not np.can_cast(data.dtype, np.uint16) and \
             not all(np.array_equal(c, a) for c, a in zip(converted, data)):
-        with warnings.catch_warnings():
-            warnings.simplefilter('ignore', RuntimeWarning)  # all-NaN input
-            low, high = np.nanmin(data), np.nanmax(data)
-        raise Exception("export_3Dtiff writes whole numbers in 0-65535, got {0} values in [{1}, {2}]: save physical "
-                        "fields with export_vti, or convert the data first.".format(data.dtype, low, high))
+        raise Exception("export_3Dtiff writes whole numbers in 0-65535, got {0} values in {1}: save physical fields "
+                        "with export_vti, or convert the data first.".format(data.dtype, _value_range(data)))
     data = converted
 
     if to8bit:
@@ -174,6 +169,8 @@ def export_3Dtiff(filename, ws_or_nparray, to8bit=True):
     else:
         tifffile.imwrite(filename, data.transpose((2, 1, 0)), photometric='minisblack')
     print("Done")
+    if isinstance(ws_or_nparray, Workspace):
+        io_logs(ws_or_nparray, filename, input=False)
 
 
 def export_bin(filename, ws):
@@ -287,6 +284,8 @@ def export_for_chfem(filename, ws, analysis, solver=0, export_nf=True, export_js
 
     if not isinstance(filename, str):
         raise Exception("Filename has to be a string.")
+    if not isinstance(ws, Workspace):
+        raise Exception("Data to export for chfem needs to be a pumapy.Workspace")
     if ws.matrix.max() > 255:
         raise Exception(
             "export_for_chfem supports material IDs 0-255 (uint8 format); "

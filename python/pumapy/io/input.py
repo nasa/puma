@@ -12,10 +12,9 @@ import tifffile
 import numpy as np
 import pickle
 import struct
-from pumapy.utilities.workspace import Workspace
+from pumapy.utilities.workspace import Workspace, _to_uint16, _value_range
 from pumapy.utilities.logger import Logger
 from os import path
-from glob import glob
 from vtkmodules.util.numpy_support import vtk_to_numpy
 from vtkmodules.vtkIOXML import vtkXMLImageDataReader, vtkXMLUnstructuredGridReader
 from vtkmodules.vtkIOLegacy import vtkDataSetReader
@@ -84,13 +83,13 @@ def import_3Dtiff(filename, voxel_length=1e-6, import_ws=True):
             filename, nparray.ndim))
 
     with np.errstate(invalid='ignore'):
-        converted = nparray.astype(np.uint16)
+        converted = nparray.astype(np.uint16, copy=False)  # uint16 data is not copied
     # compared slice by slice to avoid a full-size temporary
     if not np.can_cast(nparray.dtype, np.uint16) and \
             not all(np.array_equal(c, a) for c, a in zip(converted, nparray)):
-        raise Exception("{0} stores {1} values in [{2}, {3}] that are not all whole numbers in 0-65535 (a workspace "
-                        "holds unsigned 16-bit integers): rescale or convert the data first.".format(
-                            filename, nparray.dtype, np.nanmin(nparray), np.nanmax(nparray)))
+        raise Exception("{0} stores {1} values in {2} that are not all whole numbers in 0-65535 (a workspace holds "
+                        "unsigned 16-bit integers): rescale or convert the data first.".format(
+                            filename, nparray.dtype, _value_range(nparray)))
     nparray = converted
 
     if nparray.ndim == 2:
@@ -101,7 +100,8 @@ def import_3Dtiff(filename, voxel_length=1e-6, import_ws=True):
     print("Done")
 
     if import_ws:
-        ws = Workspace.from_array(nparray)
+        ws = Workspace()
+        ws.matrix = nparray  # converted above: no second copy
         ws.set_voxel_length(voxel_length)
         io_logs(ws, filename)
         return ws
@@ -224,9 +224,9 @@ def import_vti(filename, voxel_length=None, import_ws=True):
             raise Exception("{0} holds both cell and point arrays: set import_ws=False to import them.".format(
                 filename))
         data = cells if cells.GetNumberOfArrays() > 0 else points
-        # CellData has one fewer entry per axis than GetDimensions();
+        # CellData has one fewer entry per axis than GetDimensions() (one on an axis of one point);
         # PointData has the same count as GetDimensions()
-        dshape = tuple(s - 1 for s in shape) if data is cells else tuple(shape)
+        dshape = tuple(max(s - 1, 1) for s in shape) if data is cells else tuple(shape)
 
         # at most one scalar field and one 3-component orientation field, in either order
         arrays = [vtk_to_numpy(data.GetArray(i)) for i in range(data.GetNumberOfArrays())]
@@ -235,7 +235,10 @@ def import_vti(filename, voxel_length=None, import_ws=True):
         if len(scalars) > 1 or len(vectors) > 1 or len(scalars) + len(vectors) < len(arrays):
             raise Exception("{0} holds arrays other than one scalar field and one 3-component orientation field: set "
                             "import_ws=False to import them.".format(filename))
-        nparray = scalars[0].reshape(*dshape, order="F") if scalars else None
+        nparray = None
+        if scalars:
+            nparray = _to_uint16(scalars[0].reshape(*dshape, order="F"), "The scalar field of " + filename,
+                                 hint="set import_ws=False to import its values unchanged")
         if vectors:
             orientation = vectors[0].reshape(*dshape, 3, order="F")
         print("Done")
@@ -243,7 +246,8 @@ def import_vti(filename, voxel_length=None, import_ws=True):
         if nparray is None:
             ws = Workspace.from_shape(dshape)
         else:
-            ws = Workspace.from_array(nparray)
+            ws = Workspace()
+            ws.matrix = nparray  # converted above: no second copy
         if orientation is not None:
             ws.set_orientation(orientation)
         ws.set_voxel_length(voxel_length)
@@ -252,7 +256,7 @@ def import_vti(filename, voxel_length=None, import_ws=True):
 
     else:
         nparray_list = dict()
-        cell_shape = (shape[0] - 1, shape[1] - 1, shape[2] - 1)
+        cell_shape = tuple(max(s - 1, 1) for s in shape)
         point_shape = (shape[0], shape[1], shape[2])
         for i in range(vtkobject.GetCellData().GetNumberOfArrays()):
             tmp = vtk_to_numpy(vtkobject.GetCellData().GetArray(i))
@@ -272,58 +276,53 @@ def import_vti(filename, voxel_length=None, import_ws=True):
         return nparray_list
 
 
-def import_weave_vtu(filename, from_texgen_gui=False):
+def import_weave_vtu(filename):
     """ Import TexGen vtu weave in a Workspace
 
-        The grid shape is read from the file name, which must end in _<nx>_<ny>_<nz>.vtu as written by
-        export_weave_vtu. The workspace keeps the default voxel_length (the TexGen voxel size is not read):
-        set it after importing.
+        Reads the YarnIndex and the optional Orientation cell arrays of a voxel grid written by export_weave_vtu or
+        by the TexGen GUI (Windows), and the grid shape from the grid itself. The workspace keeps the default
+        voxel_length (the TexGen voxel size is not read): set it after importing.
 
         :param filename: file path and name (the .vtu extension can be omitted)
         :type filename: string
-        :param from_texgen_gui: True for a voxel grid exported from the TexGen GUI (Windows), False for one
-            written by export_weave_vtu
-        :type from_texgen_gui: bool
         :return: voxelized weave from TexGen
         :rtype: pumapy.Workspace
     """
 
-    if not path.exists(filename):
-        matches = glob(filename + '*.vtu')
-        if len(matches) == 0:
-            raise Exception("File " + filename + " not found.")
-        else:
-            filename = matches[0]
+    if not path.exists(filename) and path.exists(filename + '.vtu'):
+        filename += '.vtu'
+    _require_file(filename)
     print("Importing " + filename + " ... ", end='')
 
     reader = vtkXMLUnstructuredGridReader()
     reader.SetFileName(filename)
     reader.Update()  # reading
     vtkobject = reader.GetOutputDataObject(0)
+    cells = vtkobject.GetCellData()
 
-    dims = path.split(filename[:-4])[1].split('_')[-3:]
-    yarn_index = vtk_to_numpy(vtkobject.GetCellData().GetArray(0)) + 1
-    ws = Workspace.from_array(yarn_index.reshape(int(dims[0]), int(dims[1]), int(dims[2]), order="F"))
+    count = vtkobject.GetNumberOfCells()
+    if count == 0:
+        raise Exception("{0} holds no cells: import_weave_vtu reads TexGen voxel grids.".format(filename))
+    # shape from the distinct point coordinates per axis (TexGen rounds them, so voxel widths vary); x runs fastest
+    points = vtk_to_numpy(vtkobject.GetPoints().GetData())
+    shape = tuple(len(np.unique(points[:, i])) - 1 for i in range(3))
+    if int(np.prod(shape)) != count:
+        raise Exception("{0} holds {1} cells, not the {2} voxels of its points: import_weave_vtu reads TexGen voxel "
+                        "grids.".format(filename, count, " x ".join(str(n) for n in shape)))
 
-    if vtkobject.GetCellData().GetNumberOfArrays() >= 2:
-        if from_texgen_gui:
-            # ORIGINAL TEXGEN (GUI in Windows)
-            # Number Of Arrays: 6
-            # Array 0 name = YarnIndex  <-- transferring to ws
-            # Array 1 name = YarnTangent (unnecessary)
-            # Array 2 name = Location (unnecessary)
-            # Array 3 name = VolumeFraction (unnecessary)
-            # Array 4 name = SurfaceDistance (unnecessary)
-            # Array 5 name = Orientation  <-- transferring to ws
-            orientation = vtk_to_numpy(vtkobject.GetCellData().GetArray(5))
-        else:
-            # MODIFIED TEXGEN wrapped in PuMA
-            # Number Of Arrays: 2
-            # Array 0 name = YarnIndex  <-- transferring to ws
-            # Array 1 name = Orientation  <-- depends on export_orientation in export_weave_vtu
-            orientation = vtk_to_numpy(vtkobject.GetCellData().GetArray(1))
-        orientation = orientation.reshape(int(dims[0]), int(dims[1]), int(dims[2]), 3, order="F")
-        ws.set_orientation(orientation)
+    # by name: TexGen GUI exports hold four more arrays
+    if cells.GetArray("YarnIndex") is None:
+        raise Exception("{0} has no YarnIndex cell array (it holds {1}): import_weave_vtu reads TexGen voxel "
+                        "grids.".format(filename, [cells.GetArrayName(i) for i in range(cells.GetNumberOfArrays())]))
+    yarn_index = vtk_to_numpy(cells.GetArray("YarnIndex"))
+    orientation = None if cells.GetArray("Orientation") is None else vtk_to_numpy(cells.GetArray("Orientation"))
+    for name, array, expected in (("YarnIndex", yarn_index, (count,)), ("Orientation", orientation, (count, 3))):
+        if array is not None and array.shape != expected:
+            raise Exception("{0}: {1} has the shape {2}, not {3}.".format(filename, name, array.shape, expected))
+
+    ws = Workspace.from_array((yarn_index + 1).reshape(*shape, order="F"))
+    if orientation is not None:
+        ws.set_orientation(orientation.reshape(*shape, 3, order="F"))
 
     print("Done")
     io_logs(ws, filename)

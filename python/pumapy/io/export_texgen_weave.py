@@ -14,7 +14,8 @@ def export_weave_vtu(filename, weave, domain, max_dim_nvox, round_vox_up=True, e
         :type domain: CDomainPlanes
         :param max_dim_nvox: number of voxels to add in the largest domain dimension
         :type max_dim_nvox: int
-        :param round_vox_up: for the shorter dimensions, round number of voxels up (for +/-1 vox)
+        :param round_vox_up: for the shorter dimensions, round number of voxels up (otherwise down); a length of a
+            whole number of voxels keeps that number
         :type round_vox_up: bool
         :param export_orientation: specify whether to export orientation
         :type export_orientation: bool
@@ -44,21 +45,18 @@ def export_weave_vtu(filename, weave, domain, max_dim_nvox, round_vox_up=True, e
 
     voxel_length = max_len / float(max_dim_nvox)
 
-    nvox = np.zeros(3, dtype=int)
+    ratio = lengths / voxel_length
+    # a length within rounding of a whole number of voxels keeps it
+    whole = mask | np.isclose(ratio, np.round(ratio), rtol=1e-9, atol=0)
+    nvox = np.where(whole, np.round(ratio), np.floor(ratio)).astype(int)
     nvox[mask] = max_dim_nvox
-    nvox[~mask] = (lengths[~mask] / voxel_length).astype(int)  # truncates
 
-    rem = np.zeros(3, dtype=float)
-    rem[~mask] = lengths[~mask] - voxel_length * nvox[~mask]
-
+    # the upper bounds move to whole voxels
+    rem = np.where(mask, 0., lengths - voxel_length * nvox)
     if round_vox_up:
-        rem[~mask] = voxel_length - rem[~mask]
-        max_bounds = XYZ(max_bounds.x + rem[0],
-                         max_bounds.y + rem[1],
-                         max_bounds.z + rem[2])
-        nvox[~mask] += 1
-    else:
-        max_bounds = XYZ(max_bounds.x - rem[0], max_bounds.y - rem[1], max_bounds.z - rem[2])
+        rem[~whole] -= voxel_length
+        nvox[~whole] += 1
+    max_bounds = XYZ(max_bounds.x - rem[0], max_bounds.y - rem[1], max_bounds.z - rem[2])
     weave.AssignDomain(CDomainPlanes(min_bounds, max_bounds))
 
     mesh = CRectangularVoxelMesh()

@@ -29,6 +29,9 @@ class Logger:
     def __init__(self):
         self.log = ""
         self.location = pumapy.settings['log_location']
+        if not self.location:  # None, False or "" turns logging off
+            self.location = ""
+            return
 
         try:
             os.makedirs(self.location, exist_ok=True)

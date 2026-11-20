@@ -8,7 +8,16 @@ from copy import deepcopy
 from scipy.ndimage import rotate
 
 
-def _to_uint16(data, name, scalar=False):
+def _value_range(data):
+    # "[min, max]" for error messages; nanmin and nanmax skip NaN, so it is named apart
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore', RuntimeWarning)  # all-NaN input
+        low, high = np.nanmin(data), np.nanmax(data)
+        has_nan = np.isnan(np.min(data))
+    return "[{0}, {1}]{2}".format(low, high, " and NaN" if has_nan and not np.isnan(low) else "")
+
+
+def _to_uint16(data, name, scalar=False, hint="convert explicitly first, e.g. with np.round, a threshold or a rescale"):
     # a workspace stores whole numbers in 0-65535; any other value needs an explicit conversion by the caller
     data = np.asarray(data)
     if scalar and data.ndim != 0:
@@ -21,12 +30,8 @@ def _to_uint16(data, name, scalar=False):
     exact = np.array_equal(converted, data) if data.ndim == 0 else all(
         np.array_equal(c, a) for c, a in zip(converted, data))
     if not exact:
-        with warnings.catch_warnings():
-            warnings.simplefilter('ignore', RuntimeWarning)  # all-NaN input
-            low, high = np.nanmin(data), np.nanmax(data)
-        raise Exception("{0} must hold whole numbers in 0-65535 (uint16), got {1} values in [{2}, {3}]: convert "
-                        "explicitly first, e.g. with np.round, a threshold or a rescale.".format(
-                            name, data.dtype, low, high))
+        raise Exception("{0} must hold whole numbers in 0-65535 (uint16), got {1} values in {2}: {3}.".format(
+            name, data.dtype, _value_range(data), hint))
     return converted
 
 
@@ -95,6 +100,8 @@ class Workspace:
                 if 'shape' in kwargs:
                     if isinstance(kwargs['shape'], tuple) and len(kwargs['shape']) == 3:
                         if 'vectorvalue' in kwargs:
+                            if np.shape(kwargs['vectorvalue']) != (3,):
+                                raise Exception("vectorvalue has to be (float, float, float).")
                             self.orientation = np.tile(kwargs['vectorvalue'], list(kwargs['shape']) + [1]).astype(float)
                         else:
                             self.orientation = np.zeros(list(kwargs['shape']) + [3], dtype=float)
@@ -277,12 +284,15 @@ class Workspace:
             raise Exception("Wrong nparray type. Leaving orientation unchanged")
 
     def copy(self):
-        """ Create a copy of the workspace
+        """ Create a copy of the workspace, which continues the log in its own file
 
             :return: copy of workspace
             :rtype: pumapy.Workspace
         """
-        return deepcopy(self)
+        ws = deepcopy(self)
+        ws.log = Logger()
+        ws.log.log = self.log.log
+        return ws
 
     def __getitem__(self, key):
         return self.matrix[key]
@@ -546,7 +556,7 @@ class Workspace:
     def set(self, matrix_value=None, orientation_value=None):
         """ Set all elements in matrix equal to matrix_value and/or the orientation to orientation_value
 
-            :param matrix_value: integer in 0-65535 to fill the matrix variable with
+            :param matrix_value: whole number in 0-65535 to fill the matrix variable with
             :type matrix_value: int
             :param orientation_value: vector to fill the orientation variable with
             :type orientation_value: (float, float, float)
@@ -560,11 +570,8 @@ class Workspace:
         """
         check = True
         if matrix_value is not None:
-            if np.issubdtype(type(matrix_value), np.integer) and 0 <= matrix_value <= 65535:
-                self.matrix.fill(np.uint16(matrix_value))
-                check = False
-            else:
-                raise Exception("matrix_value has to be np.uint16 (i.e. 0 <= matrix_value <= 65535).")
+            self.matrix.fill(_to_uint16(matrix_value, "matrix_value", scalar=True))
+            check = False
         if orientation_value is not None:
             if isinstance(orientation_value, tuple) and len(orientation_value) == 3:
                 if self.orientation.shape[:3] != self.matrix.shape:
