@@ -218,6 +218,30 @@ class TestSphericalRayCastingPrimitive(unittest.TestCase):
         self.assertTrue(rc.hit_mask.all())
         self.assertLess(float(rc.ray_lengths.max()), np.sqrt(3) * (n - 1) + 2)
 
+    def test_exact_ties(self):
+        # rays through voxel edges and corners, some across the periodic faces: exact lengths to the solid plane x = 10
+        plane = np.zeros((20, 20, 3), dtype=np.uint16)
+        plane[10, :, :] = 1
+        cases = [(plane, source, direction, x_travel * np.linalg.norm(direction))
+                 for source, direction, x_travel in (((2, 2, 1), (1, 1, 0), 7.5), ((12, 15, 1), (1, 1, 0), 17.5),
+                                                     ((17, 2, 1), (-1, 1, 0), 6.5), ((2, 2, 1), (1, 1, 1), 7.5))]
+        # a ray only touching the edge of a solid voxel passes it, in either orientation, and enters (5, 5)
+        edge = np.zeros((10, 10, 3), dtype=np.uint16)
+        edge[3, 2, :] = edge[5, 5, :] = 1
+        cases += [(m, (2, 2, 1), (1, 1, 0), 2.5 * np.sqrt(2)) for m in (edge, edge.transpose(1, 0, 2).copy())]
+        # likewise along (3, 1, 0), from two starting points: it passes (4, 2) and enters (7, 4)
+        edge = np.zeros((12, 12, 3), dtype=np.uint16)
+        edge[4, 2, :] = edge[7, 4, :] = 1
+        cases += [(np.roll(edge, dy, axis=1), (2, 2 + dy, 1), (3, 1, 0), 1.5 * np.sqrt(10)) for dy in (0, 2)]
+        for mat, source, direction, length in cases:
+            rc = RayCasting(mat, 1, np.array([source]), 0, boundary_behavior=1)
+            rc.error_check()
+            rc.generate_spherical_walkers()
+            rc.spherical_walkers[:, :3] = direction
+            rc.expand_sources()
+            self.assertTrue(rc.hit_mask.all())
+            np.testing.assert_allclose(rc.ray_lengths, length, rtol=1e-12)
+
 
 class TestAxialRayCastingPrimitive(unittest.TestCase):
 

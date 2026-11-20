@@ -1,7 +1,8 @@
 """Spherical and axial radiation extinction solvers."""
+import numbers
 import numpy as np
 
-from pumapy.utilities.workspace import Workspace
+from pumapy.utilities.generic_checks import check_ws_cutoff
 from pumapy.utilities.logger import print_warning
 from pumapy.physics_models.particle.raycasting import RayCasting
 from pumapy.physics_models.particle.axial_raycasting import AxialRayCasting
@@ -15,6 +16,12 @@ def _binarize_void(matrix, void_cutoff):
     """Return a binarized copy with cutoff voxels as void (0), others solid (1)."""
     void_mask = (matrix >= void_cutoff[0]) & (matrix <= void_cutoff[1])
     return np.where(void_mask, 0, 1).astype(matrix.dtype)
+
+
+def _check_count(name, value):
+    if not isinstance(value, numbers.Integral) or isinstance(value, bool) or value < 1:
+        raise Exception("{} must be an integer >= 1, got {!r}.".format(name, value))
+    return int(value)  # a NumPy integer would set the dtype of the derived array sizes
 
 
 def _warn_censoring(hit_mask, limit):
@@ -40,7 +47,7 @@ class SphericalRadiationSolver:
     def __init__(self, workspace, void_cutoff, sources_number, particles_number,
                  boundary_behavior, export_pathname, random_seed=None):
         self.workspace = workspace
-        self.matrix = np.copy(workspace.matrix)
+        self.matrix = None
         self.void_cutoff = void_cutoff
         self.sources_number = sources_number
         self.particles_number = particles_number
@@ -56,18 +63,17 @@ class SphericalRadiationSolver:
         self.hit_mask = None
 
     def error_check(self):
-        if not isinstance(self.workspace, Workspace):
-            raise Exception("workspace must be a puma.Workspace.")
+        check_ws_cutoff(self.workspace, self.void_cutoff)
         if self.boundary_behavior not in (0, 1):
             raise Exception("boundary_behavior must be 0 (kill) or 1 (periodic), got {!r}.".format(
                 self.boundary_behavior))
-        if self.sources_number < 1:
-            raise Exception("sources_number must be at least 1, got {!r}.".format(self.sources_number))
+        self.sources_number = _check_count("sources_number", self.sources_number)
+        self.particles_number = _check_count("particles_number", self.particles_number)
         self.X = self.workspace.matrix.shape[0]
         self.Y = self.workspace.matrix.shape[1]
         self.Z = self.workspace.matrix.shape[2]
 
-        self.matrix = _binarize_void(self.matrix, self.void_cutoff)
+        self.matrix = _binarize_void(self.workspace.matrix, self.void_cutoff)
 
         if np.count_nonzero(self.matrix == 0) == 0:
             raise Exception("All voxels are solid, cannot run radiation ray tracing.")
@@ -78,8 +84,9 @@ class SphericalRadiationSolver:
         void_voxels_number = np.count_nonzero(self.matrix == 0)
         source_locations = np.array(np.where(self.matrix == 0)).transpose()
         if void_voxels_number <= self.sources_number:
-            print_warning("Too many sources, limiting it to the number of void voxels: {}"
-                          .format(void_voxels_number))
+            if void_voxels_number < self.sources_number:
+                print_warning("Too many sources, limiting it to the number of void voxels: {}"
+                              .format(void_voxels_number))
             return source_locations
         choices = self.rng.choice(source_locations.shape[0],
                                   size=self.sources_number, replace=False)
@@ -135,7 +142,7 @@ class AxialRadiationSolver:
     def __init__(self, workspace, void_cutoff, direction, sources_number,
                  export_pathname, random_seed=None):
         self.workspace = workspace
-        self.matrix = np.copy(workspace.matrix)
+        self.matrix = None
         self.void_cutoff = void_cutoff
         self.direction = str(direction).lower()
         self.sources_number = sources_number
@@ -148,15 +155,13 @@ class AxialRadiationSolver:
         self.hit_mask = None
 
     def error_check(self):
-        if not isinstance(self.workspace, Workspace):
-            raise Exception("workspace must be a puma.Workspace.")
+        check_ws_cutoff(self.workspace, self.void_cutoff)
         if self.direction not in ('x', 'y', 'z'):
             raise Exception("direction must be 'x', 'y', or 'z', got "
                             + repr(self.direction))
-        if self.sources_number < 1:
-            raise Exception("sources_number must be at least 1, got {!r}.".format(self.sources_number))
+        self.sources_number = _check_count("sources_number", self.sources_number)
 
-        self.matrix = _binarize_void(self.matrix, self.void_cutoff)
+        self.matrix = _binarize_void(self.workspace.matrix, self.void_cutoff)
 
         if np.count_nonzero(self.matrix == 0) == 0:
             raise Exception("All voxels are solid, cannot run radiation ray tracing.")
@@ -167,8 +172,9 @@ class AxialRadiationSolver:
         void_voxels_number = np.count_nonzero(self.matrix == 0)
         source_locations = np.array(np.where(self.matrix == 0)).transpose()
         if void_voxels_number <= self.sources_number:
-            print_warning("Too many sources, limiting it to the number of void voxels: {}"
-                          .format(void_voxels_number))
+            if void_voxels_number < self.sources_number:
+                print_warning("Too many sources, limiting it to the number of void voxels: {}"
+                              .format(void_voxels_number))
             self.source_locations = source_locations.astype(np.int64)
             return
         choices = self.rng.choice(source_locations.shape[0],

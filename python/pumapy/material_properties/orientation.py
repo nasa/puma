@@ -10,6 +10,7 @@ import sys
 import numpy as np
 from scipy.ndimage import gaussian_filter, distance_transform_edt
 from pumapy.utilities.generic_checks import check_ws_cutoff
+from pumapy.utilities.workspace import Workspace
 
 
 def compute_angular_differences(matrix, orientation1, orientation2, cutoff):
@@ -22,7 +23,7 @@ def compute_angular_differences(matrix, orientation1, orientation2, cutoff):
         :type orientation1: np.ndarray
         :param orientation2: orientation as (x, y, z, 3)
         :type orientation2: np.ndarray
-        :param cutoff: to binarize domain
+        :param cutoff: to binarize domain (it must select at least one voxel)
         :type cutoff: (int, int)
         :return: angle_errors in degrees, mean, std
         :rtype: (np.ndarray, float, float)
@@ -38,6 +39,8 @@ def compute_angular_differences(matrix, orientation1, orientation2, cutoff):
         raise Exception("Incorrect dimensions in input ndarrays.")
 
     mask = np.logical_and(matrix >= cutoff[0], matrix <= cutoff[1])
+    if not mask.any():
+        raise Exception("No voxel of matrix is in the cutoff range.")
     unit_vectors_1 = orientation1[mask]
     unit_vectors_2 = orientation2[mask]
 
@@ -105,6 +108,8 @@ def compute_orientation_st(ws, cutoff, sigma=0.7, rho=1.4, edt=False):
 
 class OrientationST:
     def __init__(self, ws, sigma, rho, cutoff, edt):
+        if not isinstance(ws, Workspace):
+            raise Exception("Need to pass pumapy.Workspace.")
         self.ws = ws.copy()
         self.ws.log = ws.log
         self.ws_in = ws
