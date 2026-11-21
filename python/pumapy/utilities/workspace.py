@@ -35,6 +35,13 @@ def _to_uint16(data, name, scalar=False, hint="convert explicitly first, e.g. wi
     return converted
 
 
+def _round_to_uint16(data):
+    # computed gray levels (interpolation, filters) round to the nearest whole number; float data is rounded in place
+    if data.dtype.kind == 'f':
+        np.rint(data, out=data)
+    return data.astype(np.uint16, copy=False)
+
+
 class Workspace:
     """ Workspace class holding the domain as a numpy matrix.
 
@@ -482,9 +489,13 @@ class Workspace:
             if segmented:
                 self.matrix = trans.resize(self.matrix, shape, order=0, anti_aliasing=False, preserve_range=True)
             else:
-                self.matrix = trans.resize(self.matrix, shape, order=interpolation_order,
-                                           anti_aliasing=anti_aliasing, preserve_range=True)
-            self.matrix = self.matrix.astype('uint16')
+                image = self.matrix
+                # order 0 keeps an integer image integer: anti-aliasing it when shrinking would truncate
+                if interpolation_order == 0 and anti_aliasing and any(n < s for n, s in zip(shape, image.shape)):
+                    image = image.astype(np.float64, copy=False)
+                self.matrix = trans.resize(image, shape, order=interpolation_order, anti_aliasing=anti_aliasing,
+                                           preserve_range=True)
+            self.matrix = _round_to_uint16(self.matrix)
         else:
             raise Exception("Wrong shape, tuple with 3 dimensions required.")
 
@@ -541,15 +552,19 @@ class Workspace:
         if segmented:
             self.matrix = trans.rescale(self.matrix, scale, order=0, anti_aliasing=False, preserve_range=True)
         else:
-            self.matrix = trans.rescale(self.matrix, scale, order=interpolation_order,
-                                        anti_aliasing=anti_aliasing, preserve_range=True)
+            image = self.matrix
+            # order 0 keeps an integer image integer: anti-aliasing it when shrinking would truncate
+            if interpolation_order == 0 and anti_aliasing and scale < 1:
+                image = image.astype(np.float64, copy=False)
+            self.matrix = trans.rescale(image, scale, order=interpolation_order, anti_aliasing=anti_aliasing,
+                                        preserve_range=True)
 
         if squeezed_axes:
             self.matrix = np.expand_dims(self.matrix, axis=squeezed_axes)
             if has_orientation:
                 self.orientation = np.expand_dims(self.orientation, axis=squeezed_axes)
 
-        self.matrix = self.matrix.astype('uint16')
+        self.matrix = _round_to_uint16(self.matrix)
         self.voxel_length /= scale
         print("Rescaled workspace size: {}".format(self.get_shape()))
 

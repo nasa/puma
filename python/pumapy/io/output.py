@@ -120,7 +120,7 @@ def export_3Dtiff(filename, ws_or_nparray, to8bit=True):
         :param ws_or_nparray: to be exported
         :type ws_or_nparray: Workspace or ndarray
         :param to8bit: if True, it converts the image to 8bit (data with a maximum above 255 is scaled by
-            255/max and truncated to whole numbers, with a warning), otherwise 16bit is exported
+            255/max and rounded to whole numbers, with a warning), otherwise 16bit is exported
         :type to8bit: bool
 
         :Example:
@@ -159,7 +159,7 @@ def export_3Dtiff(filename, ws_or_nparray, to8bit=True):
     if to8bit:
         if data.max() > 255:
             print_warning("Data max is more than 255, normalizing to range 0-255.")
-            data = data * 255. / data.max()
+            data = np.rint(data * 255. / data.max())
         data = data.astype(np.uint8)
 
     print("Exporting " + filename + " ... ", end='')

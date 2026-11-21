@@ -21,7 +21,7 @@ class TestFilters(unittest.TestCase):
         puma.compute_orientation_st(ws, cutoff=(90, 255))
         matrix, orientation = ws.matrix.astype(float), ws.orientation.copy()
         puma.filter_gaussian(ws, sigma=2, apply_on_orientation=True)
-        np.testing.assert_allclose(ws.matrix, gaussian_filter(matrix, 2, mode='nearest'), atol=1)
+        np.testing.assert_allclose(ws.matrix, gaussian_filter(matrix, 2, mode='nearest'), atol=0.5)
         self.assertFalse(np.allclose(ws.orientation, orientation))
         oriented = np.linalg.norm(orientation, axis=3) > 0
         np.testing.assert_allclose(np.linalg.norm(ws.orientation[oriented], axis=1), 1)
@@ -34,9 +34,9 @@ class TestFilters(unittest.TestCase):
         np.testing.assert_allclose(ws.matrix, np.sqrt(((np.indices((9, 9, 9)) - 4) ** 2).sum(axis=0)))
 
     def test_mean(self):
-        # a single voxel of 2700 spreads evenly over its 3x3x3 window
+        # a single voxel of 2690 spreads over its 3x3x3 window: 99.6 rounds to 100
         ws = puma.Workspace.from_shape((9, 9, 9))
-        ws[4, 4, 4] = 2700
+        ws[4, 4, 4] = 2690
         puma.filter_mean(ws, size=3)
         expected = np.zeros((9, 9, 9))
         expected[3:6, 3:6, 3:6] = 100

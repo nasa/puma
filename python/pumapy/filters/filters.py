@@ -11,7 +11,7 @@ from skimage.filters import gaussian
 from scipy.ndimage import distance_transform_edt, median_filter
 from scipy.ndimage import uniform_filter
 from skimage.morphology import erosion, dilation, opening, closing, ball
-from pumapy.utilities.workspace import Workspace
+from pumapy.utilities.workspace import Workspace, _round_to_uint16
 from pumapy.utilities.logger import print_warning
 import numpy as np
 
@@ -69,7 +69,7 @@ def filter_gaussian(ws, sigma=1, apply_on_orientation=False):
     ws.log.log_line("Sigma: " + str(sigma))
     ws.log.write_log()
 
-    ws.matrix = gaussian(ws.matrix, sigma=sigma, preserve_range=True).astype(np.uint16)
+    ws.matrix = _round_to_uint16(gaussian(ws.matrix, sigma=sigma, preserve_range=True))
 
     if apply_on_orientation:
         if ws.orientation.shape[:3] == ws.matrix.shape:
@@ -138,7 +138,10 @@ def filter_mean(ws, size=5):
     ws.log.log_line("Window Size: " + str(size))
     ws.log.write_log()
 
-    ws.matrix = uniform_filter(ws.matrix, size)
+    if ws.matrix.dtype.kind == 'f':  # a float field (e.g. from filter_edt) stays float
+        ws.matrix = uniform_filter(ws.matrix, size)
+    else:  # in float64, rounded once: a uint16 output would truncate after each axis pass
+        ws.matrix = _round_to_uint16(uniform_filter(ws.matrix, size, output=np.float64))
 
 
 def filter_erode(ws, cutoff, size=5):
