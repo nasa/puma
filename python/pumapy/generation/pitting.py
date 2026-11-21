@@ -135,7 +135,9 @@ class GeneratorPits:
             random_index[2] - half_shape_val: random_index[2] + half_shape_val + 1,] *= sphere
 
             # calculating how much material we removed
-            vf = compute_volume_fraction(mat_copy[buflength:new_x_length-buflength,buflength:new_y_length-buflength,buflength:new_z_length-buflength], (0, self._surface_threshold-1))
+            vf = compute_volume_fraction(mat_copy[buflength:new_x_length-buflength,buflength:new_y_length-buflength,
+                                                  buflength:new_z_length-buflength], (0, self._surface_threshold-1),
+                                         display=False)
 
             my_iteration += 1
 

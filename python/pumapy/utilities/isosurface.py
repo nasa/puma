@@ -80,8 +80,6 @@ class Isosurface:
         self.flip_matrix()
         self.apply_gaussian()
         self.buffer_matrix()
-        import warnings
-        warnings.simplefilter(action='ignore', category=FutureWarning)
         self.tri_mesh.verts, self.tri_mesh.faces, self.tri_mesh.normals, self.tri_mesh.values \
             = measure.marching_cubes(self.matrix, self.iso_value, allow_degenerate=False)
         if self.flag_closed_edges:
@@ -126,5 +124,5 @@ class Isosurface:
 
     def log_output(self):
         self.workspace.log.log_section("Finished Isosurface")
-        self.workspace.log.log_line("Number of Triangles: " + str(self.tri_mesh.values.shape[0] / 3.))
+        self.workspace.log.log_line("Number of Triangles: " + str(self.tri_mesh.faces.shape[0]))
         self.workspace.log.write_log()

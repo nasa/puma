@@ -31,12 +31,12 @@ puma.render_volume(ws, cutoff=(1, 1), solid_color=(255,255,255), notebook=notebo
 filled_ws, pores = puma.fill_closed_pores(ws, (1, 1), 2, return_pores=True)
 
 # When the return_pores flag is True, then it returns both the already filled workspace and a Numpy array of pores with
-# IDs: solid == 0, largest pore (likely open porosity) == 1, smaller pores (likely closed porosity) == 2 - N. We can
-# visualize both these outputs as:
+# IDs: solid == 0, open porosity (every pore that reaches a domain face) == 1, closed pores == 2 - N (largest first).
+# We can visualize both these outputs as:
 
 puma.render_volume(pores[:pores.shape[0]//2], cutoff=(1, 10), solid_color=None, notebook=notebook, cmap='jet')
 
 puma.render_volume(filled_ws, notebook=notebook, cmap='jet')
 
-# Note that the identify_porespace function performs the same operation as the fill_closed_pores, except that it does not
-# fill the closed pores throughout the workspace, it only returns the labelled pores identified.
+# Note that the identify_porespace function only labels the pores, by size (the largest one == 1, open or closed), and
+# does not fill them.

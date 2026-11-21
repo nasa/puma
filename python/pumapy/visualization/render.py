@@ -1,6 +1,7 @@
 from pumapy.utilities.workspace import Workspace
 from pumapy.utilities.isosurface import generate_isosurface
 from pumapy.utilities.logger import print_warning
+import numbers
 import numpy as np
 import string
 import random
@@ -148,7 +149,8 @@ def render_orientation(workspace, scale_factor=1., solid_color=None, style='surf
         :type add_to_plot: pyvista.Plotter or None
         :param notebook: plotting interactively in a jupyter notebook (overwrites show_grid to False)
         :type notebook: bool
-        :param sampling: number of arrows to sample (None means plot an arrow at each voxel)
+        :param sampling: number of arrows drawn, at voxels with a nonzero vector chosen at random (None draws an
+            arrow at each voxel)
         :type sampling: int or None
         :return: None if plot_directly is True, otherwise a plotter object
         :rtype: pyvista.Plotter or None
@@ -162,6 +164,9 @@ def render_orientation(workspace, scale_factor=1., solid_color=None, style='surf
         First gradient computation ...
         >>> # puma.render_orientation(ws_orientation)  # to visualize it
     """
+    if sampling is not None and (not isinstance(sampling, numbers.Integral) or isinstance(sampling, bool)
+                                 or sampling < 1):
+        raise Exception("sampling must be a positive integer or None, got {!r}".format(sampling))
     r = Renderer(existing_plot=add_to_plot, filter_type="glyph", workspace=workspace, solid_color=solid_color, style=style,
                  origin=origin, window_size=window_size, opacity=opacity, background=background, show_grid=show_grid,
                  plot_directly=plot_directly, show_axes=show_axes, show_outline=show_outline, cmap=cmap,
@@ -178,14 +183,16 @@ def render_warp(workspace, scale_factor=1., color_by='magnitude', style='surface
 
         :param workspace: domain with both matrix and orientation defined
         :type workspace: Workspace
-        :param scale_factor: scale the orientation by a factor
+        :param scale_factor: scale the orientation by a factor: a vector of length 1 moves its voxel by scale_factor
+            voxels (a displacement in the length unit of voxel_length is drawn to scale with 1 / voxel_length)
         :type scale_factor: float
         :param color_by: it can be 'magnitude', which colors warped domain by magnitude of vectors, or 'x', 'y' or 'z',
                          which colors it by the orientation component, or 'matrix', which colors it by the matrix phases
         :type color_by: str
         :param style: specifying the representation style ('surface', 'edges', 'wireframe', 'points')
         :type style: string
-        :param origin: origin of the data (x, y, z)
+        :param origin: origin of the data (x, y, z): voxel centres are drawn at origin + index * voxel_length, as
+            in render_contour
         :type origin: (float, float, float)
         :param window_size: size of the pop-up window
         :type window_size: (int, int)
@@ -250,7 +257,8 @@ def render_contour_multiphase(workspace, cutoffs, solid_colors=None, style='surf
         :type workspace: Workspace or ndarray
         :param cutoffs: n cutoffs is the number of materials. specifies the low and high cutoff ranges
         :type cutoffs: tuple
-        :param solid_colors: solid colors to color the different phases' surface e.g. for white ((255, 255, 255), (0, 0, 0), ...)
+        :param solid_colors: one solid color per cutoff, e.g. ((255, 255, 255), (0, 0, 0), ...), or None for random
+            colors
         :type solid_colors: tuple or None
         :param style: specifying the representation style ('surface', 'edges', 'wireframe', 'points')
         :type style: string
@@ -285,6 +293,9 @@ def render_contour_multiphase(workspace, cutoffs, solid_colors=None, style='surf
         >>> # puma.render_contour_multiphase(ws_multiphase, ((100, 150), (150, 255)))  # to visualize it
     """
 
+    if solid_colors is not None and len(solid_colors) != len(cutoffs):
+        raise Exception("solid_colors needs one color per cutoff, got {} colors for {} cutoffs.".format(
+            len(solid_colors), len(cutoffs)))
     if add_to_plot is None:
         import pyvista as pv  # lazily import pyvista to solve Dragonfly's crash
         p = pv.Plotter(notebook=notebook)
@@ -293,7 +304,7 @@ def render_contour_multiphase(workspace, cutoffs, solid_colors=None, style='surf
     if notebook:  # observed problems in rendering with grid in jupyter
         show_grid = False
     for i, cutoff in enumerate(cutoffs):
-        if solid_colors is None or len(solid_colors) != len(cutoffs):
+        if solid_colors is None:
             solid_color = tuple(np.random.rand(3))
         else:
             solid_color = solid_colors[i]
@@ -327,6 +338,7 @@ class Renderer:
         self.cmap = cmap
         self.voxel_length = 1
         self.scale_factor = scale_factor
+        self.sampling = sampling
 
         import pyvista as pv  # lazily import pyvista to solve Dragonfly's crash
 
@@ -335,21 +347,10 @@ class Renderer:
 
             if self.filter_type == "glyph":
                 self.scale_factor *= self.voxel_length
-                # reducing number of arrows by sampling
-                if sampling is not None and sampling >= np.prod(workspace.orientation.shape[:3]):
-                    print_warning("Sampling has to be less than the number of voxels. Setting it to None.")
-                    sampling = None
-                if sampling is not None:
-                    mag = workspace.orientation_magnitude()
-                    inds = np.where(mag > 0.5)
-                    rand_choice = np.random.choice(inds[0].shape[0], sampling, replace=False)
-                    inds = (inds[0][rand_choice], inds[1][rand_choice], inds[2][rand_choice])
-                    self.array = np.zeros_like(workspace.orientation)
-                    self.array[inds[0], inds[1], inds[2]] = workspace.orientation[inds[0], inds[1], inds[2]]
-                else:
-                    self.array = workspace.orientation
+                self.array = workspace.orientation
 
             elif self.filter_type == "warp":
+                self.scale_factor *= self.voxel_length
                 self.array = workspace.matrix
                 self.orientation = workspace.orientation
             else:
@@ -367,9 +368,10 @@ class Renderer:
             self.grid = pv.ImageData()
             self.grid.origin = self.origin
         elif self.filter_type == "warp":
-            x = np.linspace(0, self.orientation.shape[0] - 1, self.orientation.shape[0])
-            y = np.linspace(0, self.orientation.shape[1] - 1, self.orientation.shape[1])
-            z = np.linspace(0, self.orientation.shape[2] - 1, self.orientation.shape[2])
+            # a point per voxel centre, at origin + index * voxel_length (the frame of render_contour)
+            x = self.origin[0] + self.voxel_length * np.arange(self.orientation.shape[0])
+            y = self.origin[1] + self.voxel_length * np.arange(self.orientation.shape[1])
+            z = self.origin[2] + self.voxel_length * np.arange(self.orientation.shape[2])
             x, y, z = np.meshgrid(x, y, z, indexing='ij')
             self.grid = pv.StructuredGrid(x, y, z)
 
@@ -414,8 +416,16 @@ class Renderer:
             self.grid.spacing = (self.voxel_length, self.voxel_length, self.voxel_length)
             self.grid["scalars"] = np.linalg.norm(self.array, axis=3).ravel(order='F')
             self.grid["vectors"] = self.array.reshape(-1, 3, order='F')
+            grid = self.grid
+            if self.sampling is not None:  # arrows only at a random sample of the voxels with a nonzero vector
+                cells = np.flatnonzero(self.grid["scalars"])
+                if cells.size == 0:
+                    raise Exception("sampling found no voxel with a nonzero vector to draw")
+                if cells.size > self.sampling:
+                    cells = np.random.choice(cells, self.sampling, replace=False)
+                grid = self.grid.extract_cells(cells)
             import pyvista as pv  # lazily import pyvista to solve Dragonfly's crash
-            self.filter = self.grid.glyph(orient="vectors", scale="scalars", factor=self.scale_factor, geom=pv.Arrow())
+            self.filter = grid.glyph(orient="vectors", scale="scalars", factor=self.scale_factor, geom=pv.Arrow())
 
         elif self.filter_type == "warp":
             tmp = np.zeros((self.orientation[:, :, :, 0].size, 3), dtype=float)

@@ -47,13 +47,13 @@ class VolumeFraction:
             mask_high = self.workspace.matrix <= self.cutoff[1]
             mask = mask * mask_high
             self.vf = float(np.sum(mask)) / float(self.workspace.get_size())
-            if self.display:
-                print(f"Volume Fraction for cutoff {self.cutoff}: {self.vf}")
         elif isinstance(self.workspace, np.ndarray):
             mask = self.workspace >= self.cutoff[0]
             mask_high = self.workspace <= self.cutoff[1]
             mask = mask * mask_high
             self.vf = float(np.sum(mask)) / float(self.workspace.size)
+        if self.display:
+            print("Volume Fraction for cutoff {}: {}".format(self.cutoff, self.vf))
 
 
 
@@ -67,6 +67,8 @@ class VolumeFraction:
                 raise Exception("Cutoff should be of length 2. Ex: (128,255)")
             if min(self.cutoff[0], self.cutoff[1]) < 0:
                 raise Exception("Invalid cutoff. Must be positive")
+            if max(self.cutoff[0], self.cutoff[1]) > 65535:
+                raise Exception("Invalid cutoff. Cannot exceed 65535 (uint16 max).")
             if self.cutoff[0] > self.cutoff[1]:
                 raise Exception("Invalid cutoff. cutoff[0] should be <= cutoff[1]")
         else:

@@ -1,4 +1,5 @@
 from matplotlib import pyplot as plt
+import numbers
 import numpy as np
 import pumapy.utilities.workspace as ws
 
@@ -83,8 +84,11 @@ def compare_slices(ws_nparray1, ws_nparray2, slice_direction='z', crange1=None, 
 
 class IndexTracker:
     def __init__(self, img, img2, slice_direction, index, axis_labels, slices, slices_titles):
+        if not isinstance(index, numbers.Integral) or isinstance(index, bool) or not 1 <= index <= slices:
+            raise Exception("index must be a whole number from 1 to the number of slices ({}), got {!r}".format(
+                slices, index))
         self.slice_direction = slice_direction
-        self.ind = index - 1
+        self.ind = int(index) - 1  # an np.uint64 index minus 1 is a float on NumPy 1
         self.axis_labels = axis_labels
         self.slices = slices
         self.slices_titles = slices_titles
@@ -122,6 +126,13 @@ class IndexTracker:
     @staticmethod
     def format_coord(x, y):
         return 'x=%1.f, y=%1.f' % (x, y)
+
+    @staticmethod
+    def colorbar_ticks(img, color_range):
+        # whole numbers without repeats for integer images; matplotlib's own ticks for continuous data
+        if img.dtype.kind not in 'biu':
+            return None
+        return np.unique(np.linspace(color_range[0], color_range[1], 15).astype(int))
 
     @staticmethod
     def rotate_domain_mpl(img, slice_direction):
@@ -194,7 +205,7 @@ class PlotSlicer(IndexTracker):
         self.ax.set_xlabel(self.axis_labels[0])
         self.ax.set_ylabel(self.axis_labels[1])
         plt.colorbar(mappable=self.im, ax=self.ax, fraction=0.046, pad=0.04,
-                     ticks=np.linspace(self.color_range[0], self.color_range[1], 15).astype(int))
+                     ticks=self.colorbar_ticks(self.img, self.color_range))
         self.ax.grid(linestyle=':')
         self.update()
         plt.show(block=True)
@@ -227,19 +238,24 @@ class CompareSlicer(IndexTracker):
             if self.color_ranges[i] is None:
                 self.color_ranges[i] = (self.imgs[i].min(), self.imgs[i].max())
 
-            self.ims[i] = self.ax[i].imshow(self.imgs[i][:, :, self.ind], cmap=self.color_maps[i],
+            self.ims[i] = self.ax[i].imshow(self.imgs[i][:, :, self.slice_index(i)], cmap=self.color_maps[i],
                                             vmin=self.color_ranges[i][0], vmax=self.color_ranges[i][1])
             self.ax[i].set_xlabel(self.axis_labels[0])
             self.ax[i].set_ylabel(self.axis_labels[1])
             plt.colorbar(self.ims[i], ax=self.ax[i], fraction=0.046, pad=0.04,
-                         ticks=np.linspace(self.color_ranges[i][0], self.color_ranges[i][1], 15).astype(int))
+                         ticks=self.colorbar_ticks(self.imgs[i], self.color_ranges[i]))
             self.ax[i].grid(linestyle=':')
         self.update()
         plt.show(block=True)
 
     def update(self):
         for i in range(2):
-            self.ims[i].set_data(self.imgs[i][:, :, self.ind])
-            self.ax[i].set_title('Slice: {}/{} along {}'.format(self.ind + 1, self.slices_titles[i], self.slice_direction))
+            ind = self.slice_index(i)
+            self.ims[i].set_data(self.imgs[i][:, :, ind])
+            self.ax[i].set_title('Slice: {}/{} along {}'.format(ind + 1, self.slices_titles[i], self.slice_direction))
             self.ax[i].format_coord = CompareSlicer.format_coord
         self.fig.canvas.draw()
+
+    def slice_index(self, i):
+        # the shorter domain stays on its last slice
+        return min(self.ind, self.slices_titles[i] - 1)
