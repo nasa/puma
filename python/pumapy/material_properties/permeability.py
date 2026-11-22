@@ -18,13 +18,13 @@ def compute_permeability(workspace, solid_cutoff, direction='xyz', tol=1e-6, max
         :param solid_cutoff: inclusive range (low, high) of the solid phase; all other voxels are fluid
         :type solid_cutoff: (int, int)
         :param direction: loaded direction(s), 'xyz', 'x', 'y' or 'z'; solver_type='direct' always solves all three
-        :type direction: string
+        :type direction: str
         :param tol: relative tolerance of the solver, on the true residual ||b - Ax|| / ||b||
         :type tol: float
         :param maxiter: iteration limit of the iterative solver for each loaded direction, restarts included
         :type maxiter: int
         :param solver_type: 'minres' (default) or 'direct'
-        :type solver_type: string
+        :type solver_type: str
         :param display_iter: display iteration progress
         :type display_iter: bool
         :param matrix_free: use the matrix-free operator (iterative solvers only)

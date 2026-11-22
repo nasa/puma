@@ -1,5 +1,5 @@
 """
-Functions to relying on Connected Component Labeling (CCL)
+Functions relying on Connected Component Labeling (CCL)
 """
 import numpy as np
 from skimage import measure
@@ -18,7 +18,7 @@ def identify_porespace(workspace, solid_cutoff, connectivity=None):
             (None automatically gives full connectivity of ``input.ndim``, which for 3D domain is 3, for 2D is 2)
         :type connectivity: int or None
         :return: porespace marked as: 0 solid, 1 largest pore (likely open porosity), >1 other pores
-        :rtype: np.ndarray
+        :rtype: numpy.ndarray
 
         :Example:
 
@@ -37,7 +37,7 @@ def identify_porespace(workspace, solid_cutoff, connectivity=None):
 
     # logging
     workspace.log.log_section("Identifying Porespace")
-    workspace.log.log_value("Solid Cutoff: ", solid_cutoff)
+    workspace.log.log_value("Solid Cutoff", solid_cutoff)
     workspace.log.write_log()
 
     ws.binarize_range(solid_cutoff)
@@ -64,7 +64,7 @@ def fill_closed_pores(workspace, solid_cutoff, fill_value, return_pores=False):
         :return: filled workspace with IDs set as: 0 for void, 1 for solid, fill_value for added filler
             material. In addition, if return_pores==True, then it also returns the porespace marked as:
             0 solid, 1 open porosity (every pore reaching a domain face), >1 closed pores (largest first)
-        :rtype: pumapy.Workspace or (pumapy.Workspace, np.ndarray)
+        :rtype: pumapy.Workspace or (pumapy.Workspace, numpy.ndarray)
 
         :Example:
 

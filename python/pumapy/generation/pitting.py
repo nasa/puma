@@ -24,7 +24,8 @@ def generate_pitting(workspace, surface_threshold, mean_radius, deviation_radius
         :type deviation_radius: int
         :param volume_fraction_removed: volume fraction to be removed by pits
         :type volume_fraction_removed: float
-        :param max_pits: maximum number of pits. To ensure while(true) condition doesn't occur if specified volume_fraction can't be reached
+        :param max_pits: maximum number of pits: generation stops there, with a warning, if volume_fraction_removed
+            is not reached
         :type max_pits: int
         :return: None
         :rtype: None
@@ -110,11 +111,7 @@ class GeneratorPits:
             # choosing a random surface voxel
             random_index = indices[random.randint(0,indices.shape[0]-1)]
 
-            # calculate the gradient - outward facing normal
-            # grad phi / | grad phi | - outward facing normal
-
             # choose a random radius based on the deviation given
-            # change this to a pdf sampling if you want
             radius = self._mean_radius + random.randint(-self._deviation_radius, self._deviation_radius)
 
             # creating a sphere centered on the drawn voxel: the voxels within radius are removed

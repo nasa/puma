@@ -23,14 +23,17 @@ Please refer to this publication for a detailed software architecture explanatio
 """
 
 
-# Note: only this version has to be bumped for the whole puma project
-# to publish new version: (pre-requisite: conda install gh -c conda-forge)
-# - bump version below
-# - git add -A
+# setup.py and doc/source/conf.py read the version below; cpp/CMakeLists.txt (project(PuMA VERSION ...)) and the
+# GUI window title (gui/src/mainwindow.ui) hold their own copies.
+#
+# To publish a new version (pre-requisite: conda install gh -c conda-forge):
+# - bump the version below, in cpp/CMakeLists.txt and in gui/src/mainwindow.ui
+# - git add python/pumapy/__init__.py cpp/CMakeLists.txt gui/src/mainwindow.ui
 # - git commit -m 'Version bumped'
-# - git push nasa main
-# - git tag -a v$(python setup.py --version) -m 'INPUT DESCRIPTION'
-# - gh release create v$(python setup.py --version) --target main
+# - git push nasa main  (nasa: the github.com/nasa/puma remote)
+# - git tag -a v<version> -m 'INPUT DESCRIPTION'
+# - git push nasa v<version>
+# - gh release create v<version> --verify-tag -R nasa/puma
 __version__ = "3.3.0"
 
 import importlib
@@ -48,7 +51,7 @@ from pumapy.utilities.example_files import path_to_example_file, list_example_fi
 from pumapy.utilities.generic_checks import estimate_max_memory, set_random_seed
 
 # input/output
-from pumapy.io.input import (import_3Dtiff, import_bin, import_weave_vtu, import_vti, import_scalar_field_from_chfem, 
+from pumapy.io.input import (import_3Dtiff, import_bin, import_weave_vtu, import_vti, import_scalar_field_from_chfem,
                              import_vector_field_from_chfem, import_stress_field_from_chfem)
 from pumapy.io.output import export_vti, export_3Dtiff, export_bin, export_stl, export_for_chfem
 try:

@@ -2,8 +2,6 @@ import numpy as np
 cimport numpy as np
 
 np.import_array()
-DTYPE = np.int32
-ctypedef np.int32_t DTYPE_t 
 
 
 ctypedef int (*index_fn)(int, int) noexcept nogil
@@ -70,18 +68,18 @@ def pad_domain_cy(int [:,:,:] ws_pad, double [:,:,:,:] orient_pad, unsigned shor
 def assign_prescribed_bc_cy(np.ndarray not_dir_x, np.ndarray not_dir_y, np.ndarray not_dir_z, np.ndarray Dd,
                          np.ndarray dirichlet_bc_xfaces, np.ndarray dirichlet_bc_yfaces, np.ndarray dirichlet_bc_zfaces,
                          int len_x, int len_y, int len_z, int i_iv):
-    cdef int j_iv, k_iv, j_cv, k_cv, k2, k2_v, j2, j2_v, i2, i2_v, i_cv, counter_not_dir
+    cdef int j_iv, k_iv, j_cv, k_cv, k2_v, j2_v, i2_v, i_cv, counter_not_dir
 
     for j_iv in range(len_y + 1):
         for k_iv in range(len_z + 1):
 
             # gather IV properties cell by cell
             counter_not_dir = 0
-            for k2, k2_v in enumerate([-1, 0]):
+            for k2_v in (-1, 0):
                 k_cv = k_iv + k2_v
-                for j2, j2_v in enumerate([-1, 0]):
+                for j2_v in (-1, 0):
                     j_cv = j_iv + j2_v
-                    for i2, i2_v in enumerate([-1, 0]):
+                    for i2_v in (-1, 0):
                         i_cv = i_iv + i2_v
 
                         if i_cv == -1:
@@ -238,7 +236,7 @@ def create_Ab_indices_cy(np.ndarray I_A, np.ndarray J_A, np.ndarray I_b, long lo
 
             # Append indices to assemble sparse A matrix
             # column of A corresponding to surrounding nodes (SW S SE W P E NW N NE) interacting with P cv
-            for d, dim in enumerate([0, len_xyz, 2 * len_xyz]):
+            for dim in (0, len_xyz, 2 * len_xyz):
                 I_A[counter_A:counter_A + 81] = dim + global_i
                 I_b[counter_b] = dim + global_i
                 J_A[counter_A:counter_A + 81] = np.hstack((global_js, len_xyz + global_js, 2 * len_xyz + global_js))

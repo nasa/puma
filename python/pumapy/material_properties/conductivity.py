@@ -28,29 +28,30 @@ def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', to
             The map must cover every voxel. Axial/radial material definitions require workspace.orientation.
         :type cond_map: pumapy.IsotropicConductivityMap or pumapy.AnisotropicConductivityMap
         :param direction: loaded direction, 'x', 'y' or 'z' (prescribed temperatures: see compute_thermal_analysis)
-        :type direction: string
+        :type direction: str
         :param side_bc: 'p' for a periodic cell, or 's' for two isothermal plates with insulated side faces.
             FE supports only 'p'
-        :type side_bc: string
+        :type side_bc: str
         :param tolerance: relative tolerance of the iterative solver
         :type tolerance: float
-        :param maxiter: iteration limit passed to the iterative solver
+        :param maxiter: iteration limit passed to the iterative solver ('gmres' counts restart cycles of 20 iterations)
         :type maxiter: int
         :param solver_type: 'bicgstab', 'gmres' or 'direct' for any method; isotropic FV and FE also support 'cg',
             and FE supports 'minres'. None selects 'cg' for isotropic FV and FE, or 'bicgstab' for MPFA
-        :type solver_type: string or None
+        :type solver_type: str or None
         :param display_iter: display iteration progress
         :type display_iter: bool
         :param method: 'fv' selects isotropic FV for IsotropicConductivityMap or MPFA for
             AnisotropicConductivityMap; 'fv-mpfa' selects MPFA for either map; 'fe' selects FE
-        :type method: string
+        :type method: str
         :param matrix_free: use the matrix-free operator (isotropic FV and FE solvers, iterative solvers only)
         :type matrix_free: bool
         :return: ``(keff, T, q)``:
 
             * keff: three entries of the loaded tensor column, e.g. (kxx, kyx, kzx) for 'x', in the units of the
               phase conductivities.
-            * T: temperature field, shape (X, Y, Z).
+            * T: temperature field, shape (X, Y, Z), at the voxel centers with the FV solvers and at each voxel's
+              lower corner node with FE.
             * q: flux field, shape (X, Y, Z, 3), with components (qx, qy, qz). q = +K grad(T), the opposite sign
               of the physical heat flux.
         :rtype: (list, numpy.ndarray, numpy.ndarray)
@@ -163,29 +164,30 @@ def compute_electrical_conductivity(workspace, cond_map, direction, side_bc='p',
             The map must cover every voxel. Axial/radial material definitions require workspace.orientation.
         :type cond_map: pumapy.IsotropicConductivityMap or pumapy.AnisotropicConductivityMap
         :param direction: loaded direction, 'x', 'y' or 'z' (prescribed potentials: see compute_electrical_analysis)
-        :type direction: string
+        :type direction: str
         :param side_bc: 'p' for a periodic cell, or 's' for two equipotential electrodes with insulated side faces.
             FE supports only 'p'
-        :type side_bc: string
+        :type side_bc: str
         :param tolerance: relative tolerance of the iterative solver
         :type tolerance: float
-        :param maxiter: iteration limit passed to the iterative solver
+        :param maxiter: iteration limit passed to the iterative solver ('gmres' counts restart cycles of 20 iterations)
         :type maxiter: int
         :param solver_type: 'bicgstab', 'gmres' or 'direct' for any method; isotropic FV and FE also support 'cg',
             and FE supports 'minres'. None selects 'cg' for isotropic FV and FE, or 'bicgstab' for MPFA
-        :type solver_type: string or None
+        :type solver_type: str or None
         :param display_iter: display iteration progress
         :type display_iter: bool
         :param method: 'fv' selects isotropic FV for IsotropicConductivityMap or MPFA for
             AnisotropicConductivityMap; 'fv-mpfa' selects MPFA for either map; 'fe' selects FE
-        :type method: string
+        :type method: str
         :param matrix_free: use the matrix-free operator (isotropic FV and FE solvers, iterative solvers only)
         :type matrix_free: bool
         :return: ``(keff, V, q)``:
 
             * keff: three entries of the loaded tensor column, e.g. (sigma_xx, sigma_yx, sigma_zx) for 'x', in the
               units of the phase conductivities.
-            * V: electric potential field, shape (X, Y, Z).
+            * V: electric potential field, shape (X, Y, Z), at the voxel centers with the FV solvers and at each
+              voxel's lower corner node with FE.
             * q: flux field, shape (X, Y, Z, 3), with components (qx, qy, qz). q = +sigma grad(V), the opposite
               sign of the physical current density.
         :rtype: (list, numpy.ndarray, numpy.ndarray)
@@ -244,14 +246,14 @@ def compute_thermal_analysis(workspace, cond_map, prescribed_bc, side_bc='p', to
         :param side_bc: periodic ('p') or symmetric ('s', no heat flowing across them) domain faces. With an
             IsotropicConductivityBC, side_bc applies to all domain faces, prescribed voxels included; with an
             AnisotropicConductivityBC, only to the unset face vertices
-        :type side_bc: string
+        :type side_bc: str
         :param tolerance: relative tolerance of the iterative solver
         :type tolerance: float
-        :param maxiter: iteration limit passed to the iterative solver
+        :param maxiter: iteration limit passed to the iterative solver ('gmres' counts restart cycles of 20 iterations)
         :type maxiter: int
         :param solver_type: 'bicgstab', 'gmres' or 'direct' for either solver; the isotropic FV solver also
             supports 'cg'. None selects 'cg' for the isotropic FV solver or 'bicgstab' for MPFA
-        :type solver_type: string or None
+        :type solver_type: str or None
         :param display_iter: display iteration progress
         :type display_iter: bool
         :param matrix_free: use the matrix-free operator (isotropic FV solver, iterative solvers only)
@@ -356,14 +358,14 @@ def compute_electrical_analysis(workspace, cond_map, prescribed_bc, side_bc='p',
         :param side_bc: periodic ('p') or symmetric ('s', no current flowing across them) domain faces. With an
             IsotropicConductivityBC, side_bc applies to all domain faces, prescribed voxels included; with an
             AnisotropicConductivityBC, only to the unset face vertices
-        :type side_bc: string
+        :type side_bc: str
         :param tolerance: relative tolerance of the iterative solver
         :type tolerance: float
-        :param maxiter: iteration limit passed to the iterative solver
+        :param maxiter: iteration limit passed to the iterative solver ('gmres' counts restart cycles of 20 iterations)
         :type maxiter: int
         :param solver_type: 'bicgstab', 'gmres' or 'direct' for either solver; the isotropic FV solver also
             supports 'cg'. None selects 'cg' for the isotropic FV solver or 'bicgstab' for MPFA
-        :type solver_type: string or None
+        :type solver_type: str or None
         :param display_iter: display iteration progress
         :type display_iter: bool
         :param matrix_free: use the matrix-free operator (isotropic FV solver, iterative solvers only)
@@ -418,8 +420,11 @@ def compute_electrical_analysis(workspace, cond_map, prescribed_bc, side_bc='p',
 def export_conductivity_fields_vti(filepath, workspace, T, q):
     """ Export the workspace and the fields returned by the conductivity functions to a .vti file
 
+        The file holds the cell arrays "ws" (the matrix, with "ws_orient" if the workspace has an orientation), "T"
+        and "q_orient".
+
         :param filepath: path of the .vti file to write (the extension is added if missing)
-        :type filepath: string
+        :type filepath: str
         :param workspace: domain
         :type workspace: pumapy.Workspace or numpy.ndarray
         :param T: temperature (or potential) field (X, Y, Z)

@@ -247,7 +247,7 @@ class IsotropicConductivity(PropertySolver):
 
     def setup_cond_matrices(self):
 
-        [X,Y,Z] = self.cond.shape
+        X = self.cond.shape[0]
 
         if self.side_bc == 'p':
             roll_xm = np.roll(self.cond, 1, axis=0)
@@ -373,7 +373,6 @@ class IsotropicConductivity(PropertySolver):
             self.setup_cond_matrices()
             del self.prescribed_bc
 
-            # Resolve side_bc once instead of comparing the string per CG iteration.
             is_periodic = (self.side_bc == 'p')
 
             def matvec(x):  # overload matvec for Amat=LinearOperator
@@ -522,7 +521,7 @@ class IsotropicConductivity(PropertySolver):
             else:
                 raise Exception("Invalid simulation direction, it can only be 'x', 'y', 'z', or '' for prescribed_bc.")
             if self.prescribed_bc is not None:
-                print_warning(f"{self.direction} Direction specified, prescribed_bc ignored.")
+                print_warning("{} Direction specified, prescribed_bc ignored.".format(self.direction))
         else:
             if not isinstance(self.prescribed_bc, IsotropicConductivityBC):
                 raise Exception("prescribed_bc has to be a puma.IsotropicConductivityBC.")
@@ -533,6 +532,6 @@ class IsotropicConductivity(PropertySolver):
                 raise Exception("prescribed_bc has no set values: assign at least one dirichlet temperature.")
 
         if self.tolerance > 1e-4:
-            print_warning(f"{self.tolerance} tolerance value is large. 1e-4 or smaller is recommended")
+            print_warning("{} tolerance value is large. 1e-4 or smaller is recommended".format(self.tolerance))
 
         self.side_bc = normalize_side_bc(self.side_bc)

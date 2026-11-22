@@ -12,16 +12,17 @@ def render_volume(workspace, cutoff=None, solid_color=None, style='surface', ori
                   show_axes=True, show_outline=True, cmap='gray', add_to_plot=None, notebook=False):
     """ Volume render using Pyvista Threshold filter
 
-        :param workspace: domain
-        :type workspace: Workspace or np.ndarray
+        :param workspace: domain (an ndarray can hold any real values)
+        :type workspace: pumapy.Workspace or numpy.ndarray
         :param cutoff: specifying the values to render
         :type cutoff: (int, int) or (float, float) or None
         :param solid_color: if set to None (default), the material is colored by the matrix's values.
                             Otherwise, a solid color can be specified (e.g. for white (255, 255, 255))
         :type solid_color: (int, int, int) or None
         :param style: specifying the representation style ('surface', 'edges', 'wireframe', 'points')
-        :type style: string
-        :param origin: origin of the data (x, y, z)
+        :type style: str
+        :param origin: origin of the data (x, y, z): voxel i is drawn as the cell from origin + i * voxel_length
+            to origin + (i + 1) * voxel_length
         :type origin: (float, float, float)
         :param window_size: size of the pop-up window
         :type window_size: (int, int)
@@ -66,15 +67,16 @@ def render_contour(workspace, cutoff, solid_color=(255, 255, 255), style='surfac
                    show_axes=True, show_outline=True, add_to_plot=None, notebook=False):
     """ Contour render using Pyvista Contour filter
 
-        :param workspace: domain
-        :type workspace: Workspace or np.ndarray
+        :param workspace: domain (an ndarray must hold whole numbers in 0-65535)
+        :type workspace: pumapy.Workspace or numpy.ndarray
         :param cutoff: specifying the values at which the isosurface is created
         :type cutoff: (int, int)
         :param solid_color: a solid color to color the surface (e.g. for white (255, 255, 255))
         :type solid_color: (int, int, int)
         :param style: specifying the representation style ('surface', 'edges', 'wireframe', 'points')
-        :type style: string
-        :param origin: origin of the data (x, y, z)
+        :type style: str
+        :param origin: origin of the data (x, y, z): voxel centers are drawn at origin + index * voxel_length,
+            half a voxel below the cell centers of render_volume
         :type origin: (float, float, float)
         :param window_size: size of the pop-up window
         :type window_size: (int, int)
@@ -118,16 +120,17 @@ def render_orientation(workspace, scale_factor=1., solid_color=None, style='surf
                        sampling=None):
     """ Orientation render using Pyvista Glyph filter
 
-        :param workspace: domain
-        :type workspace: Workspace or np.ndarray
+        :param workspace: domain with an orientation, or an orientation ndarray (X, Y, Z, 3)
+        :type workspace: pumapy.Workspace or numpy.ndarray
         :param scale_factor: scale the arrows by a factor
         :type scale_factor: float
         :param solid_color: a solid color for the arrows. Default is None, which colors the vectors by their magnitude.
                             To color white, set solid_color=(255, 255, 255)
         :type solid_color: None or (int, int, int) or str
         :param style: specifying the representation style ('surface', 'edges', 'wireframe', 'points')
-        :type style: string
-        :param origin: origin of the data (x, y, z)
+        :type style: str
+        :param origin: origin of the data (x, y, z): the arrows are drawn at the centers of the cells of
+            render_volume, origin + (index + 0.5) * voxel_length
         :type origin: (float, float, float)
         :param window_size: size of the pop-up window
         :type window_size: (int, int)
@@ -182,7 +185,7 @@ def render_warp(workspace, scale_factor=1., color_by='magnitude', style='surface
         (e.g. a displacement field returned by compute_elasticity, assigned to ws.orientation)
 
         :param workspace: domain with both matrix and orientation defined
-        :type workspace: Workspace
+        :type workspace: pumapy.Workspace
         :param scale_factor: scale the orientation by a factor: a vector of length 1 moves its voxel by scale_factor
             voxels (a displacement in the length unit of voxel_length is drawn to scale with 1 / voxel_length)
         :type scale_factor: float
@@ -190,8 +193,8 @@ def render_warp(workspace, scale_factor=1., color_by='magnitude', style='surface
                          which colors it by the orientation component, or 'matrix', which colors it by the matrix phases
         :type color_by: str
         :param style: specifying the representation style ('surface', 'edges', 'wireframe', 'points')
-        :type style: string
-        :param origin: origin of the data (x, y, z): voxel centres are drawn at origin + index * voxel_length, as
+        :type style: str
+        :param origin: origin of the data (x, y, z): voxel centers are drawn at origin + index * voxel_length, as
             in render_contour
         :type origin: (float, float, float)
         :param window_size: size of the pop-up window
@@ -253,16 +256,17 @@ def render_contour_multiphase(workspace, cutoffs, solid_colors=None, style='surf
                               plot_directly=True, show_axes=True, show_outline=True, add_to_plot=None, notebook=False):
     """ Contour render for multi-phase materials using Pyvista
 
-        :param workspace: domain
-        :type workspace: Workspace or ndarray
+        :param workspace: domain (an ndarray must hold whole numbers in 0-65535)
+        :type workspace: pumapy.Workspace or numpy.ndarray
         :param cutoffs: n cutoffs is the number of materials. specifies the low and high cutoff ranges
         :type cutoffs: tuple
         :param solid_colors: one solid color per cutoff, e.g. ((255, 255, 255), (0, 0, 0), ...), or None for random
             colors
         :type solid_colors: tuple or None
         :param style: specifying the representation style ('surface', 'edges', 'wireframe', 'points')
-        :type style: string
-        :param origin: origin of the data (x, y, z)
+        :type style: str
+        :param origin: origin of the data (x, y, z): voxel centers are drawn at origin + index * voxel_length,
+            half a voxel below the cell centers of render_volume
         :type origin: (float, float, float)
         :param window_size: size of the pop-up window
         :type window_size: (int, int)
@@ -297,7 +301,7 @@ def render_contour_multiphase(workspace, cutoffs, solid_colors=None, style='surf
         raise Exception("solid_colors needs one color per cutoff, got {} colors for {} cutoffs.".format(
             len(solid_colors), len(cutoffs)))
     if add_to_plot is None:
-        import pyvista as pv  # lazily import pyvista to solve Dragonfly's crash
+        import pyvista as pv
         p = pv.Plotter(notebook=notebook)
     else:
         p = add_to_plot
@@ -340,7 +344,7 @@ class Renderer:
         self.scale_factor = scale_factor
         self.sampling = sampling
 
-        import pyvista as pv  # lazily import pyvista to solve Dragonfly's crash
+        import pyvista as pv
 
         if isinstance(workspace, Workspace):
             self.voxel_length = workspace.voxel_length
@@ -368,7 +372,7 @@ class Renderer:
             self.grid = pv.ImageData()
             self.grid.origin = self.origin
         elif self.filter_type == "warp":
-            # a point per voxel centre, at origin + index * voxel_length (the frame of render_contour)
+            # a point per voxel center, at origin + index * voxel_length (the frame of render_contour)
             x = self.origin[0] + self.voxel_length * np.arange(self.orientation.shape[0])
             y = self.origin[1] + self.voxel_length * np.arange(self.orientation.shape[1])
             z = self.origin[2] + self.voxel_length * np.arange(self.orientation.shape[2])
@@ -424,7 +428,7 @@ class Renderer:
                 if cells.size > self.sampling:
                     cells = np.random.choice(cells, self.sampling, replace=False)
                 grid = self.grid.extract_cells(cells)
-            import pyvista as pv  # lazily import pyvista to solve Dragonfly's crash
+            import pyvista as pv
             self.filter = grid.glyph(orient="vectors", scale="scalars", factor=self.scale_factor, geom=pv.Arrow())
 
         elif self.filter_type == "warp":

@@ -69,17 +69,10 @@ class ConductivityFE(PropertySolver):
         self.matrix_free = matrix_free
         self.direction = direction
         self.voxlength = self.ws.voxel_length
-        self.len_x, self.len_y, self.len_z = self.ws.matrix.shape
         self.mat_cond = dict()
         self.need_to_orient = False  # changes if an oriented (k_axial, k_radial) material is detected
         self.batch_elems = 65536  # element batch for the chunked builders; tests shrink it to cross chunk boundaries
-
-        if self.direction == 'x':
-            self.axis = 0
-        elif self.direction == 'y':
-            self.axis = 1
-        elif self.direction == 'z':
-            self.axis = 2
+        self.axis = None  # index of the direction, set by error_check
 
         self.keff = None
         self.T = None
@@ -455,7 +448,6 @@ class ConductivityFE(PropertySolver):
                 continue
             if isinstance(k, (int, float)):
                 # Convert scalar isotropic conductivity to 6-component anisotropic format.
-                # For isotropic materials, method='fv' is recommended for better performance.
                 k = (k, k, k, 0., 0., 0.)
             self.mat_cond[low] = k
 
@@ -480,4 +472,5 @@ class ConductivityFE(PropertySolver):
             self.direction = self.direction.lower()
         else:
             raise Exception("Invalid simulation direction, it can only be 'x', 'y', 'z'.")
+        self.axis = ('x', 'y', 'z').index(self.direction)
 

@@ -2,9 +2,9 @@
 
 Elasticity helpers use standard engineering Voigt notation:
 stress = C6 @ [eps_xx, eps_yy, eps_zz, gamma_yz, gamma_xz, gamma_xy], with the
-shear diagonal storing G. PuMA's historical material-map and reporting
-convention stores 2G on the shear diagonal instead; these helpers convert map
-entries to engineering units on input so rotations act on the physical
+shear diagonal storing G. PuMA's material-map and reporting convention (see
+ElasticityMap) stores 2G on the shear diagonal instead; these helpers convert
+map entries to engineering units on input so rotations act on the physical
 tensor, and callers re-apply the 2G convention on reported outputs.
 """
 import numpy as np

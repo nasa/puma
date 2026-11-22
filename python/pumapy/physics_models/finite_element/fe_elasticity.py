@@ -72,23 +72,10 @@ class ElasticityFE(PropertySolver):
         self.matrix_free = matrix_free
         self.direction = direction
         self.voxlength = self.ws.voxel_length
-        self.len_x, self.len_y, self.len_z = self.ws.matrix.shape
         self.mat_elast = dict()
         self.need_to_orient = False  # changes if (E_axial, E_radial, nu_poissrat_12, nu_poissrat_23, G12) detected
         self.batch_elems = 65536  # element batch for the chunked builders; tests shrink it to cross chunk boundaries
-
-        if self.direction == 'x':
-            self.axis = 0
-        elif self.direction == 'y':
-            self.axis = 1
-        elif self.direction == 'z':
-            self.axis = 2
-        elif self.direction == 'xy':
-            self.axis = 5
-        elif self.direction == 'xz':
-            self.axis = 4
-        else:
-            self.axis = 3
+        self.axis = None  # Voigt index of the direction, set by error_check
 
         self.Ceff = None
         self.u = None
@@ -407,7 +394,7 @@ class ElasticityFE(PropertySolver):
                      self.t[:, :, :, 0].sum() / self.nElems,
                      self.t[:, :, :, 1].sum() / self.nElems,
                      self.t[:, :, :, 2].sum() / self.nElems]
-        # loaded shear diagonal reported in PuMA's legacy 2G convention;
+        # loaded shear diagonal reported in PuMA's 2G convention (see ElasticityMap);
         # fields and internals stay in engineering units
         if self.axis >= 3:
             self.Ceff[self.axis] *= 2
@@ -521,3 +508,4 @@ class ElasticityFE(PropertySolver):
             self.direction = self.direction.lower()
         else:
             raise Exception("Invalid simulation direction, it can only be 'x', 'y', 'z', 'yz', 'xz', 'xy'.")
+        self.axis = ('x', 'y', 'z', 'yz', 'xz', 'xy').index(self.direction)

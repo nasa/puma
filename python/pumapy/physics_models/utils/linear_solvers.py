@@ -24,7 +24,7 @@ class PropertySolver:
         self.initial_guess = None
         self.M = None
 
-        # it returns answer in
+        # solution vector
         self.x = None
 
         self.del_matrices = True
@@ -44,11 +44,11 @@ class PropertySolver:
     def solve(self):
         self._validate_solver_type()
 
-        print(f"Solving Ax=b using {self.solver_type} solver", end='')
+        print("Solving Ax=b using {} solver".format(self.solver_type), end='')
 
         info = 0
         solver_warnings = []
-        if (self.solver_type == 'direct') and self.solver_type in self.allowed_solvers:
+        if self.solver_type == 'direct':
             # spsolve only warns on a singular factorization: keep the message for the check below
             with warnings.catch_warnings(record=True) as solver_warnings:
                 warnings.simplefilter('always')
@@ -73,7 +73,7 @@ class PropertySolver:
                                           lambda x: np.linalg.norm(self.Amat @ x - self.bvec) / bnorm)
 
         # iterative solvers
-        if self.solver_type == 'gmres' and self.solver_type in self.allowed_solvers:
+        if self.solver_type == 'gmres':
             # gmres_restart is an internal experimentation hook (None = scipy's
             # default 20, which can stagnate on high-contrast periodic FV systems)
             self.x, info = gmres(self.Amat, self.bvec, x0=self.initial_guess, M=self.M,
@@ -81,15 +81,15 @@ class PropertySolver:
                                  restart=getattr(self, 'gmres_restart', None),
                                  callback=self.callback, callback_type='pr_norm')
 
-        elif self.solver_type == 'minres' and self.solver_type in self.allowed_solvers:
+        elif self.solver_type == 'minres':
             self.x, info = minres(self.Amat, self.bvec, x0=self.initial_guess, M=self.M,
                                   rtol=self.tolerance, maxiter=self.maxiter, callback=self.callback)
 
-        elif self.solver_type == 'cg' and self.solver_type in self.allowed_solvers:
+        elif self.solver_type == 'cg':
             self.x, info = cg(self.Amat, self.bvec, x0=self.initial_guess, M=self.M,
                               rtol=self.tolerance, maxiter=self.maxiter, callback=self.callback)
 
-        elif self.solver_type == 'bicgstab' and self.solver_type in self.allowed_solvers:
+        elif self.solver_type == 'bicgstab':
             self.x, info = bicgstab(self.Amat, self.bvec, x0=self.initial_guess, M=self.M,
                                     rtol=self.tolerance, maxiter=self.maxiter, callback=self.callback)
 
@@ -106,9 +106,10 @@ class PropertySolver:
             warnings.warn_explicit(w.message, w.category, w.filename, w.lineno)
 
         if info > 0:
-            raise Exception("Convergence to tolerance not achieved.")
+            raise Exception("Convergence to tolerance not achieved: raise maxiter, loosen the tolerance or try another "
+                            "solver_type.")
         elif info < 0:
-            raise Exception("Solver illegal input or breakdown")
+            raise Exception("Solver illegal input or breakdown.")
 
         done = " ... Done"
         if self.solver_type != 'direct':
@@ -123,10 +124,9 @@ class PropertySolver:
                                    if s in self.allowed_solvers) or "'direct'"
                 if self.display_iter and self.callback.niter > 0:
                     print()  # end the progress line
-                print_warning(f"MINRES converged but the true relative residual ({rel_res:.2e}) "
-                              f"exceeds the requested tolerance ({self.tolerance:.0e}) by "
-                              f"{rel_res / self.tolerance:.0f}x. Consider using {alts} "
-                              f"solver, or tightening the tolerance.")
+                print_warning("MINRES converged but the true relative residual ({:.2e}) exceeds the requested "
+                              "tolerance ({:.0e}) by {:.0f}x. Consider using {} solver, or tightening the "
+                              "tolerance.".format(rel_res, self.tolerance, rel_res / self.tolerance, alts))
 
         if self.del_matrices:
             del self.Amat, self.bvec, self.initial_guess, self.M

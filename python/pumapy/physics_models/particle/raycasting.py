@@ -22,9 +22,9 @@ class RayCasting:
 
     def generate_spherical_walkers(self):
         # spherical_walkers arranged as:
-        # dir=0,1,2; vox=3,4,5; pos=6,7,8; face_intersected=9; termination=10, distance=11, particleID=12
+        # dir=0,1,2; vox=3,4,5; pos=6,7,8; face_intersected=9; termination=10, distance=11
         # termination: 0 travelling, 1 hit, 2 left the domain (kill mode), 3 travel limit
-        self.spherical_walkers = np.zeros((self.particles_number, 13))
+        self.spherical_walkers = np.zeros((self.particles_number, 12))
 
         # distribution method taken from http://extremelearning.com.au/evenly-distributing-points-on-a-sphere/
         i = np.arange(0, self.particles_number, dtype=float) + 0.5
@@ -34,9 +34,6 @@ class RayCasting:
         self.spherical_walkers[:, 0] = np.cos(theta) * np.sin(phi) # dir_x
         self.spherical_walkers[:, 1] = np.sin(theta) * np.sin(phi)  # dir_y
         self.spherical_walkers[:, 2] = np.cos(phi)  # dir_z
-
-        # give particles IDs
-        self.spherical_walkers[:, 12] = np.arange(self.particles_number)
 
     def expand_sources(self):
         # iterative loop through sources
@@ -67,7 +64,7 @@ class RayCasting:
         shape = np.array([self.X, self.Y, self.Z], dtype=float)
 
         # keep walking until an intersection
-        # dir=0,1,2; vox_index=3,4,5; pos=6,7,8; face_intersected=9; termination=10, distance=11, particleID=12
+        # dir=0,1,2; vox_index=3,4,5; pos=6,7,8; face_intersected=9; termination=10, distance=11
         while np.sum(valid_mask) > 0:
 
             # save old position to compute distance increment

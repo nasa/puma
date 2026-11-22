@@ -14,19 +14,21 @@ from pumapy.utilities.workspace import Workspace
 
 
 def compute_angular_differences(matrix, orientation1, orientation2, cutoff):
-    """ Compute angular difference between two orientation ndarrays
-        (vectors are normalized internally; zero vectors count as 90 degrees)
+    """ Compute the angular difference between two orientation fields, folded to [0, 90] degrees since a vector
+        and its opposite give the same orientation (vectors are normalized internally; zero vectors count as 90
+        degrees)
 
-        :param matrix: domain matrix
-        :type matrix: np.ndarray
-        :param orientation1: orientation as (x, y, z, 3)
-        :type orientation1: np.ndarray
-        :param orientation2: orientation as (x, y, z, 3)
-        :type orientation2: np.ndarray
-        :param cutoff: to binarize domain (it must select at least one voxel)
+        :param matrix: domain matrix (X, Y, Z)
+        :type matrix: numpy.ndarray
+        :param orientation1: orientation field (X, Y, Z, 3)
+        :type orientation1: numpy.ndarray
+        :param orientation2: orientation field (X, Y, Z, 3)
+        :type orientation2: numpy.ndarray
+        :param cutoff: grayscale range of the voxels to compare (it must select at least one voxel)
         :type cutoff: (int, int)
-        :return: angle_errors in degrees, mean, std
-        :rtype: (np.ndarray, float, float)
+        :return: the angle differences in degrees (X, Y, Z), 0 outside the cutoff, with their mean and standard
+            deviation over the cutoff voxels
+        :rtype: (numpy.ndarray, float, float)
     """
 
     if not isinstance(matrix, np.ndarray) or not isinstance(orientation1, np.ndarray) or not isinstance(orientation2, np.ndarray):

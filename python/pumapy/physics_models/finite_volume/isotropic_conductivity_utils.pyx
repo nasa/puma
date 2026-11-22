@@ -1,10 +1,7 @@
 import numpy as np
 cimport numpy as np
-import sys
 
 np.import_array()
-DTYPE = np.int32
-ctypedef np.int32_t DTYPE_t
 
 ctypedef long long (*index_fn)(int, int, int, int, int, int) noexcept nogil
 
@@ -53,10 +50,6 @@ def setup_matrices_cy(double [:] _kf, int l_x, int l_y, int l_z, short domain_bc
     cdef long long index, ixm, ixp, iym, iyp, izm, izp
 
     cdef long long l_xy = <long long> l_x * l_y
-    cdef long long l_xyz = l_xy * l_z
-
-    # number of Array entries = (lengthX-2)*lengthY*lengthZ * 7 + 2*lengthY*lengthZ
-    # have to split computation for large domains
 
     cdef unsigned long long nEntries = <unsigned long long> l_x * l_y * l_z * 7 # Maximum number of entries
 
@@ -218,14 +211,11 @@ def setup_matrices_cy(double [:] _kf, int l_x, int l_y, int l_z, short domain_bc
                     count += 7
 
     cdef unsigned long long startCount = count
-    cdef int nX = l_x - 2
     cdef int nY = l_y - 2
     cdef int nZ = l_z - 2
     cdef unsigned long long myCount
 
-# to maybe be parallelized in the future
     for i in range(1, l_x - 1):
-        #sys.stdout.write("\rAssembling A matrix ... {:.1f}% ".format(float(i) / (l_x-2) * 100))
         for j in range(1, l_y - 1):
             for k in range(1, l_z - 1):
 

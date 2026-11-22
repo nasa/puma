@@ -30,7 +30,7 @@ def compute_radiation(workspace, void_cutoff, sources_number, particles_number,
         :type boundary_behavior: int
         :param export_pathname: path to save a plot of the fraction of rays travelling at least s against
             exp(-beta s); None skips plotting
-        :type export_pathname: string or None
+        :type export_pathname: str or None
         :param random_seed: seed of the source selection (the ray directions are fixed); None (default) draws a
             new selection on each call, independent of numpy.random.seed
         :type random_seed: int or None
@@ -102,13 +102,13 @@ def compute_radiation_axial(workspace, void_cutoff, direction, sources_number,
         :param void_cutoff: inclusive range (low, high) of the void phase; it must select some, but not all, voxels
         :type void_cutoff: (int, int)
         :param direction: axis of the rays, 'x', 'y' or 'z'
-        :type direction: string
+        :type direction: str
         :param sources_number: number of sources (at least 1), one ray each, drawn without replacement from the
             void voxels; capped at the number of void voxels
         :type sources_number: int
         :param export_pathname: path to save a plot of the fraction of rays travelling at least s against
             exp(-beta s); None skips plotting
-        :type export_pathname: string or None
+        :type export_pathname: str or None
         :param random_seed: seed of the source selection; None (default) draws a new selection on each call,
             independent of numpy.random.seed
         :type random_seed: int or None

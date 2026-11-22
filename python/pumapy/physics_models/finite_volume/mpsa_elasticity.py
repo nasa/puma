@@ -36,8 +36,8 @@ class Elasticity(PropertySolver):
 
         self.orient_pad = None
 
-        # index arrays (indexing dtype: adding int8 offsets to vertex 127
-        # wraps to -128 and silently gathers a wrong transverse plane)
+        # index arrays in the indexing dtype (np.intp): in a narrower integer
+        # type, an offset added to a vertex index near the type's maximum wraps
         self.c_i_inds = np.tile(np.tile(np.array([0, 1], dtype=np.intp), 2), 2)
         self.c_j_inds = np.tile(np.repeat(np.array([0, 1], dtype=np.intp), 2), 2)
         self.c_k_inds = np.repeat(np.array([0, 1], dtype=np.intp), 4)
@@ -557,7 +557,7 @@ class Elasticity(PropertySolver):
         # prescribed mode: stencil references to ghost cells across a
         # prescribed boundary use the data-consistent reflection
         # u_ghost = 2 d - u_mirror instead of the side_bc continuation
-        # (unset components keep the legacy wrap/clamp semantics)
+        # (unset components keep the wrap or clamp of that continuation)
         prescribed = self.direction == ''
         if prescribed:
             ghost_d, ghost_ok = self._presc_gd, self._presc_gv
@@ -597,7 +597,7 @@ class Elasticity(PropertySolver):
                 contrib = None
                 if self.direction in ["x", "y", "z"]:
                     # unit displacement jump on the loaded component across
-                    # the x seam (the legacy unit loading value)
+                    # the x seam (the unit drop of the plate solve)
                     if i_cv == 0:
                         contrib = layer_V[:, :, :, slots_iw].sum(3) * (-1.0)
                     elif i_cv == self.len_x - 1:
@@ -694,7 +694,7 @@ class Elasticity(PropertySolver):
             n = self.len_xyz
             g = np.zeros(3 * n, dtype=float)
             if self.direction in ["x", "y", "z"]:
-                # cell-center ramp, matching the legacy plate parameterization
+                # cell-center ramp, the parameterization of the plate solve
                 g[:n] = np.tile((np.arange(self.len_x) + 0.5) / self.len_x,
                                 self.len_y * self.len_z)
             else:
@@ -831,7 +831,7 @@ class Elasticity(PropertySolver):
                                 np.clip(j_ref[rj, rk], 0, self.len_y - 1),
                                 np.clip(k_ref[rj, rk], 0, self.len_z - 1), c]
 
-            # Computing: stresses = Eu @ u + End
+            # Computing: stresses = Eu @ u + Ed
             s_sw  = np.einsum('ijko,jko->ijk', self.Eu[0, :-1, :-1, self.inds_sw],  u_sw)  + self.Ed[0, :-1, :-1, self.inds_sw, 0]
             s_se  = np.einsum('ijko,jko->ijk', self.Eu[1, :-1, :-1, self.inds_se],  u_se)  + self.Ed[1, :-1, :-1, self.inds_se, 0]
             s_nw  = np.einsum('ijko,jko->ijk', self.Eu[0, 1:, :-1,  self.inds_nw],  u_nw)  + self.Ed[0, 1:, :-1,  self.inds_nw, 0]
@@ -889,12 +889,13 @@ class Elasticity(PropertySolver):
         if self.direction in ["x", "y", "z"]:
             self.Ceff = [stresses[i] * self.len_x * self.ws.voxel_length * self.cscale for i in range(6)]
         else:
-            # shear loading applies unit displacements on two face pairs:
-            # engineering shear gamma = 1/lx + 1/ly in the solve frame
+            # shear loading imposes the engineering shear gamma = 1/lx + 1/ly in
+            # the solve frame: unit displacements on two face pairs ('s') or the
+            # matching jumps across the periodic seams ('p')
             gamma = (1.0 / (self.len_x * self.ws.voxel_length) +
                      1.0 / (self.len_y * self.ws.voxel_length))
             self.Ceff = [stresses[i] / gamma * self.cscale for i in range(6)]
-            # loaded shear diagonal reported in PuMA's legacy 2G convention;
+            # loaded shear diagonal reported in PuMA's 2G convention (see ElasticityMap);
             # couplings stay in engineering units
             self.Ceff[5] *= 2
 

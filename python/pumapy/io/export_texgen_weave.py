@@ -7,7 +7,7 @@ def export_weave_vtu(filename, weave, domain, max_dim_nvox, round_vox_up=True, e
     """ Exporting weave to vtu, to be read by pumapy
 
         :param filename: filepath and name
-        :type filename: string
+        :type filename: str
         :param weave: weave object, as defined in TexGen
         :type weave: CTextile or child class of CTextile
         :param domain: domain size object, as defined in TexGen
@@ -20,7 +20,7 @@ def export_weave_vtu(filename, weave, domain, max_dim_nvox, round_vox_up=True, e
         :param export_orientation: specify whether to export orientation
         :type export_orientation: bool
         :return: filename of weave exported (input filename + dimensions)
-        :rtype: string
+        :rtype: str
     """
 
     if not isinstance(domain, CDomainPlanes):
@@ -60,8 +60,8 @@ def export_weave_vtu(filename, weave, domain, max_dim_nvox, round_vox_up=True, e
     weave.AssignDomain(CDomainPlanes(min_bounds, max_bounds))
 
     mesh = CRectangularVoxelMesh()
-    print("Exporting " + filename + ".vtu ... ", end='')
     filename += "_" + str(nvox[0]) + "_" + str(nvox[1]) + "_" + str(nvox[2])
+    print("Exporting " + filename + ".vtu ... ", end='')
     mesh.SaveVoxelMesh(weave, filename, int(nvox[0]), int(nvox[1]), int(nvox[2]), False, export_orientation,
                        MATERIAL_CONTINUUM, 0, VTU_EXPORT)
     print("Done")

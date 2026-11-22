@@ -109,8 +109,6 @@ class Permeability(PropertySolver):
         allowed_solvers = ['minres', 'direct']
         super().__init__(workspace, solver_type, allowed_solvers, tolerance, maxiter, display_iter)
 
-        self.solid_cutoff = solid_cutoff
-
         # binarize the solver's copy without logging into the caller's log
         self.ws.matrix = np.where(np.logical_and(self.ws.matrix >= solid_cutoff[0], self.ws.matrix <= solid_cutoff[1]),
                                   np.uint16(1), np.uint16(0))
@@ -124,7 +122,7 @@ class Permeability(PropertySolver):
         self.nel = self.len_x * self.len_y
         self.nels = self.nel * self.len_z
 
-        # calculate_element_matrices
+        # from create_element_matrices
         self.k = np.zeros((24, 24), dtype=float)
         self.g = np.zeros((24, 8), dtype=float)
         self.f = np.zeros((8, 1), dtype=float)
@@ -154,10 +152,10 @@ class Permeability(PropertySolver):
         self.create_element_matrices()
         self.initialize()
         self.assemble_Amatrix()
-        print(f"Time to setup system: {t.elapsed()}")
+        print("Time to setup system: {}".format(t.elapsed()))
         t.reset()
         self.solve()
-        print(f"Time to solve: {t.elapsed()}\n")
+        print("Time to solve: {}\n".format(t.elapsed()))
         self.solve_time = t.elapsed()
 
     def initialize(self):
@@ -347,7 +345,7 @@ class Permeability(PropertySolver):
 
         for d in self.direction:
             if self.solver_type != "direct":
-                print(f"Running {d} direction")
+                print("Running {} direction".format(d))
             self.assemble_bvector(d)
             if self.solver_type == 'direct':
                 self.solve_direct()
@@ -358,7 +356,7 @@ class Permeability(PropertySolver):
             self.compute_effective_coefficient(d)
 
         self.keff = (self.keff * self.voxlength ** 2) / self.nels
-        print(f'\nEffective permeability tensor: \n{self.keff}')
+        print('\nEffective permeability tensor: \n{}'.format(self.keff))
 
     def solve_direct(self):
         # one factorization for the three loads, accepted only if every load meets tol; otherwise each load is solved
@@ -376,7 +374,7 @@ class Permeability(PropertySolver):
         except Exception as error:
             reason, accepted = str(error), False
         if not accepted:
-            print_warning("The direct solve does not meet tol ({}); solving each load with minres".format(reason))
+            print_warning("The direct solve does not meet tol ({}); solving each load with minres.".format(reason))
             self.x = np.column_stack([self.checked_minres(load[:, i]) for i in range(load.shape[1])])
 
     def checked_minres(self, load):
@@ -526,7 +524,7 @@ class Permeability(PropertySolver):
         slice_n = (self.len_x + 1) * (self.len_y + 1)
         ns = np.arange(1, nodes_n + 1, dtype=int)
 
-        # Nodes's column and row
+        # each node's slice, column and row (1-based)
         slices = ((ns - 1) / ((self.len_x + 1) * (self.len_y + 1)) + 1).astype(int)
         cs = (((ns - (slices - 1) * slice_n - 1) / (self.len_y + 1)) + 1).astype(int)
         rs = (ns - (slices - 1) * slice_n - (cs - 1) * (self.len_y + 1)).astype(int)
@@ -605,7 +603,7 @@ class Permeability(PropertySolver):
         v_nodes_n = vel_nodes_n[-1]
         del vel_nodes_n, nms, ns, fluid_el_n, v_fluid_tmp
 
-        # dofs variable tranforms into dofs, but this is n
+        # the eight corner nodes of each fluid element (1-based), then their dofs
         dofs = np.zeros((8, self.v_fluid.shape[0]), dtype=np.int64)
         dofs[0] = ((self.v_fluid - 1) % self.nel + (((self.v_fluid - 1) % self.nel) // self.len_y) +
                    ((self.v_fluid - 1) // self.nel) * (self.len_x + 1) * (self.len_y + 1)) + 2
@@ -764,6 +762,6 @@ class Permeability(PropertySolver):
 
         solid_fraction = compute_volume_fraction(self.ws, (1, 1), display=False)
         if solid_fraction == 1:
-            raise Exception("Entire domain is solid - double check the provided cutoff")
+            raise Exception("Entire domain is solid: check the provided cutoff.")
         if solid_fraction == 0:
-            raise Exception("Entire domain is fluid - double check the provided cutoff")
+            raise Exception("Entire domain is fluid: check the provided cutoff.")

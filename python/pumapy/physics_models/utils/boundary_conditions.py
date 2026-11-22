@@ -75,15 +75,15 @@ class ElasticityBC:
         one fully prescribed face removes them.
 
         :param workspace: domain
-        :type workspace: Workspace
+        :type workspace: pumapy.Workspace
 
         :var xfaces: of size (2, Y+1, Z+1, 3), the (ux, uy, uz) displacements on the -x and +x faces,
             initialized as np.nan
-        :vartype xfaces: np.ndarray
+        :vartype xfaces: numpy.ndarray
         :var yfaces: of size (2, X+1, Z+1, 3), the displacements on the -y and +y faces, initialized as np.nan
-        :vartype yfaces: np.ndarray
+        :vartype yfaces: numpy.ndarray
         :var zfaces: of size (2, X+1, Y+1, 3), the displacements on the -z and +z faces, initialized as np.nan
-        :vartype zfaces: np.ndarray
+        :vartype zfaces: numpy.ndarray
 
         :Example:
 

@@ -18,27 +18,29 @@ def compute_elasticity(workspace, elast_map, direction, side_bc='p', tolerance=1
         :param elast_map: elasticity of each material phase
         :type elast_map: pumapy.experimental.ElasticityMap
         :param direction: loaded direction, 'x', 'y' or 'z' (normal) or 'yz', 'xz' or 'xy' (shear)
-        :type direction: string
+        :type direction: str
         :param side_bc: 'p' for a periodic cell, or 's' for loading through the faces with roller side faces;
             method='fe' supports only 'p'
-        :type side_bc: string
+        :type side_bc: str
         :param tolerance: relative tolerance of the iterative solver
         :type tolerance: float
-        :param maxiter: iteration limit passed to the iterative solver
+        :param maxiter: iteration limit passed to the iterative solver ('gmres' counts restart cycles of 20 iterations)
         :type maxiter: int
         :param solver_type: 'bicgstab', 'gmres' or 'direct' for MPSA; FE also supports 'cg' and 'minres'. None
             selects 'bicgstab' for MPSA or 'cg' for FE
-        :type solver_type: string or None
+        :type solver_type: str or None
         :param display_iter: display iteration progress
         :type display_iter: bool
         :param method: 'fv' for MPSA, or 'fe' for FE
-        :type method: string
+        :type method: str
         :param matrix_free: use the matrix-free operator (FE, iterative solvers only)
         :type matrix_free: bool
         :return: ``(Ceff, u, s, t)``:
 
             * Ceff: six entries of the loaded tensor column, in the units of the phase stiffnesses.
-            * u: displacement field, shape (X, Y, Z, 3), in the length unit of workspace.voxel_length.
+            * u: displacement field, shape (X, Y, Z, 3), in the length unit of workspace.voxel_length, at the
+              voxel centers with MPSA and at each voxel's lower corner node with FE (half a voxel lower on each
+              axis).
             * s: normal stresses (sigma_xx, sigma_yy, sigma_zz), shape (X, Y, Z, 3).
             * t: shear stresses (tau_yz, tau_xz, tau_xy), shape (X, Y, Z, 3).
         :rtype: (list, numpy.ndarray, numpy.ndarray, numpy.ndarray)
@@ -55,10 +57,11 @@ def compute_elasticity(workspace, elast_map, direction, side_bc='p', tolerance=1
         give different results on heterogeneous materials.
 
         Prefer FE for shear across high-contrast layers or orientations that vary voxel by voxel. MPSA requires
-        nonzero phase stiffness; a small stiffness can approximate void. FE direct does not support zero or
-        singular phase stiffness; use solver_type='cg' for those phases. In FE, 'bicgstab' can stall and 'minres'
-        can stop far from the solution at high contrast. The MPSA tensor can be asymmetric on heterogeneous media;
-        do not symmetrize it.
+        nonzero phase stiffness; a small stiffness can approximate void. FE accepts a zero phase only through
+        ElasticityMap.add_material with 21 zeros (the other routes need positive moduli); FE direct does not
+        support zero or singular phases, use solver_type='cg'. In FE, 'bicgstab' can stall and 'minres' can stop
+        far from the solution at high contrast. The MPSA tensor can be asymmetric on heterogeneous media; do not
+        symmetrize it.
 
         See also plot_elasticity_fields, warp_elasticity_fields and export_elasticity_fields_vti
         in pumapy.experimental.
@@ -138,13 +141,13 @@ def compute_stress_analysis(workspace, elast_map, prescribed_bc, side_bc='p', to
             np.nan leaves a component unset
         :type prescribed_bc: pumapy.experimental.ElasticityBC
         :param side_bc: closure for unset displacement components: mirrored across the face ('s') or periodic ('p')
-        :type side_bc: string
+        :type side_bc: str
         :param tolerance: relative tolerance of the iterative solver
         :type tolerance: float
-        :param maxiter: iteration limit passed to the iterative solver
+        :param maxiter: iteration limit passed to the iterative solver ('gmres' counts restart cycles of 20 iterations)
         :type maxiter: int
         :param solver_type: 'bicgstab' (default), 'gmres' or 'direct'
-        :type solver_type: string
+        :type solver_type: str
         :param display_iter: display iteration progress
         :type display_iter: bool
         :return: ``(u, s, t)``:
@@ -195,8 +198,11 @@ def compute_stress_analysis(workspace, elast_map, prescribed_bc, side_bc='p', to
 def export_elasticity_fields_vti(filepath, workspace, u, s, t):
     """ Export the workspace and the fields returned by the elasticity functions to a .vti file
 
+        The file holds the cell arrays "ws" (the matrix, with "ws_orient" if the workspace has an orientation),
+        "u_orient", "s_orient" and "t_orient".
+
         :param filepath: path of the .vti file to write (the extension is added if missing)
-        :type filepath: string
+        :type filepath: str
         :param workspace: domain
         :type workspace: pumapy.Workspace or numpy.ndarray
         :param u: displacement field (X, Y, Z, 3)
@@ -242,6 +248,10 @@ def warp_elasticity_fields(workspace, u, s, t, scale_factor=1, show_original=0.,
                            xy_view=False, rm_id=None, show_axes=True, notebook=False):
     """ Warp the workspace by the displacement field returned by the elasticity functions, colored by the
         displacement and stress components
+
+        The mesh is in voxel units: before the warp, the values of voxel (i, j, k) sit at the point (i, j, k). The
+        show_original overlay draws voxel i as the cell from i + 0.5 to i + 1.5 along each axis, whose center sits
+        one voxel above the point i.
 
         :param workspace: domain
         :type workspace: pumapy.Workspace or numpy.ndarray
@@ -418,12 +428,12 @@ def remove_floating_components(workspace, void_id, direction, side_bc='p', metho
         :type void_id: int
         :param direction: 'x', 'y' or 'z' keeps the components spanning that axis, which must be longer than one
             voxel; 'any' (recommended) keeps those spanning at least one such axis (a slice is read in its plane)
-        :type direction: string
+        :type direction: str
         :param side_bc: 'p' (periodic) keeps a component when it joins one of its own periodic images displaced
             along the axis, through the domain boundaries; 's' (symmetric) when it touches both faces of the axis
-        :type side_bc: string
+        :type side_bc: str
         :param method: connectivity of the solver: 'fv' through the voxel faces, 'fe' also through edges and corners
-        :type method: string
+        :type method: str
         :return: a copy of the workspace without the floating components
         :rtype: pumapy.Workspace
         :raises ValueError: if no solid component spans the requested direction

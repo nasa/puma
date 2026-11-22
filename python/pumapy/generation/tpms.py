@@ -18,7 +18,7 @@ def generate_tpms(shape, w, q, equation=0, segmented=True):
 
         A q for which the field never crosses the clipping band raises.
 
-        :param shape: shape of 3D domain (x,y,z)
+        :param shape: shape of 3D domain (X, Y, Z)
         :type shape: (int, int, int)
         :param w: angular frequency in radians per voxel (> 0); a tuple (w0, w1) varies it linearly along z
         :type w: float or (float, float)
@@ -30,7 +30,7 @@ def generate_tpms(shape, w, q, equation=0, segmented=True):
             with grayscales 0-255 with threshold=128 for the solid
         :type segmented: bool
         :return: TPMS domain, segmented or with grayscales 0-255 (threshold=128 for the solid)
-        :rtype: Workspace
+        :rtype: pumapy.Workspace
 
         :Example:
 
@@ -113,8 +113,6 @@ class GeneratorTPMS:
         self._workspace.log.write_log()
 
     def error_check(self):
-        if not isinstance(self._workspace, Workspace):
-            raise Exception("Error, workspace must be passed")
         if not (isinstance(self._size, tuple) and len(self._size) == 3):
             raise Exception("Error, invalid size, must be tuple of size 3")
         if self._size[0] <= 0:

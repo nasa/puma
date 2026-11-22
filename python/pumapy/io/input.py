@@ -48,13 +48,13 @@ def import_3Dtiff(filename, voxel_length=1e-6, import_ws=True):
         floating-point values of a stack normalized to [0, 1]: rescale it first).
 
         :param filename: filepath and name
-        :type filename: string
+        :type filename: str
         :param voxel_length: size of a voxel side
         :type voxel_length: float
-        :param import_ws: if True returns a puma.Workspace, otherwise a ndarray
+        :param import_ws: if True returns a pumapy.Workspace, otherwise a numpy.ndarray
         :type import_ws: bool
         :return: domain
-        :rtype: pumapy.Workspace or np.ndarray
+        :rtype: pumapy.Workspace or numpy.ndarray
 
         :Example:
 
@@ -118,7 +118,7 @@ def import_bin(filename, trusted=False):
             the caller's machine. Pass ``trusted=True`` to confirm the source.
 
         :param filename: filepath and name
-        :type filename: string
+        :type filename: str
         :param trusted: must be True to load the file; callers must
             acknowledge the pickle-based code-execution risk
         :type trusted: bool
@@ -133,7 +133,7 @@ def import_bin(filename, trusted=False):
     """
     if not trusted:
         raise Exception(
-            "import_bin runs arbitrary code via pickle.load. Pass trusted=True "
+            "import_bin loads the file with pickle, which can run arbitrary code. Pass trusted=True "
             "to confirm the .pumapy file is from a trusted source.")
 
     print("Importing " + filename + " ... ", end='')
@@ -163,14 +163,15 @@ def import_vti(filename, voxel_length=None, import_ws=True):
         not both; other layouts raise, import them with import_ws=False.
 
         :param filename: filepath and name
-        :type filename: string
+        :type filename: str
         :param voxel_length: voxel_length. If None, the file's voxel spacing is used, which must be isotropic
         :type voxel_length: float
-        :param import_ws: True returns a puma.Workspace (data of whole numbers in 0-65535), otherwise a dict of ndarrays
+        :param import_ws: True returns a pumapy.Workspace (data of whole numbers in 0-65535), otherwise a dict of
+            ndarrays
         :type import_ws: bool
-        :return: if import_ws is True, then it returns a Workspace.
+        :return: if import_ws is True, then it returns a pumapy.Workspace.
             if import_ws is False, it returns a dictionary of ndarrays as {"name1": data1, "name2": data2 ...}
-        :rtype: pumapy.Workspace or {str: np.ndarray}
+        :rtype: pumapy.Workspace or {str: numpy.ndarray}
 
         :Example:
 
@@ -277,14 +278,14 @@ def import_vti(filename, voxel_length=None, import_ws=True):
 
 
 def import_weave_vtu(filename):
-    """ Import TexGen vtu weave in a Workspace
+    """ Import TexGen vtu weave in a pumapy.Workspace
 
         Reads the YarnIndex and the optional Orientation cell arrays of a voxel grid written by export_weave_vtu or
         by the TexGen GUI (Windows), and the grid shape from the grid itself. The workspace keeps the default
         voxel_length (the TexGen voxel size is not read): set it after importing.
 
         :param filename: file path and name (the .vtu extension can be omitted)
-        :type filename: string
+        :type filename: str
         :return: voxelized weave from TexGen
         :rtype: pumapy.Workspace
     """
@@ -330,17 +331,17 @@ def import_weave_vtu(filename):
 
 
 def import_scalar_field_from_chfem(filename, domain_shape, rotate_domain=True):
-    """ Import scalar field (e.g. temperature, pressure) output from 
+    """ Import scalar field (e.g. temperature, pressure) output from
         CHFEM_GPU CUDA kernels (https://gitlab.com/cortezpedro/chfem_gpu)
 
         :param filename: file path and name of .bin file
-        :type filename: string
+        :type filename: str
         :param domain_shape: shape of domain for which the scalar field was generated
         :type domain_shape: (int, int, int)
         :param rotate_domain: rotate the domain to be in the same format as export
         :type rotate_domain: bool
-        :return: scalar field (x,y,z)
-        :rtype: np.ndarray
+        :return: scalar field (X, Y, Z)
+        :rtype: numpy.ndarray
     """
     converted_shape = (domain_shape[2], domain_shape[0], domain_shape[1])
     chpack_domain = np.fromfile(filename).reshape(converted_shape)
@@ -358,7 +359,7 @@ def import_vector_field_from_chfem(filename, domain_shape, rotate_domain=True, c
         CHFEM_GPU CUDA kernels (https://gitlab.com/cortezpedro/chfem_gpu)
 
         :param filename: file path and name of .bin file
-        :type filename: string
+        :type filename: str
         :param domain_shape: shape of domain for which the scalar field was generated
         :type domain_shape: (int, int, int)
         :param rotate_domain: rotate the domain to be in the same format as export
@@ -367,8 +368,8 @@ def import_vector_field_from_chfem(filename, domain_shape, rotate_domain=True, c
             PuMA's frame (the chfem frame is x-reflected relative to PuMA's); None returns
             chfem-frame components
         :type correct_direction: str
-        :return: vector field (x,y,z,3)
-        :rtype: np.ndarray
+        :return: vector field (X, Y, Z, 3)
+        :rtype: numpy.ndarray
     """
     chpack_domain = np.fromfile(filename, dtype=float)
     converted_shape = (domain_shape[2], domain_shape[0], domain_shape[1])
@@ -398,17 +399,21 @@ def import_vector_field_from_chfem(filename, domain_shape, rotate_domain=True, c
 
 
 def import_stress_field_from_chfem(filename, domain_shape, rotate_domain=True):
-    """ Import stress fields output from 
+    """ Import stress fields output from
         CHFEM_GPU CUDA kernels (https://gitlab.com/cortezpedro/chfem_gpu)
 
+        The components are returned as chfem writes them, in its frame and component order: the first three of
+        each voxel's six values as the normal stresses, the last three as the shear stresses (no frame conversion,
+        unlike the correct_direction option of import_vector_field_from_chfem).
+
         :param filename: file path and name of .bin file
-        :type filename: string
+        :type filename: str
         :param domain_shape: shape of domain for which the scalar field was generated
         :type domain_shape: (int, int, int)
         :param rotate_domain: rotate the domain to be in the same format as export
         :type rotate_domain: bool
-        :return: direct stresses (x,y,z,3) and shear stresses (x,y,z,3)
-        :rtype: (np.ndarray, np.ndarray)
+        :return: normal stresses (X, Y, Z, 3) and shear stresses (X, Y, Z, 3)
+        :rtype: (numpy.ndarray, numpy.ndarray)
     """
     chpack_domain = np.fromfile(filename, dtype=float)
     converted_shape = (domain_shape[2], domain_shape[0], domain_shape[1])
@@ -439,17 +444,17 @@ def import_sparta_implicit_surfaces(filename, dimension=3, voxel_length=1e-6, im
     """ Import SPARTA implicit surfaces (.isurf, one byte per voxel)
 
         :param filename: filepath and name
-        :type filename: string
+        :type filename: str
         :param dimension: dimensionality of imported sparta structure
         :type dimension: int
         :param voxel_length: size of a voxel side
         :type voxel_length: float
-        :param import_ws: if True returns a puma.Workspace, otherwise a ndarray
+        :param import_ws: if True returns a pumapy.Workspace, otherwise a numpy.ndarray
         :type import_ws: bool
         :param extend_to_boundary: if True recreates nonzero boundary values as extension of inner structure, otherwise all boundary values equal zero
         :type extend_to_boundary: bool
         :return: domain
-        :rtype: pumapy.Workspace or np.ndarray
+        :rtype: pumapy.Workspace or numpy.ndarray
 
         :Example:
 
@@ -467,14 +472,14 @@ def import_sparta_implicit_surfaces(filename, dimension=3, voxel_length=1e-6, im
 
     if dimension not in [2, 3]:
         raise Exception("Dimension must be 2 or 3.")
-    
+
     # read sparta binary file
     f = open(filename, 'rb')
     b = bytearray(f.read())
     f.close()
     # 2D
     if dimension == 2:
-        # extraxt domain size
+        # extract domain size
         nx, ny = struct.unpack_from("2i", b, 0)
         nz = 1
         nparray = np.zeros((nx,ny,nz))
@@ -495,7 +500,7 @@ def import_sparta_implicit_surfaces(filename, dimension=3, voxel_length=1e-6, im
             nparray[nx-1,ny-1] = 1/2*(nparray[nx-2,ny-1]+nparray[nx-1,ny-2])
     # 3D
     if dimension == 3:
-        # extraxt domain size
+        # extract domain size
         nx, ny, nz = struct.unpack_from("3i", b, 0)
         nparray = np.zeros((nx,ny,nz))
         # extract matrix

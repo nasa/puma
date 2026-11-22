@@ -7,9 +7,10 @@ import numpy as np
 def generate_sphere(shape, center, diameter, segmented=True):
     """ Generation of a sphere at a given point and diameter
 
-        :param shape: size of 3D domain (x,y,z)
+        :param shape: size of 3D domain (X, Y, Z)
         :type shape: (int, int, int)
-        :param center: centerpoint of sphere (x,y,z)
+        :param center: center voxel of the sphere (x, y, z): a sphere of odd whole-number diameter is centered on
+            it, an even one half a voxel below it on each axis (voxel centers at the integer index coordinates)
         :type center: (int, int, int)
         :param diameter: diameter of the sphere in voxels
         :type diameter: float
@@ -17,7 +18,7 @@ def generate_sphere(shape, center, diameter, segmented=True):
             with grayscales 0-255 with threshold=128 for the input diameter
         :type segmented: bool
         :return: domain with sphere with input diameter
-        :rtype: Workspace
+        :rtype: pumapy.Workspace
 
         :Example:
 

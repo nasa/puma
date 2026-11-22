@@ -20,7 +20,7 @@ def filter_median(ws, size):
     """ 3D Median filter
 
     :param ws: input workspace
-    :type ws: Workspace
+    :type ws: pumapy.Workspace
     :param size: size of window
     :type size: int
 
@@ -36,7 +36,7 @@ def filter_median(ws, size):
     if not isinstance(ws, Workspace):
         raise Exception("Workspace must be passed.")
 
-    ws.log.log_section("Median Filter:")
+    ws.log.log_section("Median Filter")
     ws.log.log_line("Window Size: " + str(size))
     ws.log.write_log()
 
@@ -47,9 +47,9 @@ def filter_gaussian(ws, sigma=1, apply_on_orientation=False):
     """ 3D Gaussian filter
 
     :param ws: input workspace
-    :type ws: Workspace
-    :param sigma: size of kernel
-    :type sigma: int
+    :type ws: pumapy.Workspace
+    :param sigma: standard deviation of the Gaussian kernel, in voxels
+    :type sigma: float
     :param apply_on_orientation: specify whether to apply filter on orientation field
     :type apply_on_orientation: bool
 
@@ -65,7 +65,7 @@ def filter_gaussian(ws, sigma=1, apply_on_orientation=False):
     if not isinstance(ws, Workspace):
         raise Exception("Workspace must be passed.")
 
-    ws.log.log_section("Gaussian Filter:")
+    ws.log.log_section("Gaussian Filter")
     ws.log.log_line("Sigma: " + str(sigma))
     ws.log.write_log()
 
@@ -92,7 +92,7 @@ def filter_edt(ws, cutoff):
         using it as one.
 
         :param ws: input workspace
-        :type ws: Workspace
+        :type ws: pumapy.Workspace
         :param cutoff: cutoff to binarize image
         :type cutoff: (int, int)
 
@@ -106,7 +106,7 @@ def filter_edt(ws, cutoff):
         >>> # puma.compare_slices(ws, ws_edt)  # to visualize it
     """
     if not isinstance(ws, Workspace):
-        raise Exception("Workspace must be passed")
+        raise Exception("Workspace must be passed.")
 
     ws.log.log_section("Euclidean Distance Transform Filter")
     ws.log.write_log()
@@ -118,7 +118,7 @@ def filter_mean(ws, size=5):
     """ 3D Mean filter.
 
         :param ws: input workspace
-        :type ws: Workspace
+        :type ws: pumapy.Workspace
         :param size: size of window
         :type size: int
 
@@ -132,7 +132,7 @@ def filter_mean(ws, size=5):
         >>> # puma.compare_slices(ws, ws_mean)  # to visualize it
     """
     if not isinstance(ws, Workspace):
-        raise Exception("Workspace must be passed")
+        raise Exception("Workspace must be passed.")
 
     ws.log.log_section("Mean Filter")
     ws.log.log_line("Window Size: " + str(size))
@@ -148,7 +148,7 @@ def filter_erode(ws, cutoff, size=5):
     """ 3D morphological erosion filter.
 
         :param ws: input workspace
-        :type ws: Workspace
+        :type ws: pumapy.Workspace
         :param cutoff: cutoff to binarize image: the workspace is first binarized in place (cutoff range to 1,
             the rest to 0), so the result is a 0/1 domain
         :type cutoff: (int, int)
@@ -165,7 +165,7 @@ def filter_erode(ws, cutoff, size=5):
         >>> # puma.compare_slices(ws, ws_erode)  # to visualize it
     """
     if not isinstance(ws, Workspace):
-        raise Exception("Workspace must be passed")
+        raise Exception("Workspace must be passed.")
 
     ws.log.log_section("Erode Filter")
     ws.log.log_line("Spherical Window Size: " + str(size))
@@ -180,7 +180,7 @@ def filter_dilate(ws, cutoff, size=5):
     """ 3D morphological dilation filter.
 
         :param ws: input workspace
-        :type ws: Workspace
+        :type ws: pumapy.Workspace
         :param cutoff: cutoff to binarize image: the workspace is first binarized in place (cutoff range to 1,
             the rest to 0), so the result is a 0/1 domain
         :type cutoff: (int, int)
@@ -197,7 +197,7 @@ def filter_dilate(ws, cutoff, size=5):
         >>> # puma.compare_slices(ws, ws_dilate)  # to visualize it
     """
     if not isinstance(ws, Workspace):
-        raise Exception("Workspace must be passed")
+        raise Exception("Workspace must be passed.")
 
     ws.log.log_section("Dilation Filter")
     ws.log.log_line("Spherical Window Size: " + str(size))
@@ -212,7 +212,7 @@ def filter_opening(ws, cutoff, size=5):
     """ 3D morphological opening filter (i.e. erosion first and then dilation).
 
         :param ws: input workspace
-        :type ws: Workspace
+        :type ws: pumapy.Workspace
         :param cutoff: cutoff to binarize image: the workspace is first binarized in place (cutoff range to 1,
             the rest to 0), so the result is a 0/1 domain
         :type cutoff: (int, int)
@@ -231,7 +231,7 @@ def filter_opening(ws, cutoff, size=5):
         >>> # puma.compare_slices(ws_binary, ws_opening, 'z', index=1)  # to visualize it
     """
     if not isinstance(ws, Workspace):
-        raise Exception("Workspace must be passed")
+        raise Exception("Workspace must be passed.")
 
     ws.log.log_section("Opening Filter")
     ws.log.log_line("Spherical Window Size: " + str(size))
@@ -246,7 +246,7 @@ def filter_closing(ws, cutoff, size=5):
     """ 3D morphological closing filter (i.e. dilation first and then erosion).
 
         :param ws: input workspace
-        :type ws: Workspace
+        :type ws: pumapy.Workspace
         :param cutoff: cutoff to binarize image: the workspace is first binarized in place (cutoff range to 1,
             the rest to 0), so the result is a 0/1 domain
         :type cutoff: (int, int)
@@ -265,7 +265,7 @@ def filter_closing(ws, cutoff, size=5):
         >>> # puma.compare_slices(ws_binary, ws_closing, 'z', index=1)  # to visualize it
     """
     if not isinstance(ws, Workspace):
-        raise Exception("Workspace must be passed")
+        raise Exception("Workspace must be passed.")
 
     ws.log.log_section("Closing Filter")
     ws.log.log_line("Spherical Window Size: " + str(size))

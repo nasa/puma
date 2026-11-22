@@ -46,8 +46,7 @@ class Workspace:
     """ Workspace class holding the domain as a numpy matrix.
 
         **Axis convention.** ``self.matrix`` is indexed as
-        ``matrix[x, y, z]`` (Fortran-style, axis 0 = x, axis 1 = y,
-        axis 2 = z). ``self.orientation`` is indexed as
+        ``matrix[x, y, z]`` (axis 0 = x, axis 1 = y, axis 2 = z). ``self.orientation`` is indexed as
         ``orientation[x, y, z, c]`` where ``c`` selects the vector
         component in the same x/y/z order. All physics solvers and
         I/O importers conform to this; importers transpose external
@@ -201,8 +200,8 @@ class Workspace:
     def from_array(cls, nparray):
         """ Generate workspace matrix from numpy array.
 
-            :param nparray: array of shape (X,Y,Z) of whole numbers in 0-65535, stored as uint16 (other values raise)
-            :type nparray: np.ndarray
+            :param nparray: array of shape (X, Y, Z) of whole numbers in 0-65535, stored as uint16 (other values raise)
+            :type nparray: numpy.ndarray
             :return: new workspace
             :rtype: pumapy.Workspace
 
@@ -222,10 +221,10 @@ class Workspace:
     @voxel_length.setter
     def voxel_length(self, value):
         if isinstance(value, bool) or not isinstance(value, numbers.Real):
-            raise Exception("Voxel_length needs to be a real number, got " + str(type(value)))
+            raise Exception("voxel_length needs to be a real number, got " + str(type(value)))
         length = float(value)  # checked after conversion: a longdouble can overflow or underflow
         if not np.isfinite(length) or length <= 0:
-            raise Exception("Voxel_length must be a finite positive number, got " + str(value))
+            raise Exception("voxel_length must be a finite positive number, got " + str(value))
         self._voxel_length = length
 
     def set_voxel_length(self, voxel_length):
@@ -248,8 +247,8 @@ class Workspace:
     def set_matrix(self, nparray):
         """ Set matrix with numpy array
 
-            :param nparray: array of shape (X,Y,Z) of whole numbers in 0-65535, stored as uint16 (other values raise)
-            :type nparray: np.ndarray
+            :param nparray: array of shape (X, Y, Z) of whole numbers in 0-65535, stored as uint16 (other values raise)
+            :type nparray: numpy.ndarray
             :return: None
 
             :Example:
@@ -271,8 +270,8 @@ class Workspace:
     def set_orientation(self, nparray):
         """ Set orientation with numpy array
 
-            :param nparray: array of shape (X,Y,Z, 3) to be assigned to the orientation variable
-            :type nparray: np.ndarray
+            :param nparray: array of shape (X, Y, Z, 3) to be assigned to the orientation variable
+            :type nparray: numpy.ndarray
             :return: None
 
             :Example:
@@ -375,7 +374,7 @@ class Workspace:
         """ Return unique values in domain matrix variable
 
             :return: unique values
-            :rtype: np.ndarray
+            :rtype: numpy.ndarray
         """
         return np.unique(self.matrix)
 
@@ -383,7 +382,7 @@ class Workspace:
         """ Return unique values and their counts in domain matrix variable
 
             :return: unique values and counts
-            :rtype: (np.ndarray, np.ndarray)
+            :rtype: (numpy.ndarray, numpy.ndarray)
         """
         return np.unique(self.matrix, return_counts=True)
 
@@ -391,7 +390,7 @@ class Workspace:
         """ Return orientation vector's magnitude
 
             :return: orientation field magnitude
-            :rtype: np.ndarray
+            :rtype: numpy.ndarray
         """
         return np.linalg.norm(self.orientation, axis=3)
 
@@ -445,7 +444,7 @@ class Workspace:
             raise Exception("Wrong shape, tuple with 3 dimensions required.")
 
     def create_orientation(self):
-        """ Create orientation field of the same size as the matrix 
+        """ Create orientation field of the same size as the matrix
 
             :return: None
 
@@ -501,7 +500,7 @@ class Workspace:
 
     def rescale(self, scale, segmented, anti_aliasing=True, interpolation_order=1):
         """ Rescale both matrix and orientation (if present) by rescaling the content by a specified factor
-            (voxel_length is divided by the factor)
+            (voxel_length is divided by the factor; an axis of one voxel stays one voxel)
 
             :param scale: specifying the scaling factor
             :type scale: float
@@ -603,7 +602,7 @@ class Workspace:
         """ Apply mask of same size as the matrix by leaving the mask's 1s unchanged and setting mask's 0s to 0
 
             :param mask: array of type bool with same size as matrix
-            :type mask: np.ndarray
+            :type mask: numpy.ndarray
             :param apply_to_orientation: specifying whether the mask is to be applied to the orientation (if present)
             :type apply_to_orientation: bool
             :return: None
@@ -708,13 +707,13 @@ class Workspace:
             :param degrees: degrees to rotate domain
             :type degrees: float
             :param around_axis: specify around what axis to perform the rotation. It can be 'x', 'y' or 'z'
-            :type around_axis: string
+            :type around_axis: str
             :param reshape: specify whether to reshape the domain (and therefore contain every voxel - reshape=True)
                             or keep its original size (reshape=False)
             :type reshape: bool
             :param boundary_mode: specifying what to do with the boundaries.
                 Options: 'reflect', 'constant', 'nearest', 'mirror', 'wrap'
-            :type boundary_mode: string
+            :type boundary_mode: str
             :param apply_to_orientation: specify whether to apply rotation to the orientation, if present
             :type apply_to_orientation: bool
             :return: None
@@ -744,15 +743,10 @@ class Workspace:
         else:
             raise Exception("Axis not recognized: around_axis can only be 'x', 'y' or 'z'")
 
-        # check orientation before rotating the matrix; rotate(reshape=True)
-        # may change matrix.shape, after which orientation.shape[:3] would no
-        # longer match and the whole block below would silently be skipped
+        # checked before the rotation, which can reshape the matrix
         has_orientation = (apply_to_orientation
                            and self.orientation.shape[:3] == self.matrix.shape)
-        # guard against malformed orientation: spatial dims match but the
-        # component dim isn't 3. The vectorized reshape(-1, 3) below would
-        # silently scramble values when total size happens to be divisible
-        # by 3, so raise a clear error instead.
+        # a component axis other than 3 would scramble the vectors in the reshape(-1, 3) below
         if has_orientation and self.orientation.shape[-1] != 3:
             raise Exception(
                 "Workspace.rotate: orientation has shape " + str(self.orientation.shape)

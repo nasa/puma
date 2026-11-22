@@ -8,7 +8,7 @@ import sys
 def generate_random_spheres(shape, diameter, porosity, allow_intersect=True, segmented=True):
     """ Generation of random spheres domains
 
-        :param shape: shape of 3D domain (x,y,z)
+        :param shape: shape of 3D domain (X, Y, Z)
         :type shape: (int, int, int)
         :param diameter: diameter of the random spheres in voxels
         :type diameter: float
@@ -20,7 +20,7 @@ def generate_random_spheres(shape, diameter, porosity, allow_intersect=True, seg
             with grayscales 0-255 with threshold=128 for the input diameter
         :type segmented: bool
         :return: random spheres domain
-        :rtype: Workspace
+        :rtype: pumapy.Workspace
 
         :Example:
 

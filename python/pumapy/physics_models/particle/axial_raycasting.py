@@ -6,7 +6,7 @@ _CHUNK_SIZE = 1024
 
 
 class AxialRayCasting:
-    """Cast one ray per source along the +direction axis from the centre of
+    """Cast one ray per source along the +direction axis from the center of
     the source voxel; record the distance in voxels to the face of the first
     solid voxel encountered.
 

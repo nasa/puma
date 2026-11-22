@@ -13,17 +13,19 @@ def plot_slices(ws_nparray, slice_direction='z', crange=None, cmap='gray', index
     """ Plot slices of domain along a specified direction (z default)
 
         :param ws_nparray: domain
-        :type ws_nparray: Workspace or np.ndarray
+        :type ws_nparray: pumapy.Workspace or numpy.ndarray
         :param slice_direction: 'x', 'y', 'z'
-        :type slice_direction: string
+        :type slice_direction: str
         :param crange: color range, i.e. specify min and max grayscale
         :type crange: (int, int) or None
         :param cmap: color map for the plot, 'gray' (default), 'jet' or refer to matplotlib for other colormaps
-        :type cmap: string
+        :type cmap: str
         :param index: 1-based index of the slice shown first
         :type index: int
         :return: slicer object
         :rtype: PlotSlicer
+
+        :Example:
 
         >>> import pumapy as puma
         >>> ws = puma.import_3Dtiff(puma.path_to_example_file("100_fiberform.tif"), 1.3e-6)
@@ -33,11 +35,8 @@ def plot_slices(ws_nparray, slice_direction='z', crange=None, cmap='gray', index
 
     slice_direction = str(slice_direction).lower()
     img, _ = PlotSlicer.error_checks(ws_nparray, None, slice_direction)
-    if img is None:
-        return
-
-    img, axis_labels, slices, rows, cols = PlotSlicer.rotate_domain_mpl(img, slice_direction)
-    return PlotSlicer(img, slice_direction, crange, cmap, index, axis_labels, slices, rows, cols)
+    img, axis_labels, slices = PlotSlicer.rotate_domain_mpl(img, slice_direction)
+    return PlotSlicer(img, slice_direction, crange, cmap, index, axis_labels, slices)
 
 
 def compare_slices(ws_nparray1, ws_nparray2, slice_direction='z', crange1=None, cmap1='gray',
@@ -45,23 +44,25 @@ def compare_slices(ws_nparray1, ws_nparray2, slice_direction='z', crange1=None, 
     """ Plot slices of two domains side by side along a specified direction (z default)
 
         :param ws_nparray1: domain
-        :type ws_nparray1: Workspace or np.ndarray
+        :type ws_nparray1: pumapy.Workspace or numpy.ndarray
         :param ws_nparray2: domain
-        :type ws_nparray2: Workspace or np.ndarray
+        :type ws_nparray2: pumapy.Workspace or numpy.ndarray
         :param slice_direction: 'x', 'y', 'z'
-        :type slice_direction: string
+        :type slice_direction: str
         :param crange1: color range for plot 1, specify min and max grayscale
         :type crange1: (int, int)
         :param cmap1: color map for plot 1, 'gray' (default), 'jet' or refer to matplotlib for other colormaps
-        :type cmap1: string
+        :type cmap1: str
         :param crange2: color range for plot 2, specify min and max grayscale
         :type crange2: (int, int)
         :param cmap2: color map for plot 2, 'gray' (default), 'jet' or refer to matplotlib for other colormaps
-        :type cmap2: string
+        :type cmap2: str
         :param index: 1-based index of the slice shown first
         :type index: int
         :return: slicer object
         :rtype: CompareSlicer
+
+        :Example:
 
         >>> import pumapy as puma
         >>> ws = puma.import_3Dtiff(puma.path_to_example_file("100_fiberform.tif"), 1.3e-6)
@@ -73,17 +74,14 @@ def compare_slices(ws_nparray1, ws_nparray2, slice_direction='z', crange1=None, 
 
     slice_direction = str(slice_direction).lower()
     img1, img2 = CompareSlicer.error_checks(ws_nparray1, ws_nparray2, slice_direction)
-    if img1 is None:
-        return
-
-    img1, axis_labels, slices1, rows1, cols1 = CompareSlicer.rotate_domain_mpl(img1, slice_direction)
-    img2, _, slices2, rows2, cols2 = CompareSlicer.rotate_domain_mpl(img2, slice_direction)
+    img1, axis_labels, slices1 = CompareSlicer.rotate_domain_mpl(img1, slice_direction)
+    img2, _, slices2 = CompareSlicer.rotate_domain_mpl(img2, slice_direction)
     return CompareSlicer(img1, img2, slice_direction, crange1, cmap1, crange2, cmap2, index,
-                         axis_labels, slices1, slices2, rows1, cols1, rows2, cols2)
+                         axis_labels, slices1, slices2)
 
 
 class IndexTracker:
-    def __init__(self, img, img2, slice_direction, index, axis_labels, slices, slices_titles):
+    def __init__(self, img, slice_direction, index, axis_labels, slices, slices_titles):
         if not isinstance(index, numbers.Integral) or isinstance(index, bool) or not 1 <= index <= slices:
             raise Exception("index must be a whole number from 1 to the number of slices ({}), got {!r}".format(
                 slices, index))
@@ -92,9 +90,7 @@ class IndexTracker:
         self.axis_labels = axis_labels
         self.slices = slices
         self.slices_titles = slices_titles
-        self.axis_labels = axis_labels
         self.img = img
-        self.img2 = img2
 
     def onkey(self, event):
         if event.key == "right":
@@ -149,8 +145,7 @@ class IndexTracker:
 
         img = np.rot90(img, axes=(1, 0))
         img = np.flip(img, axis=1)
-        rows, cols, slices = img.shape
-        return img, axis_labels, slices, rows, cols
+        return img, axis_labels, img.shape[2]
 
     @staticmethod
     def _ws_check(img):
@@ -158,7 +153,7 @@ class IndexTracker:
             img = img.matrix.copy()
         elif isinstance(img, np.ndarray):
             if img.ndim > 3 or img.ndim < 2:
-                raise Exception("Numpy array has to have 3 dimensions")
+                raise Exception("Numpy array has to have 2 or 3 dimensions")
             elif img.ndim == 2:
                 img = img[:, :, np.newaxis]
             img = img.copy()
@@ -172,25 +167,16 @@ class IndexTracker:
             raise Exception("Slice direction can only be along 'x', 'y' or 'z'")
 
         img = PlotSlicer._ws_check(img)
-        if img is None:
-            return None, None
-
         if img2 is not None:
             img2 = PlotSlicer._ws_check(img2)
-            if img2 is None:
-                return None, None
-            if not (slice_direction == 'x' or slice_direction == 'y' or slice_direction == 'z'):
-                raise Exception("Slice direction can only be along 'x', 'y' or 'z'")
         return img, img2
 
 
 class PlotSlicer(IndexTracker):
-    def __init__(self, img, slice_direction, color_range, color_map, index, axis_labels, slices, rows, cols):
-        super().__init__(img, None, slice_direction, index, axis_labels, slices, None)
+    def __init__(self, img, slice_direction, color_range, color_map, index, axis_labels, slices):
+        super().__init__(img, slice_direction, index, axis_labels, slices, None)
         self.color_range = color_range
         self.color_map = color_map
-        self.rows = rows
-        self.cols = cols
 
         if self.color_range is None:
             self.color_range = self.img.min(), self.img.max()
@@ -219,13 +205,11 @@ class PlotSlicer(IndexTracker):
 
 class CompareSlicer(IndexTracker):
     def __init__(self, img1, img2, slice_direction, color_range1, color_map1, color_range2, color_map2, index,
-                 axis_labels, slices1, slices2, rows1, cols1, rows2, cols2):
-        super().__init__(img1, img2, slice_direction, index, axis_labels, max(slices1, slices2), [slices1, slices2])
+                 axis_labels, slices1, slices2):
+        super().__init__(img1, slice_direction, index, axis_labels, max(slices1, slices2), [slices1, slices2])
         self.imgs = img1, img2
         self.color_ranges = [color_range1, color_range2]
         self.color_maps = color_map1, color_map2
-        self.rows = rows1, rows2
-        self.cols = cols1, cols2
 
         self.fig, self.ax = plt.subplots(1, 2)
         self.fig.tight_layout(pad=3.0)

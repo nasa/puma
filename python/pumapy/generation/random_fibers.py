@@ -18,7 +18,7 @@ def generate_random_fibers_isotropic(shape, radius, nfibers=None, porosity=None,
                                      allow_intersect=True, segmented=True):
     """ Generates random isotropic fibers from number of fibers or porosity
 
-        :param shape: the shape of the workspace to generate in (Nx, Ny, Nz) where N is the number of voxels.
+        :param shape: the shape of the workspace to generate (X, Y, Z), in voxels
         :type shape: (int, int, int)
         :param radius: the radius of the fibers in voxels
         :type radius: int
@@ -43,7 +43,7 @@ def generate_random_fibers_isotropic(shape, radius, nfibers=None, porosity=None,
             blurred and give only 0 and 255)
         :type segmented: bool
         :return: random fibers domain
-        :rtype: Workspace
+        :rtype: pumapy.Workspace
 
         :Example:
 
@@ -71,7 +71,7 @@ def generate_random_fibers_transverseisotropic(shape, radius, nfibers=None, poro
                                                allow_intersect=True, segmented=True):
     """ Generates random transverse isotropic fibers from number of fibers or porosity
 
-        :param shape: the shape of the workspace to generate in (Nx, Ny, Nz) where N is the number of voxels.
+        :param shape: the shape of the workspace to generate (X, Y, Z), in voxels
         :type shape: (int, int, int)
         :param radius: the radius of the fibers in voxels
         :type radius: int
@@ -83,7 +83,7 @@ def generate_random_fibers_transverseisotropic(shape, radius, nfibers=None, poro
         :type porosity: float
         :param direction: Either 'x', 'y', or 'z'. The direction orthogonal to the plane of the fibers. Example: for fibers
             oriented in XY, put 'z'
-        :type direction: string
+        :type direction: str
         :param variation: The angle variation in the orthogonal direction. 0 for no variation, 90 for full variation.
         :type variation: float
         :param length: the length of the cylinders to add.  If ``None`` (default) then the cylinders will extend beyond the
@@ -101,7 +101,7 @@ def generate_random_fibers_transverseisotropic(shape, radius, nfibers=None, poro
             blurred and give only 0 and 255)
         :type segmented: bool
         :return: random fibers domain
-        :rtype: Workspace
+        :rtype: pumapy.Workspace
 
         :Example:
 
@@ -132,7 +132,7 @@ def generate_random_fibers_1D(shape, radius, nfibers=None, porosity=None, direct
                               allow_intersect=True, segmented=True):
     """ Generates random 1D fibers from number of fibers or porosity
 
-        :param shape: the shape of the workspace to generate in (Nx, Ny, Nz) where N is the number of voxels.
+        :param shape: the shape of the workspace to generate (X, Y, Z), in voxels
         :type shape: (int, int, int)
         :param radius: the radius of the fibers in voxels
         :type radius: int
@@ -143,7 +143,7 @@ def generate_random_fibers_1D(shape, radius, nfibers=None, porosity=None, direct
             one fiber's volume (the grayscale smoothing of segmented=False can shift it further)
         :type porosity: float
         :param direction: Either 'x', 'y', or 'z'. The direction of the 1D fibers
-        :type direction: string
+        :type direction: str
         :param length: the length of the cylinders to add.  If ``None`` (default) then the cylinders will extend beyond the
             domain in both directions so no ends will exist. If a scalar value is given it will be interpreted as the
             Euclidean distance between the two ends of the cylinder.  Note that one or both of the ends *may* still lie
@@ -159,7 +159,7 @@ def generate_random_fibers_1D(shape, radius, nfibers=None, porosity=None, direct
             blurred and give only 0 and 255)
         :type segmented: bool
         :return: random fibers domain
-        :rtype: Workspace
+        :rtype: pumapy.Workspace
 
         :Example:
 
@@ -193,11 +193,12 @@ def generate_random_fibers(shape, radius, nfibers=None, porosity=None, phi=90., 
     """ Generates random fibers from number of fibers or porosity (deprecated: use generate_random_fibers_isotropic,
         generate_random_fibers_transverseisotropic or generate_random_fibers_1D)
 
-        Only three (phi, theta) pairs are recognized: (90, 90) gives isotropic fibers, (90, t) with t != 0 gives
+        Only three (phi, theta) pairs are recognized: (90, 90) gives isotropic fibers, (90, t) with 0 < t < 90 gives
         fibers in the XY plane with an angle variation of t (transverse isotropic, direction='z'), and (90, 0)
-        gives 1D fibers along z. Any other pair falls back to isotropic fibers, with a warning.
+        gives 1D fibers along z. With phi = 90, a theta outside [0, 90] raises; any other phi falls back to
+        isotropic fibers, with a warning.
 
-        :param shape: the shape of the workspace to generate in (Nx, Ny, Nz) where N is the number of voxels.
+        :param shape: the shape of the workspace to generate (X, Y, Z), in voxels
         :type shape: (int, int, int)
         :param radius: the radius of the fibers in voxels
         :type radius: int
@@ -226,7 +227,7 @@ def generate_random_fibers(shape, radius, nfibers=None, porosity=None, phi=90., 
             blurred and give only 0 and 255)
         :type segmented: bool
         :return: random fibers domain
-        :rtype: Workspace
+        :rtype: pumapy.Workspace
     """
 
     print_warning("Deprecated API for fiber generation. New API has function calls for isotropic, transverse isotropic, and 1D fibers rather than specifying phi and theta. This function call will be removed in a future version")
@@ -261,7 +262,7 @@ def generate_random_fibers_helper(shape, radius, nfibers, porosity, angle_type, 
     # error checks and warnings
     direction = str(direction).lower()
     if max_iter < 3:
-        raise Exception("Iterations must be >= 3")
+        raise Exception("max_iter must be >= 3")
     if not (np.isfinite(radius) and radius > 0):
         raise Exception("radius must be finite and > 0")
     if length is not None and not (np.isfinite(length) and length > 0):
@@ -278,14 +279,14 @@ def generate_random_fibers_helper(shape, radius, nfibers, porosity, angle_type, 
     # logging
     ws = Workspace()
     ws.log.log_section("Generating Random Fiber Domain")
-    ws.log.log_value("Domain Shape: ", shape)
-    ws.log.log_value("Fiber radius: ", radius)
-    ws.log.log_line(f"Porosity: {porosity}" if nfibers is None else f"Number of fibers: {nfibers}")
-    ws.log.log_line(f"Angle Type: ({angle_type})")
-    ws.log.log_line(f"Angle Variation: ({variation})")
-    ws.log.log_line(f"Direction: ({direction})")
-    ws.log.log_line(f"Fiber length: {length}")
-    ws.log.log_line(f"Allow intersections: {allow_intersect}")
+    ws.log.log_value("Domain Shape", shape)
+    ws.log.log_value("Fiber radius", radius)
+    ws.log.log_line("Porosity: {}".format(porosity) if nfibers is None else "Number of fibers: {}".format(nfibers))
+    ws.log.log_line("Angle Type: ({})".format(angle_type))
+    ws.log.log_line("Angle Variation: ({})".format(variation))
+    ws.log.log_line("Direction: ({})".format(direction))
+    ws.log.log_line("Fiber length: {}".format(length))
+    ws.log.log_line("Allow intersections: {}".format(allow_intersect))
     ws.log.write_log()
 
     ids_orient_dict = {}
@@ -416,14 +417,15 @@ def _generate_fibers(shape, radius, nfibers, n_fibers_total, fiber_count, ids_or
     else:
         im = np.zeros(shape, dtype=int)
 
-    # maximum unsuccessful attempts of inserting a fiber
+    # maximum consecutive failed attempts to insert a fiber
     max_attempts = 100000
     attempt_num = 0
 
     while n < nfibers:
 
         if attempt_num > max_attempts:
-            raise Exception(f"While loop did not converge after {max_attempts} iterations.")
+            raise Exception("No further fiber could be inserted in {} consecutive attempts: use fewer or thinner "
+                            "fibers, a higher porosity, or allow_intersect=True.".format(max_attempts))
         else:
             attempt_num += 1
 

@@ -16,16 +16,16 @@ def compute_continuum_tortuosity(workspace, cutoff, direction, side_bc='p',
         :param cutoff: inclusive range (low, high) of the diffusing phase
         :type cutoff: (int, int)
         :param direction: loaded direction, 'x', 'y' or 'z'
-        :type direction: string
+        :type direction: str
         :param side_bc: 'p' for a periodic cell, or 's' for prescribed concentrations on the two loaded faces
             and no flux through the side faces, as in compute_thermal_conductivity
-        :type side_bc: string
+        :type side_bc: str
         :param tolerance: relative tolerance of the iterative solver
         :type tolerance: float
-        :param maxiter: iteration limit passed to the iterative solver
+        :param maxiter: iteration limit passed to the iterative solver ('gmres' counts restart cycles of 20 iterations)
         :type maxiter: int
         :param solver_type: 'cg' (default), 'bicgstab', 'gmres' or 'direct'
-        :type solver_type: string
+        :type solver_type: str
         :param display_iter: display iteration progress
         :type display_iter: bool
         :param matrix_free: use the matrix-free operator (iterative solvers only)

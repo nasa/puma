@@ -54,9 +54,6 @@ class SphericalRadiationSolver:
         self.boundary_behavior = boundary_behavior
         self.export_pathname = export_pathname
         self.rng = np.random.default_rng(random_seed)
-        self.X = None
-        self.Y = None
-        self.Z = None
         self.beta = None
         self.beta_std = None
         self.ray_lengths = None
@@ -69,9 +66,6 @@ class SphericalRadiationSolver:
                 self.boundary_behavior))
         self.sources_number = _check_count("sources_number", self.sources_number)
         self.particles_number = _check_count("particles_number", self.particles_number)
-        self.X = self.workspace.matrix.shape[0]
-        self.Y = self.workspace.matrix.shape[1]
-        self.Z = self.workspace.matrix.shape[2]
 
         self.matrix = _binarize_void(self.workspace.matrix, self.void_cutoff)
 

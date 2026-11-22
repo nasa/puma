@@ -1,4 +1,4 @@
-from pumapy.utilities.isosurface import generate_isosurface, TriMesh
+from pumapy.utilities.isosurface import generate_isosurface
 from pumapy.utilities.generic_checks import check_ws_cutoff
 from skimage import measure
 
@@ -39,7 +39,7 @@ class SurfaceArea:
         self.workspace = workspace
         self.cutoff = cutoff
         self.flag_gaussian = flag_gaussian
-        self.mesh = TriMesh()
+        self.mesh = None
         self.area = -1.
         self.specific_area = -1.
 

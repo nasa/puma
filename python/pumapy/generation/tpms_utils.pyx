@@ -1,8 +1,6 @@
 from libc.math cimport sin, cos
 import sys
 
-DTYPE = float
-
 def generate(double[:,:,:] matrix, l_x, l_y, l_z, wmin, wmax, qmin, qmax, equation):
     cdef int len_x = l_x
     cdef int len_y = l_y

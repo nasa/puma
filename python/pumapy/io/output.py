@@ -23,14 +23,15 @@ from pumapy.io.input import io_logs
 
 
 def export_vti(filename, dict_data, voxel_length=None):
-    """ Export either a puma.Workspace or numpy array to vti
+    """ Export either a pumapy.Workspace or numpy array to vti
 
         :param filename: filepath and name (.vti is added if missing)
-        :type filename: string
+        :type filename: str
         :param dict_data: dictionary setup as {"name1": data1, "name2": data2 ...} containing either Workspaces or
-            ndarrays, all of one shape, saved as cell data (a Workspace's orientation as "<name>_orient"); a single
-            Workspace or ndarray is saved under the name "data"
-        :type dict_data: dict or Workspace or np.ndarray
+            ndarrays, all of one shape, saved as cell data: a Workspace's matrix or a 2-D or 3-D ndarray as
+            "<name>", a Workspace's orientation (if it has one) or an (X, Y, Z, 3) ndarray as "<name>_orient";
+            a single Workspace or ndarray takes the name "data" (its vector data is saved as "data_orient")
+        :type dict_data: dict or pumapy.Workspace or numpy.ndarray
         :param voxel_length: spacing of the output grid; if None, the voxel length shared by the Workspaces in
             dict_data (1 if it holds only ndarrays)
         :type voxel_length: float
@@ -50,7 +51,7 @@ def export_vti(filename, dict_data, voxel_length=None):
     filename_split = path.split(filename)
     if filename_split[0] != '' and not path.exists(path.split(filename)[0]):
         raise Exception("Directory " + filename_split[0] + " not found.")
-    if filename[-4:] != ".vti":
+    if filename[-4:].lower() != ".vti":
         filename += ".vti"
 
     print("Exporting " + filename + " ... ", end='')
@@ -110,15 +111,15 @@ def export_vti(filename, dict_data, voxel_length=None):
 
 
 def export_3Dtiff(filename, ws_or_nparray, to8bit=True):
-    """ Export either a puma.Workspace or numpy array to 3Dtiff
+    """ Export either a pumapy.Workspace or numpy array to 3Dtiff
 
         Writes whole numbers in 0-65535, the values a workspace holds; other values raise before the file is
         written (save physical fields with export_vti). Use to8bit=False to keep the values exactly.
 
         :param filename: filepath and name
-        :type filename: string
+        :type filename: str
         :param ws_or_nparray: to be exported
-        :type ws_or_nparray: Workspace or ndarray
+        :type ws_or_nparray: pumapy.Workspace or numpy.ndarray
         :param to8bit: if True, it converts the image to 8bit (data with a maximum above 255 is scaled by
             255/max and rounded to whole numbers, with a warning), otherwise 16bit is exported
         :type to8bit: bool
@@ -174,10 +175,10 @@ def export_3Dtiff(filename, ws_or_nparray, to8bit=True):
 
 
 def export_bin(filename, ws):
-    """ Export a puma.Workspace to binary (.pumapy extension)
+    """ Export a pumapy.Workspace to binary (.pumapy extension)
 
         :param filename: filepath and name (.pumapy is added if missing)
-        :type filename: string
+        :type filename: str
         :param ws: to be exported
         :type ws: pumapy.Workspace
 
@@ -210,10 +211,13 @@ def export_bin(filename, ws):
 
 
 def export_stl(filename, ws, cutoff, flag_closed_edges=True, flag_gaussian=False, binary=True):
-    """ Export a puma.Workspace to STL
+    """ Export a pumapy.Workspace to STL
+
+        The vertices are in voxel units, with the voxel centers at the integer index coordinates (voxel_length is
+        not applied).
 
         :param filename: filepath and name
-        :type filename: string
+        :type filename: str
         :param ws: to be exported
         :type ws: pumapy.Workspace
         :param cutoff: specify cutoff to binarize material
@@ -253,12 +257,12 @@ def export_stl(filename, ws, cutoff, flag_closed_edges=True, flag_gaussian=False
 
 
 def export_for_chfem(filename, ws, analysis, solver=0, export_nf=True, export_json=True, tol=1.e-6, max_iter=10000):
-    """ Export a puma.Workspace to run an analysis in
-        CHFEM_GPU CUDA kernels (https://gitlab.com/cortezpedro/chfem_gpu) or 
+    """ Export a pumapy.Workspace to run an analysis in
+        CHFEM_GPU CUDA kernels (https://gitlab.com/cortezpedro/chfem_gpu) or
         CHPACK Julia package (https://gitlab.com/lcc-uff/Chpack.jl)
 
         :param filename: filepath and name
-        :type filename: string
+        :type filename: str
         :param ws: to be exported, with material IDs in 0-255
         :type ws: pumapy.Workspace
         :param analysis: 0 = conductivity, 1 = elasticity, 2 = permeability
@@ -308,16 +312,16 @@ def export_for_chfem(filename, ws, analysis, solver=0, export_nf=True, export_js
             (domain[:, :, k].T).tofile(file_raw)
 
     materials = dict(sorted(materials.items(), key=lambda x: x[0]))
-    
+
     mat = np.array(list(materials.keys()))
     if analysis != 2:
         mat = np.vstack((mat, np.zeros((mat.shape[0]), dtype=int))).T
     else:
         mat = np.expand_dims(mat, axis=1)
-        
+
     cmat = np.array(list(materials.values()))
     cmat = cmat * 100. / np.prod(domain.shape)
-    
+
     jdata = {}
     jdata["type_of_analysis"] = analysis
     jdata["type_of_solver"] = solver
@@ -351,15 +355,15 @@ def export_for_chfem(filename, ws, analysis, solver=0, export_nf=True, export_js
 
 
 def export_sparta_implicit_surfaces(filename, ws):
-    """ Export a puma.Workspace to SPARTA implicit surfaces (.pumapy.isurf extension): one byte per voxel, with
+    """ Export a pumapy.Workspace to SPARTA implicit surfaces (.pumapy.isurf extension): one byte per voxel, with
         the boundary voxels written as 0, so interior values must be in 0-255. A workspace with one z slice is
         written as 2D.
 
         :param filename: filepath and name (.pumapy.isurf is added if missing)
-        :type filename: string
+        :type filename: str
         :param ws: to be exported
         :type ws: pumapy.Workspace
-        
+
         :Example:
 
         >>> import pumapy as puma
@@ -384,20 +388,19 @@ def export_sparta_implicit_surfaces(filename, ws):
     # need to set boundary values equal to zero, using temporary matrix
     temp = ws.matrix.copy()
     # 2D
-    if ws.len_z() == 1: 
-        for k in range(ws.len_z()):
-            for j in range(ws.len_y()):
-                    for i in range(ws.len_x()):
-                        if i == 0 or i == ws.len_x() - 1 or j == 0 or j == ws.len_y() - 1: 
-                            temp[i, j] = 0 
+    if ws.len_z() == 1:
+        for j in range(ws.len_y()):
+            for i in range(ws.len_x()):
+                if i == 0 or i == ws.len_x() - 1 or j == 0 or j == ws.len_y() - 1:
+                    temp[i, j] = 0
         xyz = struct.pack("2i", ws.len_x(), ws.len_y())
         temp = temp.transpose(1,0,2)
     # 3D
-    else: 
+    else:
         for k in range(ws.len_z()):
             for j in range(ws.len_y()):
                 for i in range(ws.len_x()):
-                    if i == 0 or i == ws.len_x() - 1 or j == 0 or j == ws.len_y() - 1 or k == 0 or k == ws.len_z() - 1: 
+                    if i == 0 or i == ws.len_x() - 1 or j == 0 or j == ws.len_y() - 1 or k == 0 or k == ws.len_z() - 1:
                         temp[i, j, k] = 0
         xyz = struct.pack("3i", ws.len_x(), ws.len_y(), ws.len_z())
         temp = temp.transpose(2,1,0)

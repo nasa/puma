@@ -3,7 +3,6 @@ import time
 
 class Timer:
     """ Wall-clock timer (time.perf_counter), started when created """
-    current = 0
 
     def __init__(self):
         self.current = time.perf_counter()

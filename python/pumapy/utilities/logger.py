@@ -14,15 +14,8 @@ _LOG_SEQ = itertools.count()
 
 
 class Colors:
-    HEADER = '\033[95m'
-    OKBLUE = '\033[94m'
-    OKCYAN = '\033[96m'
-    OKGREEN = '\033[92m'
     WARNING = '\033[93m'
-    FAIL = '\033[91m'
     ENDC = '\033[0m'
-    BOLD = '\033[1m'
-    UNDERLINE = '\033[4m'
 
 
 class Logger:
@@ -54,25 +47,8 @@ class Logger:
     def log_line(self, val):
         self.log += str(val) + "\n"
 
-    def log_item(self, val):
-        self.log += str(val) + " "
-
-    def new_line(self):
-        self.log += "\n"
-
-    def log_bool(self, var_name, val):
-        if val:
-            self.log_line(str(var_name) + ": True")
-        else:
-            self.log_line(str(var_name) + ": False")
-
     def log_value(self, var_name, val):
         self.log_line(str(var_name) + ": " + str(val))
-
-    @staticmethod
-    def print_error(error_text):
-        print(Colors.WARNING + "ERROR: " + error_text + Colors.ENDC)
-        raise Exception("pumapy ERROR: " + error_text)
 
     def write_log(self):
         if self.location == "":

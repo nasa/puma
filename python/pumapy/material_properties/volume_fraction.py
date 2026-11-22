@@ -6,7 +6,7 @@ def compute_volume_fraction(workspace, cutoff, display=True):
     """ Compute the volume fraction
 
         :param workspace: domain
-        :type workspace: pumapy.Workspace or np.ndarray
+        :type workspace: pumapy.Workspace or numpy.ndarray
         :param cutoff: to binarize domain
         :type cutoff: (int, int)
         :param display: print result

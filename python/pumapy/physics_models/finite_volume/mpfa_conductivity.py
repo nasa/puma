@@ -373,8 +373,8 @@ class AnisotropicConductivity(PropertySolver):
                     layer_V[0, 0] = 0.0
                 contrib = None
                 if i_cv == 0:
-                    # unit temperature jump across the x seam (the legacy
-                    # unit loading value)
+                    # unit temperature jump across the x seam (the unit drop
+                    # of the plate solve)
                     contrib = layer_V[:, :, slots_iw].sum(2) * (-1.0)
                 elif i_cv == self.len_x - 1:
                     contrib = layer_V[:, :, slots_ie].sum(2)
@@ -419,7 +419,7 @@ class AnisotropicConductivity(PropertySolver):
 
         if affine_p:
             # cell-center ramp with a unit drop across the periodic cell,
-            # matching the legacy plate parameterization
+            # the parameterization of the plate solve
             g = np.tile((np.arange(self.len_x) + 0.5) / self.len_x,
                         self.len_y * self.len_z)
             b = -(self.Amat @ g) - corr
@@ -500,7 +500,7 @@ class AnisotropicConductivity(PropertySolver):
                 for buf in east_bufs:
                     buf += e_int * (i_cv + i2_w + 1.5)
 
-            # Computing: stresses = Eu @ T + Ed
+            # Computing: fluxes = Eu @ T + Ed
             q_sw  = np.einsum('ijko,jko->ijk', self.Eu[0, :-1, :-1, self.inds_sw],  t_sw)  + self.Ed[0, :-1, :-1, self.inds_sw, 0]
             q_se  = np.einsum('ijko,jko->ijk', self.Eu[1, :-1, :-1, self.inds_se],  t_se)  + self.Ed[1, :-1, :-1, self.inds_se, 0]
             q_nw  = np.einsum('ijko,jko->ijk', self.Eu[0, 1:, :-1,  self.inds_nw],  t_nw)  + self.Ed[0, 1:, :-1,  self.inds_nw, 0]
@@ -510,7 +510,7 @@ class AnisotropicConductivity(PropertySolver):
             q_tnw = np.einsum('ijko,jko->ijk', self.Eu[0, 1:, 1:,   self.inds_tnw], t_tnw) + self.Ed[0, 1:, 1:,   self.inds_tnw, 0]
             q_tne = np.einsum('ijko,jko->ijk', self.Eu[1, 1:, 1:,   self.inds_tne], t_tne) + self.Ed[1, 1:, 1:,   self.inds_tne, 0]
 
-            # Summing stresses CV-wise
+            # Summing fluxes CV-wise
             self.q[i_cv, :, :, 0] = (q_se[0] + q_ne[0] + q_tse[0] + q_tne[0] + q_sw[0] + q_nw[0] + q_tsw[0] + q_tnw[0])
             self.q[i_cv, :, :, 1] = (q_nw[1] + q_ne[1] + q_tnw[1] + q_tne[1] + q_sw[1] + q_se[1] + q_tsw[1] + q_tse[1])
             self.q[i_cv, :, :, 2] = (q_tsw[2] + q_tse[2] + q_tnw[2] + q_tne[2] + q_sw[2] + q_se[2] + q_nw[2] + q_ne[2])
@@ -608,7 +608,7 @@ class AnisotropicConductivity(PropertySolver):
             else:
                 raise Exception("Invalid simulation direction, it can only be 'x', 'y', 'z', or '' for prescribed_bc.")
             if self.dirichlet_bc is not None:
-                print_warning(f"{self.direction} Direction specified, prescribed_bc ignored.")
+                print_warning("{} Direction specified, prescribed_bc ignored.".format(self.direction))
         else:
             if not isinstance(self.dirichlet_bc, AnisotropicConductivityBC):
                 raise Exception("prescribed_bc has to be a puma.AnisotropicConductivityBC.")
@@ -621,6 +621,6 @@ class AnisotropicConductivity(PropertySolver):
                 raise Exception("prescribed_bc has no set values: assign at least one face vertex temperature.")
 
         if self.tolerance > 1e-4:
-            print_warning(f"{self.tolerance} tolerance value is large. 1e-4 or smaller is recommended")
+            print_warning("{} tolerance value is large. 1e-4 or smaller is recommended".format(self.tolerance))
 
         self.side_bc = normalize_side_bc(self.side_bc)

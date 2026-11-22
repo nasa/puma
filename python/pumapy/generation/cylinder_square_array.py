@@ -16,7 +16,7 @@ def generate_cylinder_square_array(size, porosity, segmented=True):
             with grayscales 0-255 with threshold=128 for the circle diameter
         :type segmented: bool
         :return: array of circles, of shape (size, size, 1)
-        :rtype: Workspace
+        :rtype: pumapy.Workspace
 
         :Example:
 

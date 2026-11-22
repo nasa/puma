@@ -19,11 +19,11 @@ class MaterialPropertyMap:
                         for c in cutoff)
                 and 0 <= cutoff[0] <= cutoff[1] <= 65535):
             raise Exception("Cutoff has to be a tuple of two whole numbers (low, high) with "
-                            "0 <= low <= high <= 65535, got {}".format(cutoff))
+                            "0 <= low <= high <= 65535, got {}.".format(cutoff))
 
         for i in range(len(self._lowCutoffs)):
             if self._lowCutoffs[i] <= cutoff[1] and cutoff[0] <= self._highCutoffs[i]:
-                raise Exception("Invalid material range. The range overlaps an existing material range")
+                raise Exception("Invalid material range. The range overlaps an existing material range.")
 
     def error_check(self, cutoff, conductivity):
         """ Validate a new entry (called by the add methods) """
@@ -40,7 +40,7 @@ class MaterialPropertyMap:
             if conductivity < 0:
                 check = True
         if check:
-            raise Exception("Invalid conductivity. Must be positive")
+            raise Exception("Invalid conductivity. Must be >= 0.")
         return conductivity
 
     def _append_inputs(self, cutoff, conductivity):
@@ -69,9 +69,9 @@ class MaterialPropertyMap:
             :rtype: (int, int, float or tuple)
         """
         if i >= len(self._lowCutoffs):
-            raise Exception("Invalid index. Maximum size: " + str(self.get_size()))
+            raise Exception("Invalid index. Must be < {}, the number of materials.".format(self.get_size()))
         if i < 0:
-            raise Exception("Invalid index. Must be >= 0")
+            raise Exception("Invalid index. Must be >= 0.")
 
         return self._lowCutoffs[i], self._highCutoffs[i], self._properties[i]
 
@@ -101,9 +101,6 @@ class IsotropicConductivityMap(MaterialPropertyMap):
         >>> cond_map.add_material((0, 89), 0.0257)  # void
         >>> cond_map.add_material((90, 255), 12)  # solid
     """
-    def __init__(self):
-        super().__init__()
-
     def add_material(self, cutoff, conductivity):
         """ Add a material
 
@@ -114,7 +111,7 @@ class IsotropicConductivityMap(MaterialPropertyMap):
         """
         k = np.asarray(conductivity)
         if k.ndim != 0 or k.dtype.kind not in 'iuf':
-            raise Exception("Invalid conductivity. Must be a single real number, got {!r}".format(conductivity))
+            raise Exception("Invalid conductivity. Must be a single real number, got {!r}.".format(conductivity))
         conductivity = self.error_check(cutoff, conductivity)
         self._append_inputs(cutoff, conductivity)
 
@@ -132,9 +129,6 @@ class AnisotropicConductivityMap(MaterialPropertyMap):
         >>> cond_map.add_isotropic_material((0, 89), 0.0257)
         >>> cond_map.add_material_to_orient((90, 255), 12., 0.7)  # requires ws.orientation in this range
     """
-    def __init__(self):
-        super().__init__()
-
     def error_check(self, cutoff, conductivity):
         """ Validate a new entry (called by the add methods) """
         # Off-diagonal conductivities are legitimately negative (e.g. rotated
@@ -158,7 +152,7 @@ class AnisotropicConductivityMap(MaterialPropertyMap):
                                 "3x3 tensor (off-diagonal components may be negative).")
         else:
             if np.any(k < 0):
-                raise Exception("Invalid conductivity. Must be positive")
+                raise Exception("Invalid conductivity. Must be >= 0.")
         return conductivity
 
     def add_material(self, cutoff, kxx, kyy, kzz, kxy, kxz, kyz):
@@ -214,8 +208,8 @@ class AnisotropicConductivityMap(MaterialPropertyMap):
     def add_material_to_orient(self, cutoff, k_axial, k_radial):
         """ Add a transversely isotropic material aligned with the workspace orientation: k_axial along each
             voxel's orientation vector, k_radial across it. In this range the workspace orientation must hold
-            finite vectors with norms within [0.9, 1.1]; vectors that are not unit length are normalized in
-            place, with a warning.
+            finite vectors with norms within [0.9, 1.1]; vectors that are not unit length are normalized for the
+            solve (the workspace is not modified), with a warning.
 
             :param cutoff: inclusive range of workspace values (low, high) of this material
             :type cutoff: (int, int)
@@ -246,9 +240,6 @@ class ElasticityMap(MaterialPropertyMap):
         >>> elast_map.get_material(0)[2][15]  # C44 = 2G = E / (1 + nu)
         160.0
     """
-    def __init__(self):
-        super().__init__()
-
     def error_check(self, cutoff, elasticity):
         """ Validate a new entry (called by the add methods) """
         # Stiffness couplings are legitimately negative (rotated tensors,
@@ -429,8 +420,8 @@ class ElasticityMap(MaterialPropertyMap):
     def add_material_to_orient(self, cutoff, E_axial, E_radial, nu_poissrat_12, nu_poissrat_23, G12):
         """ Add a transversely isotropic material aligned with the workspace orientation (the axial direction
             1 along each voxel's orientation vector). In this range the workspace orientation must hold finite
-            vectors with norms within [0.9, 1.1]; vectors that are not unit length are normalized in place,
-            with a warning.
+            vectors with norms within [0.9, 1.1]; vectors that are not unit length are normalized for the solve
+            (the workspace is not modified), with a warning.
 
             :param cutoff: inclusive range of workspace values (low, high) of this material
             :type cutoff: (int, int)

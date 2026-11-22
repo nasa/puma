@@ -2,8 +2,6 @@ import numpy as np
 cimport numpy as np
 
 np.import_array()
-DTYPE = np.int32
-ctypedef np.int32_t DTYPE_t
 
 
 ctypedef int (*index_fn)(int, int) noexcept nogil
@@ -67,7 +65,7 @@ def create_T_ivs_cy(double [:,:,:] T, double [:] tf, int i_cv, int len_x, int le
                     np.ndarray t_sw, np.ndarray t_se, np.ndarray t_nw, np.ndarray t_ne,
                     np.ndarray t_tsw, np.ndarray t_tse, np.ndarray t_tnw, np.ndarray t_tne):
 
-    cdef int j_cv, k_cv, i2, j2, k2, i_bc, j_bc, k_bc, dim, counter
+    cdef int j_cv, k_cv, i2, j2, k2, i_bc, j_bc, k_bc, counter
 
     cdef index_fn index_at
     if side_bc == 'p':
@@ -101,18 +99,18 @@ def create_T_ivs_cy(double [:,:,:] T, double [:] tf, int i_cv, int len_x, int le
 def assign_prescribed_bc_cy(np.ndarray not_dir_x, np.ndarray not_dir_y, np.ndarray not_dir_z, np.ndarray Td,
                             np.ndarray dirichlet_bc_xfaces, np.ndarray dirichlet_bc_yfaces, np.ndarray dirichlet_bc_zfaces,
                             int len_x, int len_y, int len_z, int i_iv):
-    cdef int j_iv, k_iv, j_cv, k_cv, k2, k2_v, j2, j2_v, i2, i2_v, i_cv, counter_not_dir
+    cdef int j_iv, k_iv, j_cv, k_cv, k2_v, j2_v, i2_v, i_cv, counter_not_dir
 
     for j_iv in range(len_y + 1):
         for k_iv in range(len_z + 1):
 
             # gather IV properties cell by cell
             counter_not_dir = 0
-            for k2, k2_v in enumerate([-1, 0]):
+            for k2_v in (-1, 0):
                 k_cv = k_iv + k2_v
-                for j2, j2_v in enumerate([-1, 0]):
+                for j2_v in (-1, 0):
                     j_cv = j_iv + j2_v
-                    for i2, i2_v in enumerate([-1, 0]):
+                    for i2_v in (-1, 0):
                         i_cv = i_iv + i2_v
 
                         if i_cv == -1:

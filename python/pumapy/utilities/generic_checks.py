@@ -16,21 +16,10 @@ def size_check(size):
         raise Exception("Error, invalid size, must be > 0")
 
 
-def range_inc(var, var_range, var_name):
-    if var < var_range[0] or var > var_range[1]:
-        raise Exception("Error, invalid " + str(var_name) + ", must be between " + str(var_range[0]) + " and " + str(
-            var_range[1]) + ", inclusive")
-
-
 def range_exc(var, var_range, var_name):
     if var <= var_range[0] or var >= var_range[1]:
         raise Exception("Error, invalid " + str(var_name) + ", must be between " + str(var_range[0]) + " and " + str(
             var_range[1]) + ", exclusive")
-
-
-def greater_than_inc(var, lim, var_name):
-    if var < lim:
-        raise Exception("Error, invalid " + str(var_name) + ", must be greater than " + str(lim) + ", inclusive")
 
 
 def greater_than_exc(var, lim, var_name):
@@ -38,18 +27,8 @@ def greater_than_exc(var, lim, var_name):
         raise Exception("Error, invalid " + str(var_name) + ", must be greater than " + str(lim) + ", exclusive")
 
 
-def less_than_inc(var, lim, var_name):
-    if var > lim:
-        raise Exception("Error, invalid " + str(var_name) + ", must be less than " + str(lim) + ", inclusive")
-
-
-def less_than_exc(var, lim, var_name):
-    if var >= lim:
-        raise Exception("Error, invalid " + str(var_name) + ", must be less than " + str(lim) + ", exclusive")
-
-
 def normalize_side_bc(side_bc):
-    """ Canonicalise a side-boundary-condition string to 'p' or 's',
+    """ Canonicalize a side-boundary-condition string to 'p' or 's',
         raising on anything else.
     """
     side = side_bc.lower() if isinstance(side_bc, str) else None
@@ -75,18 +54,22 @@ def check_ws_cutoff(workspace, cutoff):
     if not isinstance(workspace, Workspace):
         raise Exception("Need to pass pumapy.Workspace.")
     if workspace.matrix.shape == (1, 1, 1):
-        raise Exception("Empty workspace")
+        raise Exception("Workspace is empty (a single voxel).")
     if len(cutoff) != 2:
         raise Exception("Cutoff should be of length 2. Ex: (128,255)")
     if min(cutoff[0], cutoff[1]) < 0:
-        raise Exception("Invalid cutoff. Must be positive")
+        raise Exception("Invalid cutoff. Must be >= 0.")
     if max(cutoff[0], cutoff[1]) > 65535:
         raise Exception("Invalid cutoff. Cannot exceed 65535 (uint16 max).")
     if cutoff[0] > cutoff[1]:
-        raise Exception("Invalid cutoff. cutoff[0] should be <= cutoff[1]")
+        raise Exception("Invalid cutoff. cutoff[0] should be <= cutoff[1].")
 
 
 def validate_and_normalize_orientation(workspace, low, high, err_msg):
+    """ Raise err_msg unless the orientation has the matrix shape and [low, high] holds voxels whose vectors have
+        lengths of 0.9 to 1.1 (a non-finite vector raises its own message). If any of these lengths is off 1 by
+        more than 1e-6, all the vectors of the range are normalized in place: the solvers pass their own copy.
+    """
     if workspace.orientation.shape[:3] != workspace.matrix.shape:
         raise Exception(err_msg)
     mask = (workspace.matrix >= low) & (workspace.matrix <= high)
@@ -100,7 +83,7 @@ def validate_and_normalize_orientation(workspace, low, high, err_msg):
     if norms.size == 0 or np.min(norms) < 0.9 or np.max(norms) > 1.1:
         raise Exception(err_msg)
     if not np.allclose(norms, 1.0, rtol=0.0, atol=1e-6):
-        print_warning("Orientation vectors not unit length; normalizing in-place.")
+        print_warning("Orientation vectors not unit length: normalized for the solve (the workspace is not modified).")
         workspace.orientation[mask] = orient_vecs / norms[:, np.newaxis]
 
 
@@ -142,12 +125,12 @@ def estimate_max_memory(material_property, workspace_shape, solver_type='iterati
         :param material_property: property to estimate, options:
             'anisotropic_conductivity', 'isotropic_conductivity', 'tortuosity', 'elasticity',
             'conductivity_fe', 'elasticity_fe', 'permeability'
-        :type material_property: string
+        :type material_property: str
         :param workspace_shape: size of the domain to compute
         :type workspace_shape: (int, int, int)
         :param solver_type: solver, options: 'cg', 'bicgstab', 'minres', 'gmres', 'direct'
             (any other value is sized like 'bicgstab')
-        :type solver_type: string
+        :type solver_type: str
         :param need_to_orient: domain with orientation (needed for anisotropic conductivity and elasticity)
         :type need_to_orient: bool
         :param mf: using matrix-free construction of the system (FE and isotropic FV methods)
@@ -164,7 +147,7 @@ def estimate_max_memory(material_property, workspace_shape, solver_type='iterati
                       'conductivity_fe', 'permeability']
 
     if material_property not in mat_properties:
-        raise Exception(f"material_property input can only be one of the following types: {mat_properties}")
+        raise Exception("material_property input can only be one of the following types: {}".format(mat_properties))
     if not (isinstance(workspace_shape, (tuple, list)) and len(workspace_shape) == 3
             and all(isinstance(s, numbers.Integral) and not isinstance(s, bool) and s > 0 for s in workspace_shape)):
         raise Exception("workspace_shape must be three positive integers, got {}".format(workspace_shape))
@@ -286,10 +269,13 @@ def estimate_max_memory(material_property, workspace_shape, solver_type='iterati
 def set_random_seed(seed):
     """ Set the seed of numpy's global random generator, used by the pumapy generators, to make results
         reproducible (generate_pitting draws from Python's random module instead: seed it with random.seed).
-        NB: if you want to generate the same material twice in the same process, you need to call it twice (see example)
+        To generate the same material twice in one process, set the seed again before the second call (see the
+        example).
 
         :param seed: random seed
         :type seed: int
+        :return: None
+        :rtype: None
 
         :Example:
 
