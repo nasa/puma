@@ -47,7 +47,7 @@ puma.compare_slices(ws, ws_mean, 'z', index=1)
 
 ws_erode = ws.copy()
 
-# the size refers to the side of the spherical kernel to be applied
+# the size is the radius of the spherical kernel (a ball of diameter 2 * size + 1)
 puma.filter_erode(ws_erode, cutoff=(90, 255), size=3)
 
 ws_binary = ws.copy()
@@ -59,7 +59,7 @@ puma.compare_slices(ws_binary, ws_erode, 'z', index=1)
 
 ws_dilate = ws.copy()
 
-# the size refers to the side of the spherical kernel to be applied
+# the size is the radius of the spherical kernel (a ball of diameter 2 * size + 1)
 puma.filter_dilate(ws_dilate, cutoff=(90, 255), size=3)
 
 ws_binary = ws.copy()
@@ -72,7 +72,7 @@ puma.compare_slices(ws_binary, ws_dilate, 'z', index=1)
 
 ws_opening = ws.copy()
 
-# the size refers to the side of the spherical kernel to be applied
+# the size is the radius of the spherical kernel (a ball of diameter 2 * size + 1)
 puma.filter_opening(ws_opening, cutoff=(90, 255), size=3)
 
 ws_binary = ws.copy()
@@ -85,7 +85,7 @@ puma.compare_slices(ws_binary, ws_opening, 'z', index=1)
 
 ws_closing = ws.copy()
 
-# the size refers to the side of the spherical kernel to be applied
+# the size is the radius of the spherical kernel (a ball of diameter 2 * size + 1)
 puma.filter_closing(ws_closing, cutoff=(90, 255), size=3)
 
 ws_binary = ws.copy()

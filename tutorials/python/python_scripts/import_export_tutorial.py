@@ -137,12 +137,13 @@ print("Voxel Length - manually changed: ", ws_tiff.voxel_length)
 
 # ### Other formats
 #
-# The surface of a material phase can be exported as a triangulated STL file, e.g. for CAD or meshing software:
+# The surface of a material phase can be exported as a triangulated STL file, e.g. for CAD or meshing software (the
+# vertices are in voxel units: voxel_length is not applied):
 
 puma.export_stl(os.path.join(export_path, "50_artfibers"), ws_tiff, cutoff=(128, 255))
 
 # In addition, export_for_chfem writes the input files of the chfem solver, and import_scalar_field_from_chfem,
 # import_vector_field_from_chfem and import_stress_field_from_chfem read its results back, while woven materials are
-# created with TexGen and imported with export_weave_vtu and import_weave_vtu (see the generation tutorial).
+# created with TexGen, exported with export_weave_vtu and imported with import_weave_vtu (see the generation tutorial).
 
 

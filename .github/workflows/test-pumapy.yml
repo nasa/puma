@@ -1,4 +1,4 @@
-name: ⚙️ Test pumapy
+name: Test pumapy
 
 on:
   push:
@@ -14,7 +14,7 @@ jobs:
         shell: bash -el {0}
     strategy:
       matrix:
-        os: [ubuntu-latest]  # macos-latest, windows-latest,
+        os: [ubuntu-latest]
         python-version: ['3.12']
 
     steps:
@@ -27,13 +27,12 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update && sudo apt-get install libgl1 -y
-          conda create -y --name puma -c conda-forge python=${{ matrix.python-version }} pip setuptools wheel "cython>=3.0.10" "numpy>=1.23" "scikit-image>=0.17" "scipy>=1.14" matplotlib "pyvista>=0.40" pytest gcc gxx
+          conda create -y --name puma -c conda-forge python=${{ matrix.python-version }} pip setuptools wheel "cython>=3.0.10" "numpy>=1.23" "scikit-image>=0.22" "scipy>=1.14" matplotlib "pyvista>=0.40" pytest gcc gxx
           conda activate puma
           python -m pip install --upgrade pip
           python -m pip install -e .
           python -c "import pumapy"
       - name: Test with pytest
-        working-directory: .
         env:
           OMP_NUM_THREADS: 1
           OPENBLAS_NUM_THREADS: 1

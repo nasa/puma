@@ -12,7 +12,7 @@ notebook = False  # when running locally, actually open pyvista window
 # In this tutorial we demonstrate how to compute the continuum tortuosity factors of a material based on its microstructure
 # and constituent properties. In this example, we compute the continuum tortuosity of FiberForm, a carbon fiber based material.
 #
-# Note: the rarified tortuosity factors are not available in pumapy, but are available in the PuMA C++ library.
+# Note: the rarefied tortuosity factors are not available in pumapy, but are available in the PuMA C++ library.
 #
 # Note: the sample size used in this example is very small, well below the size needed for a representative volume of the sample.
 

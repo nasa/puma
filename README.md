@@ -58,11 +58,11 @@ permeability solvers print an estimate of the extra peak memory they need before
 allocate it (it can also be queried beforehand by calling the `pumapy.estimate_max_memory`
 function), so a run can be sized before committing to it. As a reference, these are the
 estimated peak requirements of the main solvers on cubic domains, on top of the memory already
-used by the python process:
+used by the python process (1 GB = 1024<sup>3</sup> bytes here, as in the printed estimate):
 
 | Material property (solver) | 150<sup>3</sup> | 300<sup>3</sup> |
 |---|---:|---:|
-| Thermal/electrical conductivity, isotropic materials (FV) | 0.6 GB | 4.7 GB |
+| Thermal/electrical conductivity, isotropic materials (FV) | 0.5 GB | 4.1 GB |
 | Thermal/electrical conductivity, anisotropic materials (FV-MPFA) | 3.1 GB | 25 GB |
 | Thermal/electrical conductivity, any material (FE) | 1.1 GB | 8.9 GB |
 | Elasticity, any material (FV-MPSA) | 28 GB | 221 GB |
@@ -72,14 +72,14 @@ used by the python process:
 A few practical notes:
 - The isotropic conductivity, finite element and permeability rows use their default
   matrix-free mode. Assembling the sparse matrix instead (matrix_free=False, or a 'direct'
-  solve, which requires it) raises the requirement by up to about 28 times (e.g. 943 GB for
+  solve, which requires it) raises the requirement by up to about 28 times (e.g. 946 GB for
   permeability at 300<sup>3</sup>).
 - For large domains, the finite element solvers (method='fe', matrix-free by default) are the
   recommended low-memory choice for anisotropic or oriented conductivity and especially for
   elasticity. For isotropic conductivity, the default FV solver is already the leanest. Note
   that the finite element solvers only support periodic boundary conditions.
 - Depending on the solver, materials with a local orientation may increase the figures above
-  by up to 15 percent.
+  by up to about 16 percent.
 - Estimates for solver_type='direct' cover the matrix assembly only: the memory to factorize
   the matrix comes on top (measured 12-240 times larger than the assembly), so direct solves
   are only recommended for small domains.
@@ -206,7 +206,7 @@ k_eff, T, q = puma.compute_thermal_conductivity(ws, cond_map, 'x')
 ```
 
 You can follow the [jupyter notebook tutorials](https://github.com/nasa/puma/tree/main/tutorials), 
-which show the typical function usage for both PuMA C++ and `pumapy`. These can also be run directly in a browser through Binder.
+which show typical `pumapy` usage (the C++ examples are in `tutorials/cpp`). These can also be run directly in a browser through Binder.
 
 ## Citing PuMA
 If you use PuMA in your research, please use the following BibTeX entries to cite it:
@@ -242,7 +242,8 @@ and its numerical methods.
 This is a list of the common errors encountered during the setup and how to solve them:
 
 - If PuMA was partially installed but was interrupted, this can cause errors when trying to install the software. 
-  To fix this, first follow the instructions to uninstall puma, and then repeat the installation procedure
+  To fix this, first uninstall it (`./install/uninstaller.sh` for a build from source, which also removes the puma
+  environment; `conda remove -n puma --all` for the conda package), then repeat the installation procedure
 - If an error "make: Warning: File ... has modification time ... s in the future" is displayed, 
   then run "sudo apt install ntp" (or equivalent for your distribution)
 

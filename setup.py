@@ -14,7 +14,7 @@ class CleanCommand(Command):
     def finalize_options(self):
         pass
     def run(self):
-        os.system('rm -vrf build dist *.pyc *.tgz python/*.egg-info')
+        os.system('rm -vrf build dist python/*.egg-info')
 
 
 # add cython code to the pumapy extensions
@@ -54,7 +54,7 @@ setup(
     cmdclass={'clean': CleanCommand},
     install_requires=[  # TexGen also required, but it can be installed as add-on
         "numpy >=1.23",
-        "scikit-image >=0.17",  # in order to have marching_cubes in the API
+        "scikit-image >=0.22",  # filter_gaussian: older versions smooth an (X, Y, 3) volume as an RGB image
         "scipy >=1.14",
         "tifffile",
         "matplotlib",

@@ -45,7 +45,6 @@ weave.SetupLayers( 3, 4, NumBinderLayers)
 
 #set yarn dimensions: widths / heights
 weave.SetYYarnWidths(0.8)
-weave.SetYYarnWidths(0.8)
 weave.SetBinderYarnWidths(0.4)
 weave.SetBinderYarnHeights(0.1)
 

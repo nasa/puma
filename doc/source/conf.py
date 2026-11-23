@@ -3,7 +3,6 @@ import sys
 import glob
 import shutil
 import subprocess
-sys.path.insert(0, os.path.abspath('../..'))
 sys.path.insert(0, os.path.abspath('../../python'))
 
 # generated sources are rebuilt from scratch so files left by an older layout cannot be picked up
@@ -42,7 +41,6 @@ with open('../../python/pumapy/__init__.py', 'rb') as f:
 # ones.
 extensions = [
     'sphinx.ext.autodoc',
-    'sphinx.ext.autosummary',
     'sphinx.ext.mathjax',
     'sphinx.ext.viewcode',
     'nbsphinx',
@@ -65,9 +63,6 @@ myst_enable_extensions = [
 # avoid running the notebook's cells
 nbsphinx_execute = 'never'
 
-# Add any paths that contain templates here, relative to this directory.
-templates_path = ['_templates']
-
 # List of patterns, relative to source directory, that match files and
 # directories to ignore when looking for source files.
 # This pattern also affects html_static_path and html_extra_path.
@@ -76,11 +71,11 @@ exclude_patterns = ['_build', 'Thumbs.db', '.DS_Store', 'python_api/pumapy.rst',
                     'cpp_api', 'doxyoutput']
 
 from unittest import mock
-MOCK_MODULES = ['TexGen.Core', 'dolfin', 'matplotlib', 'pyvista', 
+MOCK_MODULES = ['TexGen.Core', 'matplotlib', 'pyvista',
                 'vtkmodules', 'vtkmodules.util', 'vtkmodules.util.numpy_support', 'vtkmodules.vtkIOXML', 'vtkmodules.vtkIOLegacy',
-                'skimage', 'skimage.transform', 'skimage.filters', 'skimage.morphology', 'skimage.segmentation', 'skimage.io',  
+                'skimage', 'skimage.transform', 'skimage.filters', 'skimage.morphology', 'skimage.segmentation',
                 'scipy', 'scipy.ndimage', 'scipy.sparse', 'scipy.sparse.linalg', 'scipy.sparse.csgraph',
-                'scipy.spatial', 'scipy.spatial.transform', 'scipy.optimize', 'tifffile',
+                'scipy.spatial', 'scipy.spatial.transform', 'tifffile',
                 # Cython kernels: internal, so the documentation needs no compiled extensions
                 'pumapy.generation.tpms_utils', 'pumapy.physics_models.finite_volume.isotropic_conductivity_utils',
                 'pumapy.physics_models.finite_volume.anisotropic_conductivity_utils',
@@ -96,17 +91,10 @@ for module_name in MOCK_MODULES:
 # a list of builtin themes.
 html_theme = 'sphinx_rtd_theme'
 
-# Add any paths that contain custom static files (such as style sheets) here,
-# relative to this directory. They are copied after the builtin static files,
-# so a file named "default.css" will overwrite the builtin "default.css".
-# html_static_path = ['_static']
 html_logo = "puma_logo.png"
 html_theme_options = {
     'logo_only': True,
 }
-
-# Tell sphinx what the primary language being documented is.
-primary_domain = 'py'
 
 # Tell sphinx what the pygments highlight language should be.
 highlight_language = 'python3'

@@ -13,7 +13,8 @@ notebook = False  # when running locally, actually open pyvista window
 # In this tutorial we demonstrate the use of the 3D Visualization capabilities in pumapy. The 3D visualization is based
 # on a coupling with Pyvista. Visualization can be performed on either raw tomography samples (each material phase is
 # composed of a range of grayscale values) or segmented images (each material phase is a single grayscale value). Pumapy
-# can currently produce volume, contour and orientation renderings. Examples of each visualization are shown below.
+# can currently produce volume, contour and orientation renderings. Volume and contour examples are shown below, and
+# the orientation tutorial shows orientation renderings.
 
 # Next we must either import or generate a material to visualize. Computational domains are stored in the workspace class.
 # Below we show an example of both importing and computationally generating a material:

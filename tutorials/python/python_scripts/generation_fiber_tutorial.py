@@ -22,7 +22,7 @@ radius = 8  # radius of the fibers to be generated, in voxels
 nFibers = None  # Can specify either the number of fibers or the porosity
 porosity = 0.8  # porosity of the overall structure
 length = 200 # Length of the fibers to be generated
-max_iter = 5  # optional (default=5, at least 3), fractional fiber insertions used to refine the porosity
+max_iter = 5  # optional (default=5, at least 3), the number of batches the first fiber estimate is spread over
 allow_intersect = True  # optional (default=True), allow intersection between the fibers: if equal to False, the function runs considerably more slowly because
                         # randomly proposed fibers are rejected if they intersect any other fiber - use with relatively high porosity for reasonable runtimes
 segmented = True  # assign unique IDs to each fiber (if set to False, range will be from 0-255)

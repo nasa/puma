@@ -1,13 +1,14 @@
 name: sphinx_rtd
 channels:
   - conda-forge
+# the build fails on any warning (.readthedocs.yml): each documentation tool stays below its next breaking release
 dependencies:
   - pip
-  - sphinx
-  - sphinx_rtd_theme
-  - nbsphinx
+  - sphinx >=9.1,<10
+  - sphinx_rtd_theme >=3.1,<4
+  - nbsphinx >=0.9.8,<0.10
   - ipython
   - numpy
   - pandoc
-  - myst-parser
+  - myst-parser >=5.1,<6
   - jinja2

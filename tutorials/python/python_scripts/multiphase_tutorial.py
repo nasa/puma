@@ -52,7 +52,7 @@ diameter = 20  # diameter of the spheres to be generated, in voxels
 porosity = 0.8  # porosity of the overall structure
 allow_intersections = True # flag on whether to allow intersections between spheres. 
 # Note: If allow_intersections is set to false, it will be significantly slower to generate,
-#.      and will usually require a fairly high porosity value to be generated
+#       and will usually require a fairly high porosity value to be generated
 
 ws_spheres = puma.generate_random_spheres(size, diameter, porosity, allow_intersections, segmented=False)
 ws_spheres.set_material_id((0, 127), 0)

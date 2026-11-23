@@ -67,7 +67,8 @@ print(ws[0, 0, 0])
 print(ws.matrix[0, 0, 0])
 
 # It is important to keep the first three dimensions (X,Y,Z) of the matrix and orientation class variables the same.
-# This is automatically enforced by using the class methods, but it is not when assigning them directly as in the last example.
+# The resize, rescale and rotate methods keep the two in sync; set_matrix, set_orientation, resize_new_matrix and
+# resize_new_orientation change only one of them, as does assigning them directly as in the last example.
 
 # Let's now import a tomography image directly into a workspace (PuMA comes with some example files that can be imported
 # using the path_to_example_file function as shown below):

@@ -25,12 +25,14 @@ ws_fiberform.voxel_length = 1.3e-6  # setting the voxel length in meters
 
 puma.plot_slices(ws_fiberform)
 
-# An unsegmented domain is recommended because the surface area relies on the marching cubes triangulation of the isosurface,
-# which is much more accurate for an unsegmented domain than a segmented domain.
+# An unsegmented domain is recommended because the surface area relies on the marching cubes triangulation of the
+# isosurface: when the original grayscale image has a clear interface, marching cubes can use those values to locate the
+# surface between voxel centers.
 # 
 # To calculate the surface area, we use the puma.compute_surface_area function: The function returns both the raw area
 # and the specific surface area. The specific surface area is the more often used quantity, and defines the surface area
-# divided by the volume of the domain, with units of 1/m.
+# divided by the volume spanned by the voxel centers, (len_x - 1) (len_y - 1) (len_z - 1) voxel_length^3, with units
+# of 1/m.
 
 cutoff = (90, 255)  # specifying the grayscale range of the phase of interest
 

@@ -22,8 +22,8 @@ segmented = True  # assign unique IDs to each sphere (if set to False, range wil
 ws_spheres = puma.generate_random_spheres(size, diameter, porosity, allow_intersections, segmented=segmented)
 
 # The material is now stored in the puma workspace, ws_spheres. Since segmented=True, the void space has a value of 0
-# and each sphere its own ID, from 1 to the number of spheres (with segmented=False, the domain holds grayscales
-# instead, with the void in [0,127] and the material in [128,255]).
+# and each sphere its own ID from 1 (not contiguous: some IDs do not appear in the domain). With segmented=False, the
+# domain holds grayscales instead, with the void in [0,127] and the material in [128,255].
 #
 # Next we will visualize the domain:
 
