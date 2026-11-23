@@ -40,6 +40,18 @@ class TestSegmentation(unittest.TestCase):
         np.testing.assert_equal(filled_ws[0:10, 5, 5], 0)
         np.testing.assert_equal(filled_ws[12:15, 12:15, 12:15], 2)
 
+    def test_fill_closed_pores_2d(self):
+        # the faces of an axis one voxel long are ignored: in a 2D image a pore is open when it reaches an edge
+        ws = puma.Workspace.from_shape_value((10, 10, 1), 1)
+        ws[0:3, 5, 0] = 0  # reaches the x = 0 edge
+        ws[5:8, 5:8, 0] = 0  # enclosed in the plane
+        filled_ws, pores = puma.fill_closed_pores(ws, (1, 1), fill_value=2, return_pores=True)
+
+        np.testing.assert_equal(pores[0:3, 5, 0], 1)
+        np.testing.assert_equal(pores[5:8, 5:8, 0], 2)
+        np.testing.assert_equal(filled_ws[0:3, 5, 0], 0)
+        np.testing.assert_equal(filled_ws[5:8, 5:8, 0], 2)
+
 
 if __name__ == '__main__':
     unittest.main()

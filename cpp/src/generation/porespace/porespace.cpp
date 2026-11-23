@@ -9,8 +9,6 @@ bool puma::identifyPoreSpace(Workspace *ws, puma::Matrix<long> *poreMatrix, puma
     return myPoreSpace.identify();
 }
 
-// Important note: This function assumes that the pore with the largest volume fraction is the only open pore.
-// All other pores will be filled in
 bool puma::fillClosedPores(Workspace *ws, puma::Cutoff voidRange, short filledValue, bool print, int numThreads){
 
     if(filledValue < -0.5) {
@@ -29,8 +27,21 @@ bool puma::fillClosedPores(Workspace *ws, puma::Cutoff voidRange, short filledVa
         return false;
     }
 
+    long X = ws->X(), Y = ws->Y(), Z = ws->Z();
+    std::vector<bool> open(poreMatrix.max() + 1, false);
+    for(long i = 0; i < X; i++) {
+        for(long j = 0; j < Y; j++) {
+            for(long k = 0; k < Z; k++) {
+                if((X > 1 && (i == 0 || i == X - 1)) || (Y > 1 && (j == 0 || j == Y - 1)) ||
+                   (Z > 1 && (k == 0 || k == Z - 1))) {
+                    open[poreMatrix(i,j,k)] = true;
+                }
+            }
+        }
+    }
+
     for(long i = 0; i < poreMatrix.size(); i++ ) {
-        if(poreMatrix.at(i) > 0 && poreMatrix.at(i) != 1) {
+        if(poreMatrix.at(i) > 0 && !open[poreMatrix.at(i)]) {
             ws->at(i) = filledValue;
         }
     }

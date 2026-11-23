@@ -133,7 +133,8 @@ bool puma::write3DTiff(Matrix<T> *matrix, const std::string& fileName, bool norm
         for (int y = 0; y < height && success; y++) {
             for(int i=0;i<width;i++) {
                 if(normalized) {
-                    row8[i] = high > low ? (uint8_t)(255 * ((double)matrix->operator ()(i,y,page) - low) / (high - low)) : 0;
+                    double scaled = high > low ? 255 * ((double)matrix->operator ()(i,y,page) - low) / (high - low) : 0;
+                    row8[i] = (uint8_t)std::nearbyint(scaled); // nearest level, ties to even
                 } else if(bitsPerSample == 8) {
                     row8[i] = (uint8_t)matrix->operator ()(i,y,page);
                 } else {

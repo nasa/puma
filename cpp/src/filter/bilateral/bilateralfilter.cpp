@@ -1,5 +1,7 @@
 #include "bilateralfilter.h"
 
+#include <cmath>
+
 
 bool puma::filter_Bilateral(puma::Workspace *work, int window_radius, double sigma_d, double sigma_r, int numThreads) {
 
@@ -136,7 +138,7 @@ short BilateralFilter::bilateralValue(long x, long y, long z) {
 
     bilateral = sum_I_times_w/sum_w;
 
-    return bilateral;
+    return (short)std::nearbyint(bilateral); // nearest gray level, ties to even
 }
 
 

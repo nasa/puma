@@ -176,7 +176,7 @@ public:
 
         double vF_2 = puma::compute_VolumeFraction(&grayWS,puma::Cutoff(90,255));
 
-        if(!assertEquals((double)0.20820775,vF_2, &result)) {
+        if(!assertEquals((double)0.210043125,vF_2, &result)) {
             return result;
         }
 

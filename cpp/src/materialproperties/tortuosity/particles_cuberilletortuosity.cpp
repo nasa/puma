@@ -35,7 +35,7 @@ TortuosityParticles::TortuosityParticles(puma::Workspace *segWS, int voidValue, 
     this->meanFreePath=meanFreePath;
     this->meanVelocity=meanVelocity;
     this->numThreads=numThreads;
-    this->randomSeed=randomSeed*10000+1;
+    this->randomSeed=randomSeed;
     this->totalLength=totalLength;
 
     X = (int)segWS->X();
@@ -253,10 +253,12 @@ void TortuosityParticles::computeMeanInterceptLength() {
 
 bool TortuosityParticles::generateWalkers(){
     walkers.resize(numParticles);
+    // the engine takes a 32-bit seed: unsigned arithmetic wraps where int would overflow
+    const uint32_t seed = (uint32_t)randomSeed*10000u + 1u;
     omp_set_num_threads(numThreads);
 #pragma omp parallel for
     for(int i=0;i<(int)walkers.size();i++){
-        walkers[i].engine.seed((i+1)*randomSeed);
+        walkers[i].engine.seed((uint32_t)(i+1)*seed);
 
         double val = -1;
         while(val != voidValue){ //making sure that the walker is placed within the voids
@@ -744,8 +746,8 @@ bool TortuosityParticles::errorCheck(std::string *errorMessage) {
         *errorMessage = "Invalid Total Length. Must be finite and >= 0";
         return false;
     }
-    if(randomSeed < 0 || randomSeed > UINT32_MAX) {
-        *errorMessage = "Invalid Mean Velocity. Must be > 0 and below UINT32_MAX";
+    if(randomSeed < 0) {
+        *errorMessage = "Invalid Random Seed. Must be >= 0";
         return false;
     }
 

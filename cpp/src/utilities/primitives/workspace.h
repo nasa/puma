@@ -115,7 +115,6 @@ namespace puma {
             matrix.resize(x,y,z,val);
             log->emptyLog();
             this->voxelLength = voxelLength;
-            myLogger = false;
             printer = new puma::Printer();
         }
 
@@ -124,7 +123,6 @@ namespace puma {
             matrix.resize(x,y,z,0);
             log->emptyLog();
             this->voxelLength = voxelLength;
-            myLogger = false;
             printer = new puma::Printer();
         }
 
@@ -133,7 +131,6 @@ namespace puma {
             matrix.resize(0,0,0,0);
             log->emptyLog();
             this->voxelLength = voxelLength;
-            myLogger = false;
             printer = new puma::Printer();
         }
 
@@ -142,7 +139,6 @@ namespace puma {
             matrix.resize(0,0,0,0);
             log->emptyLog();
             this->voxelLength = 1e-6;
-            myLogger = false;
             printer = new puma::Printer();
         }
 
@@ -151,7 +147,6 @@ namespace puma {
             matrix.copy(&other->matrix);
             log->emptyLog();
             this->voxelLength = 1e-6;
-            myLogger = false;
             printer = new puma::Printer();
         }
 
@@ -160,7 +155,6 @@ namespace puma {
             matrix.resize(shape.x,shape.y,shape.z,0);
             log->emptyLog();
             this->voxelLength = 1e-6;
-            myLogger = false;
             printer = new puma::Printer();
         }
 
@@ -169,7 +163,6 @@ namespace puma {
             matrix.resize(shape.x,shape.y,shape.z,0);
             log->emptyLog();
             this->voxelLength = voxelLength;
-            myLogger = false;
             printer = new puma::Printer();
         }
 
@@ -207,15 +200,20 @@ namespace puma {
             log->emptyLog(log_location);
         }
 
+        // the caller keeps ownership of print
         void setPrinter(puma::Printer *print) {
             std::cout << "Printer changed to user input" << std::endl;
+            if(print == printer) { return; }
+            if(myPrinter) { delete printer; }
             printer = print;
             myPrinter = false;
         }
 
         void newPrinter() {
             std::cout << "Printer returned to default" << std::endl;
-            printer = new puma::Printer();
+            puma::Printer *defaultPrinter = new puma::Printer();
+            if(myPrinter) { delete printer; }
+            printer = defaultPrinter;
             myPrinter = true;
         }
 

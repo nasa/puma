@@ -1,5 +1,7 @@
 #include "meanfilter3d.h"
 
+#include <cmath>
+
 
 bool puma::filter_Mean3D(Workspace *work, int window_radius, int numThreads) {
 
@@ -127,7 +129,7 @@ short MeanFilter3D::meanValue(long x, long y, long z) {
         }
     }
 
-    short mean = sum / count;
+    short mean = (short)std::nearbyint((double)sum / count); // nearest gray level, ties to even
 
     return mean;
 }

@@ -20,8 +20,9 @@ namespace puma {
     */
     bool identifyPoreSpace(Workspace *ws, puma::Matrix<long> *poreMatrix, puma::Cutoff voidRange, bool print = true, int numThreads = 0);
 
-    /*! Identify the porespace and fill closed porosity
-    \param ws the output filled workspace with IDs set as: 0 for void, 1 for solid, filledValue for added filler material
+    /*! Identify the porespace and fill the closed pores, the ones without a voxel on a domain face (the faces of an
+    axis one voxel long are ignored: in a 2D image a pore is open when it reaches an edge)
+    \param ws the workspace, modified in place: the voxels of the closed pores are set to filledValue
     \param voidRange the grayscale range to consider
     \param filledValue value to fill closed porosity with
     \param print whether to print progress, optional

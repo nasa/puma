@@ -51,7 +51,8 @@ def identify_porespace(workspace, solid_cutoff, connectivity=None):
 
 
 def fill_closed_pores(workspace, solid_cutoff, fill_value, return_pores=False):
-    """ Identify the porespace and fill the closed pores, the ones that do not reach any domain face
+    """ Identify the porespace and fill the closed pores, the ones that do not reach any domain face (the faces of
+        an axis one voxel long are ignored: in a 2D image a pore is open when it reaches an edge)
 
         :param workspace: domain
         :type workspace: pumapy.Workspace
@@ -82,8 +83,8 @@ def fill_closed_pores(workspace, solid_cutoff, fill_value, return_pores=False):
     pores = identify_porespace(workspace, solid_cutoff)
 
     # a pore is open when it reaches a domain face: the open ones become 1, the closed ones 2, 3, ... (largest first)
-    on_faces = np.concatenate([pores[[0, -1]].ravel(), pores[:, [0, -1]].ravel(), pores[:, :, [0, -1]].ravel()])
-    closed = np.setdiff1d(np.arange(1, pores.max() + 1), on_faces)
+    on_faces = [pores.take([0, -1], axis=axis).ravel() for axis in range(3) if pores.shape[axis] > 1]
+    closed = np.setdiff1d(np.arange(1, pores.max() + 1), np.concatenate(on_faces) if on_faces else [])
     labels = np.ones(pores.max() + 1, dtype=pores.dtype)
     labels[0] = 0
     labels[closed] = np.arange(2, closed.size + 2)

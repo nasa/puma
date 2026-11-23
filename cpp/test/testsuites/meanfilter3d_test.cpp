@@ -210,30 +210,30 @@ public:
 
         //the correct values of the mean filter, computed by hand
         puma::Workspace expected(5,5,1,1e-6,false);
-        expected.matrix(0,0,0) = 13;
+        expected.matrix(0,0,0) = 14;
         expected.matrix(1,0,0) = 11;
         expected.matrix(2,0,0) = 11;
         expected.matrix(3,0,0) = 13;
         expected.matrix(4,0,0) = 16;
-        expected.matrix(0,1,0) = 9;
+        expected.matrix(0,1,0) = 10;
         expected.matrix(1,1,0) = 8;
         expected.matrix(2,1,0) = 8;
         expected.matrix(3,1,0) = 10;
         expected.matrix(4,1,0) = 12;
-        expected.matrix(0,2,0) = 10;
+        expected.matrix(0,2,0) = 11;
         expected.matrix(1,2,0) = 9;
-        expected.matrix(2,2,0) = 7;
+        expected.matrix(2,2,0) = 8;
         expected.matrix(3,2,0) = 10;
         expected.matrix(4,2,0) = 12;
         expected.matrix(0,3,0) = 14;
-        expected.matrix(1,3,0) = 11;
-        expected.matrix(2,3,0) = 10;
-        expected.matrix(3,3,0) = 11;
+        expected.matrix(1,3,0) = 12;
+        expected.matrix(2,3,0) = 11;
+        expected.matrix(3,3,0) = 12;
         expected.matrix(4,3,0) = 14;
         expected.matrix(0,4,0) = 21;
-        expected.matrix(1,4,0) = 16;
+        expected.matrix(1,4,0) = 17;
         expected.matrix(2,4,0) = 14;
-        expected.matrix(3,4,0) = 15;
+        expected.matrix(3,4,0) = 16;
         expected.matrix(4,4,0) = 19;
 
         //in this case, the return should be true
@@ -292,30 +292,30 @@ public:
         //the correct values of the mean filter, computed by hand
         puma::Workspace expected(5,5,1,1e-6,false);
         expected.matrix(0,0,0) = 8;
-        expected.matrix(1,0,0) = 8;
-        expected.matrix(2,0,0) = 9;
-        expected.matrix(3,0,0) = 9;
+        expected.matrix(1,0,0) = 9;
+        expected.matrix(2,0,0) = 10;
+        expected.matrix(3,0,0) = 10;
         expected.matrix(4,0,0) = 10;
-        expected.matrix(0,1,0) = 9;
+        expected.matrix(0,1,0) = 10;
         expected.matrix(1,1,0) = 10;
         expected.matrix(2,1,0) = 11;
-        expected.matrix(3,1,0) = 10;
-        expected.matrix(4,1,0) = 10;
-        expected.matrix(0,2,0) = 11;
+        expected.matrix(3,1,0) = 11;
+        expected.matrix(4,1,0) = 11;
+        expected.matrix(0,2,0) = 12;
         expected.matrix(1,2,0) = 12;
         expected.matrix(2,2,0) = 13;
         expected.matrix(3,2,0) = 12;
         expected.matrix(4,2,0) = 12;
-        expected.matrix(0,3,0) = 11;
-        expected.matrix(1,3,0) = 11;
-        expected.matrix(2,3,0) = 12;
-        expected.matrix(3,3,0) = 11;
-        expected.matrix(4,3,0) = 11;
-        expected.matrix(0,4,0) = 11;
+        expected.matrix(0,3,0) = 12;
+        expected.matrix(1,3,0) = 12;
+        expected.matrix(2,3,0) = 13;
+        expected.matrix(3,3,0) = 12;
+        expected.matrix(4,3,0) = 12;
+        expected.matrix(0,4,0) = 12;
         expected.matrix(1,4,0) = 12;
-        expected.matrix(2,4,0) = 12;
-        expected.matrix(3,4,0) = 11;
-        expected.matrix(4,4,0) = 11;
+        expected.matrix(2,4,0) = 13;
+        expected.matrix(3,4,0) = 12;
+        expected.matrix(4,4,0) = 12;
 
         //in this case, the return should be true
         bool success = puma::filter_Mean3D(&actual,2);

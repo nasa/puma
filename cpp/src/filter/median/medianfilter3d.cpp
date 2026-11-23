@@ -1,6 +1,7 @@
 #include "medianfilter3d.h"
 
 #include <algorithm>
+#include <cmath>
 
 
 bool puma::filter_Median3D(Workspace *work, int window_radius, int numThreads) {
@@ -83,14 +84,14 @@ bool MedianFilter3D::filterHelper() {
 
 short MedianFilter3D::getMedian(std::vector<short> *values) {
 
-    //the middle value, or the mean of the two middle values for an even count
+    //the middle value, or the mean of the two middle values for an even count (nearest gray level, ties to even)
     long half = values->size() / 2;
     std::nth_element(values->begin(), values->begin() + half, values->end());
     double median = (*values)[half];
     if ((values->size() % 2) == 0) {
         median = (median + *std::max_element(values->begin(), values->begin() + half)) / 2.0;
     }
-    return (short)median;
+    return (short)std::nearbyint(median);
 }
 
 
