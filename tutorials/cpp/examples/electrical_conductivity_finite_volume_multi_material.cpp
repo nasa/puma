@@ -37,7 +37,7 @@ int main (int argc, char **argv){
     matCond[9] = 10;
 
 // Running simulation
-    puma::Vec3<double> sigma = puma::compute_FVElectricalConductivity(&segWS, &V, matCond,"periodic","bicgstab",'x',1e-3,10000,true);
+    puma::Vec3<double> sigma = puma::compute_FVElectricalConductivity(&segWS, &V, matCond,"periodic","bicgstab",'x',1e-6,10000,true);
 
     cout << endl << "Electrical Conductivity: " << endl;
     cout << "sigma_xx " << sigma.x << " sigma_xy " << sigma.y << " sigma_xz " << sigma.z << endl;

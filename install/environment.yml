@@ -11,6 +11,7 @@ dependencies:
   - tifffile
   - matplotlib 
   - pyvista>=0.40,<0.47
+  - libcxx<23.1.5  # macOS: newer builds lack symbols that VTK's jsoncpp 1.9.5 needs
 
   # puma cpp
   - fftw
@@ -19,7 +20,7 @@ dependencies:
   - cmake
 
   # puma gui
-  - qt
+  - qt>=5.15.4
 
   # texgen
   - swig
