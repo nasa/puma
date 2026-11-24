@@ -30,7 +30,7 @@ int main (int argc, char **argv){
     }
 
 // Running anisotropic conductivity solver
-    puma::Vec3<double> kx = compute_FVanisotropicThermalConductivity(&segWS, &T, &q, matCond, "empfa", "periodic", &prescribedBC,"bicgstab", 'x', 1e-8, 10000, false);
+    compute_FVanisotropicThermalConductivity(&segWS, &T, &q, matCond, "empfa", "periodic", &prescribedBC,"bicgstab", 'x', 1e-8, 10000, false);
 
 // Printing slice of the temperature field
     T.printSlice('z', 2, 12);

@@ -18,7 +18,7 @@ puma::Vec3<double> tz = compute_EJTortuosity(&grayWS, &Cz, puma::Cutoff(0,127), 
 
 cout << "tx: " << tx.x << ' ' << tx.y << ' ' << tx.z << endl;
 cout << "ty: " << ty.x << ' ' << ty.y << ' ' << ty.z << endl;
-cout << "tz: " << ty.x << ' ' << tz.y << ' ' << tz.z << endl;
+cout << "tz: " << tz.x << ' ' << tz.y << ' ' << tz.z << endl;
     
 return 0;
 

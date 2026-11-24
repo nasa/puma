@@ -24,7 +24,7 @@ int main (int argc, char **argv){
 // Initializing orientation matrix
     puma::MatVec3<double> dirs;
 
-// Computing orientation using Cay Casting (RC)
+// Computing orientation using Ray Casting (RC)
     puma::compute_orientationRC(&segWS, puma::Cutoff(1, 1), 15,5, &dirs, false);
 
 // Initializing orientation error matrix

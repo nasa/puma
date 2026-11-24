@@ -5,7 +5,7 @@ using namespace std;
 int main (int argc, char **argv){
     
     // isosurface
-    cout << endl << "Running the Marching Cubes on a grayscale FiberForm sample, with closed edges and factor of 2:"<< endl;
+    cout << endl << "Running the Marching Cubes on a grayscale FiberForm sample, with closed edges and factor of 1:"<< endl;
 
     puma::Workspace grayWS(1e-6, false);
     puma::import_3DTiff(&grayWS,puma::path_to_example_file("200_fiberform.tif"),0);
@@ -13,13 +13,13 @@ int main (int argc, char **argv){
     // 1. Computing the Triangles via the Marching Cubes Algorithm. Faster, but there can be small holes in the mesh. Good for visualizations, bad for simulations
     vector< puma::Triangle<float> > tris;
     puma::isosurface_MarchingCubes(&tris, &grayWS,puma::Cutoff(90,255), true,1,false,0);
-    cout << endl << "Number of triangles generated - Maching Cubes Regular: " << tris.size()<< endl;
+    cout << endl << "Number of triangles generated - Marching Cubes Regular: " << tris.size()<< endl;
     puma::export_STL(&tris,false,"out/triangles_mc.stl");
 
 
-    // 2. Computing the Triangles via the Lewiner Marching Cubes Algorithm. Slower, more triangles, but gaurantees topologically correct surface
+    // 2. Computing the Triangles via the Lewiner Marching Cubes Algorithm. Slower, more triangles, but guarantees topologically correct surface
     puma::isosurface_LewinerMarchingCubes(&tris, &grayWS,puma::Cutoff(90,255), true,1,false,0);
-    cout << endl << "Number of triangles generated - Maching Cubes Lewiner: " << tris.size()<< endl;
+    cout << endl << "Number of triangles generated - Marching Cubes Lewiner: " << tris.size()<< endl;
     puma::export_STL(&tris,false,"out/triangles_mc_lewiner.stl");
 
 

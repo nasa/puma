@@ -14,7 +14,6 @@ int main (int argc, char **argv){
     cout << "Before Median filter:"<< endl;
     grayWS.matrix.printRange(50,-1, 50, -1, 50,51);
 
-    //in this case, the return should be true since all values are valid
     puma::filter_Median3D(&grayWS,2);
 
     cout << endl << "After Median filter:"<< endl;
@@ -29,7 +28,6 @@ int main (int argc, char **argv){
     cout << "Before Mean filter:"<< endl;
     grayWS.matrix.printRange(50,-1, 50, -1, 50,51);
 
-    //in this case, the return should be true since all values are valid
     puma::filter_Mean3D(&grayWS,2);
 
     cout << endl << "After Mean filter:"<< endl;
@@ -44,7 +42,6 @@ int main (int argc, char **argv){
     cout << "Before Bilateral filter:"<< endl;
     grayWS.matrix.printRange(50,-1, 50, -1, 50,51);
 
-    //in this case, the return should be true since all values are valid
     puma::filter_Bilateral(&grayWS,2,2,50);
 
     cout << endl << "After Bilateral filter:"<< endl;
