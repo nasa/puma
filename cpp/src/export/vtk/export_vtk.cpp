@@ -635,8 +635,6 @@ bool Export_vtk_Workspace::logInput() {
     work->log->appendLogItem(", ");
     work->log->appendLogItem(work->matrix.Z());
     work->log->newLine();
-    work->log->appendLogItem("Header: ");
-    work->log->newLine();
     work->log->writeLog();
     return true;
 }

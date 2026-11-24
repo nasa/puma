@@ -71,6 +71,7 @@ bool Export_3DTiff_Workspace::logInput() {
     work->log->appendLogLine(" -- Inputs:");
     work->log->appendLogItem("File Name: ");
     work->log->appendLogItem(fileName);
+    work->log->newLine();
     work->log->appendLogItem("Domain Size: ");
     work->log->appendLogItem(work->matrix.X());
     work->log->appendLogItem(", ");

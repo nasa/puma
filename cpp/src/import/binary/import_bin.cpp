@@ -177,7 +177,7 @@ bool Import_bin_MatrixVec3::import() {
     std::string errorMessage;
     if( !errorCheck(&errorMessage) ) { //Error Check Failed
 
-        std::cout << "Error in Exportbin: " << errorMessage << std::endl;
+        std::cout << "Error in importbin: " << errorMessage << std::endl;
         return false;
     }
 

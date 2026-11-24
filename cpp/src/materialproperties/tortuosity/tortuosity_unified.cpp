@@ -35,8 +35,10 @@ puma::TortuosityUnifiedReturn puma::compute_TortuosityUnified_particle(puma::Wor
     double meanFreePath = poreDiameter_voxel * knudsenNumber;  // setting the mean free path such that the simulation is continuum
     double velocity = 500.; // Arbitrary since it's canceled out
 
-    std::cout << "Max mean pore diameter (voxels): " << poreDiameter_voxel << std::endl;
-    std::cout << "Continuum mean free path (voxels): " << meanFreePath << std::endl;
+    if (print) {
+        grayWS->printer->print(puma::StringBuilder() << "Max mean pore diameter (voxels): " << poreDiameter_voxel);
+        grayWS->printer->print(puma::StringBuilder() << "Continuum mean free path (voxels): " << meanFreePath);
+    }
 
     // First doing a continuum particle solve
     TortuosityParticles_Isosurface continuumSolver(grayWS,cutoff,numParticles,meanFreePath,velocity,randomSeed,totalLength,numThreads);
@@ -56,7 +58,7 @@ puma::TortuosityUnifiedReturn puma::compute_TortuosityUnified_particle(puma::Wor
     }
 
     double porosity = puma::compute_VolumeFraction(grayWS,cutoff, numThreads);
-    std::cout << "Porosity: " << porosity << std::endl;
+    if (print) { grayWS->printer->print(puma::StringBuilder() << "Porosity: " << porosity); }
 
     puma::TortuosityUnifiedReturn returnVals;
     returnVals.tortuosity = tortuosity;
@@ -93,7 +95,9 @@ puma::TortuosityUnifiedReturn puma::compute_TortuosityUnified(puma::Workspace *g
         return errorReturn();
     }
 
-    std::cout << tortuosityX << " " << tortuosityY << " " << tortuosityZ << std::endl;
+    if (print) {
+        grayWS->printer->print(puma::StringBuilder() << tortuosityX << " " << tortuosityY << " " << tortuosityZ);
+    }
 
     puma::Vec3<double> tortuosity(tortuosityX.x, tortuosityY.y, tortuosityZ.z);
 
@@ -107,7 +111,7 @@ puma::TortuosityUnifiedReturn puma::compute_TortuosityUnified(puma::Workspace *g
     }
 
     double porosity = puma::compute_VolumeFraction(grayWS,cutoff, numThreads);
-    std::cout << "Porosity: " << porosity << std::endl;
+    if (print) { grayWS->printer->print(puma::StringBuilder() << "Porosity: " << porosity); }
 
     puma::TortuosityUnifiedReturn returnVals;
     returnVals.tortuosity = tortuosity;

@@ -202,7 +202,6 @@ namespace puma {
 
         // the caller keeps ownership of print
         void setPrinter(puma::Printer *print) {
-            std::cout << "Printer changed to user input" << std::endl;
             if(print == printer) { return; }
             if(myPrinter) { delete printer; }
             printer = print;
@@ -210,7 +209,6 @@ namespace puma {
         }
 
         void newPrinter() {
-            std::cout << "Printer returned to default" << std::endl;
             puma::Printer *defaultPrinter = new puma::Printer();
             if(myPrinter) { delete printer; }
             printer = defaultPrinter;

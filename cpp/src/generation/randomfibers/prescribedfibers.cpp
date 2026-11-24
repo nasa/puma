@@ -70,7 +70,7 @@ bool Generate_PrescribedFibers::generate() {
 
     std::string errorMessage;
     if( !errorCheck(&errorMessage) ) { //Error Check Failed
-        std::cout << "Error in Weave Generation: " << errorMessage << std::endl;
+        std::cout << "Error in Prescribed Fiber Generation: " << errorMessage << std::endl;
         return false;
     }
 
@@ -111,9 +111,6 @@ bool Generate_PrescribedFibers::normalizeScale() {
         if(positions->at(i) > maxZ ) maxZ = positions->at(i);
     }
 
-    std::cout << "Min: " << minX << " " << minY << " " << minZ << std::endl;
-    std::cout << "Max: " << maxX << " " << maxY << " " << maxZ << std::endl;
-
     for(int i=0;i<size;i+=3){
         positions->at(i) -= minX;
         positions->at(i) *= scale;
@@ -130,26 +127,16 @@ bool Generate_PrescribedFibers::normalizeScale() {
     maxX=-1e10;
     maxY=-1e10;
     maxZ=-1e10;
-    minX=1e10;
-    minY=1e10;
-    minZ=1e10;
 
     for(int i=0;i<size;i+=3){
-        if(positions->at(i) < minX ) minX = positions->at(i);
         if(positions->at(i) > maxX ) maxX = positions->at(i);
     }
     for(int i=1;i<size;i+=3){
-        if(positions->at(i) < minY ) minY = positions->at(i);
         if(positions->at(i) > maxY ) maxY = positions->at(i);
     }
     for(int i=2;i<size;i+=3){
-        if(positions->at(i) < minZ ) minZ = positions->at(i);
         if(positions->at(i) > maxZ ) maxZ = positions->at(i);
     }
-
-    std::cout << "Min: " << minX << " " << minY << " " << minZ << std::endl;
-    std::cout << "Max: " << maxX << " " << maxY << " " << maxZ << std::endl;
-
 
     radius = radius * scale;
 
@@ -176,8 +163,6 @@ bool Generate_PrescribedFibers::fibersGenerationHelper() {
     int numFibers = positions->size()/6;
     int index=0;
 
-
-    int counter=0;
     for(int i=0;i<numFibers;i++) {
 
         puma::Vec3<double> startPos,endPos;
@@ -192,12 +177,7 @@ bool Generate_PrescribedFibers::fibersGenerationHelper() {
 
         fiber.setValues(radius,length,startPos,endPos);
         fiber.addFiberToDomain(work, dirMatrix);
-
-        counter++;
-
     }
-
-    std::cout << "count: " << counter << std::endl;
 
     return true;
 }

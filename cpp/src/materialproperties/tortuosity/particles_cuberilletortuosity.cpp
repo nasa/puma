@@ -133,18 +133,6 @@ void TortuosityParticles::computeDiffusionCoefficient() {
 }
 
 void TortuosityParticles::computeDiffusivity(){
-    double minX=1e10;
-    double maxX=-1e10;
-    for(auto & walker : walkers){
-        if(!walker.skip){
-            if(walker.xPos<minX) minX=walker.xPos;
-            if(walker.xPos>maxX) maxX=walker.xPos;
-        }
-    }
-
-    segWS->printer->print(puma::StringBuilder() << "minX: " << minX << "    maxX: " << maxX);
-    segWS->printer->print(puma::StringBuilder() << "Walker count: " << walkerCount << " out of " << walkers.size());
-
     meanFreePath*=segWS->voxelLength;
     Dp=meanVelocity*((meanFreePath* returnVals.meanInterceptLength)/(meanFreePath+ returnVals.meanInterceptLength))/3.0;
     if(c_temp==0){Dp=meanVelocity*meanFreePath/3.0;}//in the case that there are no wall collisions at all (usually empty box)

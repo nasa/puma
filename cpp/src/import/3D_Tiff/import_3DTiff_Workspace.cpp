@@ -88,6 +88,7 @@ bool Import_3DTiff_Workspace::logInput() {
     (*log).appendLogLine(" -- Inputs:");
     (*log).appendLogItem("File Name: ");
     (*log).appendLogItem(fileName);
+    (*log).newLine();
     (*log).appendLogItem("Domain Size: ");
     (*log).appendLogItem(X);
     (*log).appendLogItem(", ");
@@ -126,13 +127,13 @@ bool Import_3DTiff_Workspace::logOutput() {
 }
 
 bool Import_3DTiff_Workspace::errorCheck(std::string *errorMessage) {
-    if(xMin<0) { *errorMessage = "Invalid xMin. Must be > 0"; return false; }
+    if(xMin<0) { *errorMessage = "Invalid xMin. Must be >= 0"; return false; }
     if(xMin>xMax) { *errorMessage = "Invalid xMin&xMax. xMin must be <= xMax"; return false; }
     if(xMax>=X) { *errorMessage = "Invalid xMax. Must be < total domain size in X. (Because of c++ indexing, an xMax of X-1 is the full domain)"; return false; }
-    if(yMin<0) { *errorMessage = "Invalid yMin. Must be > 0"; return false; }
+    if(yMin<0) { *errorMessage = "Invalid yMin. Must be >= 0"; return false; }
     if(yMin>yMax) { *errorMessage = "Invalid yMin&yMax. yMin must be <= yMax"; return false; }
     if(yMax>=Y) { *errorMessage = "Invalid yMax. Must be < total domain size in Y. (Because of c++ indexing, an yMax of Y-1 is the full domain)"; return false; }
-    if(zMin<0) { *errorMessage = "Invalid zMin. Must be > 0"; return false; }
+    if(zMin<0) { *errorMessage = "Invalid zMin. Must be >= 0"; return false; }
     if(zMin>zMax) { *errorMessage = "Invalid zMin&zMax. zMin must be <= zMax"; return false; }
     if(zMax>=Z) { *errorMessage = "Invalid zMax. Must be < total domain size in Z. (Because of c++ indexing, an zMax of Z-1 is the full domain)"; return false; }
     if(numThreads<=0 || numThreads>1000) {

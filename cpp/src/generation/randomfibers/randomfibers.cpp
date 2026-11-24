@@ -256,8 +256,6 @@ bool Generate_RandomFibers::fibersGenerationHelper() {
 
 bool Generate_RandomFibers::bindFibers() {
 
-    std::cout << "New binder" << std::endl;
-
     puma::Matrix<short> idMap(input.xSize, input.ySize, input.zSize, 0); //used to store the ID of the neighboring fiber
     puma::Matrix<float> distanceMap(input.xSize, input.ySize, input.zSize, 0); //used to store the distance to that fiber
 
@@ -456,7 +454,7 @@ bool Generate_RandomFibers::errorCheck(std::string *errorMessage) {
     switch(input.fiberType) {
     case 1 :
         if(input.avgRadiusOfCurvature <= 0) {
-            (*errorMessage) = "Invalid avgRadiusOfCurvature. Must be >= 0.";
+            (*errorMessage) = "Invalid avgRadiusOfCurvature. Must be > 0.";
             return false;
         }
         if(input.avgRadiusOfCurvature - input.dRadiusOfCurvature < ( (input.avgLength + input.dLength) / 2 ) ) {
@@ -516,7 +514,7 @@ bool Generate_RandomFibers::errorCheck(std::string *errorMessage) {
         break;
     case 3 :
         if(input.avgRadiusOfCurvature <= 0) {
-            (*errorMessage) = "Invalid avgRadiusOfCurvature. Must be >= 0.";
+            (*errorMessage) = "Invalid avgRadiusOfCurvature. Must be > 0.";
             return false;
         }
         if(input.avgRadiusOfCurvature - input.dRadiusOfCurvature < ( (input.avgLength + input.dLength) / 2 ) ) {

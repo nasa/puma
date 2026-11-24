@@ -180,7 +180,7 @@ bool MeanFilter3D::errorCheck(std::string *errorMessage) {
     }
 
     if(window_radius <= 0) {
-        (*errorMessage).append("Invalid window radius, must be >= 0\n");
+        (*errorMessage).append("Invalid window radius, must be > 0\n");
         returnBool = false;
     }
     else if(window_radius > work->size()) {

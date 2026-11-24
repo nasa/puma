@@ -106,8 +106,6 @@ std::pair <double, double> puma::compute_orientationComparison(Workspace *ws, pu
             }
         }
         MeanSD.second = sqrt(MeanSD.second/(double)solidCount); // Computing Standard Deviation (SD)
-
-        std::cout << "Mean: " << MeanSD.first << " SD: " << MeanSD.second << std::endl;
     } else {
         std::cout << "Orientation Comparison Error: No voxel to compare" << std::endl;
         return std::pair <double, double>{-1.,-1.};

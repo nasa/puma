@@ -49,11 +49,6 @@ puma::Vec3<double> FV_Tortuosity::compute() {
     puma::Matrix<double> kMatrix(segWS->X(),segWS->Y(),segWS->Z());
     FV_Diffusion::computeKMatrix(segWS,matCond,&kMatrix,numThreads);
 
-
-    segWS->printer->print(puma::StringBuilder() << kMatrix.average() <<  "  -- Min: " << kMatrix.min() << "  --Max: " << kMatrix.max() );
-
-    segWS->printer->print(puma::StringBuilder() << sideBC << " " << solverType << " " << dir << " " << solverTol << " " );
-
     FV_Diffusion solver(T,&kMatrix,sideBC,solverType,dir,solverTol,solverMaxIt,print,segWS->printer,numThreads);
     Tortuosity = solver.compute_DiffusionCoefficient();
     if(Tortuosity.x == -1 && Tortuosity.y == -1 && Tortuosity.z == -1) { // the solve failed
@@ -75,7 +70,7 @@ puma::Vec3<double> FV_Tortuosity::compute() {
 bool FV_Tortuosity::logInput() {
     puma::Logger *logger = segWS->log;
 
-    logger->appendLogSection("Compute Conductivity");
+    logger->appendLogSection("Compute Tortuosity");
     logger->appendLogLine(" -- Inputs:");
     logger->appendLogItem("interior Size: ");
 
@@ -97,7 +92,7 @@ bool FV_Tortuosity::logOutput() {
     puma::Logger *logger = segWS->log;
 
     logger->appendLogLine(" -- Output:");
-    logger->appendLogItem("Conductivity: ");
+    logger->appendLogItem("Tortuosity: ");
     logger->appendLogItem(Tortuosity.x);
     logger->appendLogItem(",");
     logger->appendLogItem(Tortuosity.y);

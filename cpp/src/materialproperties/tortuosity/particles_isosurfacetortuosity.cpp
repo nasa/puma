@@ -230,17 +230,10 @@ void TortuosityParticles_Isosurface::computeDiffusionCoefficient() {
 }
 
 void TortuosityParticles_Isosurface::computeDiffusivity(){
-    double minX=1e10;
-    double maxX=-1e10;
-    for(auto & walker : walkers){
-        if(!walker.skip){
-            if(walker.xPos<minX) minX=walker.xPos;
-            if(walker.xPos>maxX) maxX=walker.xPos;
-        }
+    if(walkerCount < (int)walkers.size()) {
+        grayWS->printer->print(puma::StringBuilder() << "Warning: " << walkers.size() - walkerCount << " out of "
+                               << walkers.size() << " walkers skipped");
     }
-
-    grayWS->printer->print(puma::StringBuilder() << "minX: " << minX << "    maxX: " << maxX);
-    grayWS->printer->print(puma::StringBuilder() << "Walker count: " << walkerCount << " out of " << walkers.size());
 
     meanFreePath*=grayWS->voxelLength;
     Dp=meanVelocity*((meanFreePath * returnVals.meanInterceptLength)/(meanFreePath + returnVals.meanInterceptLength))/3.0;

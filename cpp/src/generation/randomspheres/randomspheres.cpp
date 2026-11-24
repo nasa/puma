@@ -156,8 +156,6 @@ bool Generate_RandomSpheres::fibersGenerationHelper() {
             porosity = puma::compute_VolumeFraction(sphereWS,puma::Cutoff(0,127));
             numSpheresLeft=approximateNumSpheres(porosity);
             localSpheresGenerated = 0;
-            std::cout << "spheres left: " << numSpheresLeft << std::endl;
-            std::cout << "Porosity: " << porosity << std::endl;
         }
     }
     if(input.print) { std::cout << "  ---  Porosity: " << porosity << std::endl; }

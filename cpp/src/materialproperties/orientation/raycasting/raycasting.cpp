@@ -470,7 +470,7 @@ double RayCasting::grayAt(const puma::Vec3<int>& vox){
 bool RayCasting::logInput() {
     puma::Logger *logger = segWS->log;
 
-    logger->appendLogSection("Compute Orientation using Structure Tensor");
+    logger->appendLogSection("Compute Orientation using Ray Casting");
     logger->appendLogLine(" -- Inputs:");
     logger->appendLogItem("interior Size: ");
 
@@ -485,7 +485,7 @@ bool RayCasting::logInput() {
     logger->appendLogItem("Ray angle separation: ");
     logger->appendLogItem("Initial angle: ");
     logger->appendLogItem(initAccuracy);
-    logger->appendLogItem("Refinement angle: ");
+    logger->appendLogItem(", Refinement angle: ");
     logger->appendLogItem(degreeAccuracy);
     logger->newLine();
     logger->writeLog();

@@ -202,7 +202,11 @@ bool PoreSpace::logInput() {
     (*log).newLine();
     (*log).appendLogLine(" -- Inputs:");
     (*log).appendLogItem("Workspace size: ");
-
+    (*log).appendLogItem(ws->X());
+    (*log).appendLogItem(", ");
+    (*log).appendLogItem(ws->Y());
+    (*log).appendLogItem(", ");
+    (*log).appendLogItem(ws->Z());
     (*log).newLine();
 
     (*log).writeLog();

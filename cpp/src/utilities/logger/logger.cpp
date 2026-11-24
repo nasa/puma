@@ -45,8 +45,6 @@ bool puma::Logger::generateRunFolder(std::string folder_location) {
         while(PString::ends_with(folder_location,"/")){
             folder_location.pop_back();
         }
-        std::cout << folder_location << std::endl;
-
 
         folderName = folder_location;
         generateFileName();
