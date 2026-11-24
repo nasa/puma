@@ -15,7 +15,7 @@ namespace puma {
 //! computes Electrical conductivity from a grayscale workspace using the finite volume method.
 /*!
  * \param grayWS a grayscale workspace containing the domain.
- * \param T a pointer to a puma matrix to store the resulting temperature field.
+ * \param T a pointer to a puma matrix to store the resulting electric potential field.
  * \param matCond the electrical conductivity of each material, keyed by the highest gray value of its range; the ranges start at 0 and must cover every gray value of grayWS.
  * \param sideBC a string specifying the boundary conditions on the sides of the domain (should be 'periodic' or 'symmetric').
  * \param solverType a string specifying the iterative solver used in the simulation (should be 'conjugateGradient' or 'bicgstab').
@@ -44,7 +44,7 @@ public:
     //! A constructor which takes in the parameters used in calculating Electrical conductivity from the finite volume method.
     /*!
      * \param segWS a segmented workspace containing the domain.
-     * \param T a pointer to a puma matrix to store the resulting temperature field.
+     * \param T a pointer to a puma matrix to store the resulting electric potential field.
      * \param matCond a map containing the ID's for each material and their corresponding Electrical conductivities.
      * \param sideBC a string specifying the boundary conditions on the sides of the domain (should be 'periodic' or 'symmetric').
      * \param solverType a string specifying the iterative solver used in the simulation (should be 'conjugateGradient' or 'bicgstab').
@@ -70,7 +70,7 @@ private:
     //! A pointer to a segmented workspace containing the domain.
     puma::Workspace *segWS;
 
-    //! A pointer to a puma matrix to store the resulting temperature field.
+    //! A pointer to a puma matrix to store the resulting electric potential field.
     puma::Matrix<double> *T;
 
     //! A map containing the ID's for each material and their corresponding electrical conductivities.
@@ -82,7 +82,7 @@ private:
     //! Specifies the iterative solver used in the simulation (should be 'conjugateGradient' or 'bicgstab').
     std::string solverType;
 
-    //! Specifies the direction in of the applied temperature drop.
+    //! Specifies the direction in of the applied voltage drop.
     char dir;
 
     //! The convergence criterion for the iterative solver used.

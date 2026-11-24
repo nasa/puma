@@ -206,7 +206,7 @@ bool CurvedCircleFiber::addHollowFiberToDomain(puma::Workspace *work, puma::MatV
                     if(gray > 32767) gray=255;
 
                     if(id==-1) {
-                        if (gray < work->matrix(i2, j2, k2)) { // only modify the value at (i2,j2,k2) if the new value is higher than the previous value that was stored there
+                        if (gray < work->matrix(i2, j2, k2)) { // only modify the value at (i2,j2,k2) if the new value is lower than the previous value that was stored there
                             work->matrix(i2, j2, k2) = (short) gray;
                         }
                     }
@@ -372,10 +372,10 @@ double CurvedCircleFiber::pointSegment_Curved_Fiber( puma::Vec3<double> &voxel_p
 
     *outside_normal = false;
 
-    //vector v = s2 to s1;
+    //vector v = s2 - s1;
     puma::Vec3<double> v = point_2 - point_1;
 
-    //vector w = p to s1;
+    //vector w = p - s1;
     puma::Vec3<double> w = voxel_point - point_1;
 
     double c1 = v.dot(w);
@@ -392,7 +392,6 @@ double CurvedCircleFiber::pointSegment_Curved_Fiber( puma::Vec3<double> &voxel_p
 
     double b = c1 / c2;
 
-    //    Point Pb = S.P0 + b * v;
     puma::Vec3<double> p_b = point_1 + v*(b);
 
     double distance = sqrt((voxel_point.x-p_b.x)*(voxel_point.x-p_b.x)+(voxel_point.y-p_b.y)*(voxel_point.y-p_b.y)+(voxel_point.z-p_b.z)*(voxel_point.z-p_b.z));

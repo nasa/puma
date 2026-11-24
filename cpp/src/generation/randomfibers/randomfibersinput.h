@@ -21,7 +21,8 @@
  * input.straightCircle(*Insert parameters*);
  * puma::generateRandomFibers(&ws,input);
  *
- * After which the fibers will be stored in the workspace ws with id 1.
+ * After which the fibers will be stored in the workspace ws as grayscale values (128 to 255 inside a fiber; with a
+ * binder, see addBinder). The overloads that take a value val store the fibers as val instead.
  *
  */
 

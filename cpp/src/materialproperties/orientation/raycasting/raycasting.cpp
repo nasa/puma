@@ -1,7 +1,7 @@
 #include "raycasting.h"
 
 
-////// PARTICLE METHOD //////
+////// RAY CASTING METHOD //////
 
 // Functions to find longest direction for EVERY solid voxel
 

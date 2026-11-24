@@ -42,7 +42,7 @@ private:
     //! A pointer to a segmented workspace containing the domain.
     puma::Workspace *segWS;
 
-    //! A pointer to a puma matrix to store the resulting temperature field.
+    //! A pointer to a puma matrix to store the resulting flux direction field.
     puma::MatVec3<double> *qDirs;
 
     //! The convergence criterion for the iterative solver used.

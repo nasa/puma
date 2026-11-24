@@ -138,7 +138,7 @@ private:
     //! A vector of doubles containing the elements of BJ multiplied by negative one.
     std::vector<double> BJNegative;
 
-    //! A vector of doubles containing the elements of BI multiplied by negative one.
+    //! A vector of doubles containing the elements of BK multiplied by negative one.
     std::vector<double> BKNegative;
 
     //! A vector of doubles representing the forcing vector (right-hand side) for the jump equations.
@@ -147,13 +147,13 @@ private:
     //! A vector of doubles representing a Poisson equation in Fourier space.
     std::vector<double> PDM;
 
-    //! A vector of doubles containing indices used to iterate through columns of the Psi matrix or rows of the D matrix.
+    //! A vector of longs containing indices used to iterate through columns of the Psi matrix or rows of the D matrix.
     std::vector<long> PsiColDRowInds;
 
-    //! A vector of doubles containing indices used to iterate through rows of the Psi matrix.
+    //! A vector of longs containing indices used to iterate through rows of the Psi matrix.
     std::vector<long> PsiRowInds;
 
-    //! A vector of doubles containing indices used to iterate through columns of the D matrix.
+    //! A vector of longs containing indices used to iterate through columns of the D matrix.
     std::vector<long> DColInds;
 
     //! A vector containing coefficients used with the D matrix.
@@ -189,7 +189,7 @@ private:
 
     //! Finds the cells preceding and following each interface and stores their indices in vectors.
     /*!
-     * \sa IndexXInterfacesBack, IndexXInterfacesFront, IndexYInterfacesBack, IndexYInterfacesFront, IndexZInterfacesBack, IndexZInterfacesFront
+     * \sa indexXInterfacesBack, indexXInterfacesFront, indexYInterfacesBack, indexYInterfacesFront, indexZInterfacesBack, indexZInterfacesFront
      */
     void findInterfaceFrontsAndBacks();
 

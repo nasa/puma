@@ -12,6 +12,8 @@ namespace puma {
 Error is between 0 - 90 degrees.
 Set error to 100 if NaN inside dirs is found.
 Set error to 200 if NaN inside tangents is found.
+Set error to 300 if a dirs vector is not a unit vector (magnitude outside 0.9999 - 1.0001).
+Set error to 400 if a tangents vector is not a unit vector.
 Note that these voxels are not considered when computing the Mean angular difference and Standard Deviation (SD)
 \param ws the input workspace to serve as a mask according to the cutoff
 \param dirs first orientation field

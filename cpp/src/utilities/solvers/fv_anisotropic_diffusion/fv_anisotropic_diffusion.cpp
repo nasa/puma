@@ -98,7 +98,7 @@ puma::Vec3<double> FV_anisotropic_Diffusion::compute_DiffusionCoefficient()
     initializeLinearProfile();
     computeEMatrix();
 
-    FV_anisotropic_AMatrix A(&E_Matrix,&flux_Matrix,startend,sideBC,numThreads); // boundaries
+    FV_anisotropic_AMatrix A(&E_Matrix,&flux_Matrix,startend,sideBC,numThreads);
     if(!runIterativeSolver(&A)) {
         return puma::Vec3<double>(-1,-1,-1);
     }
@@ -121,7 +121,7 @@ puma::Vec3<double> FV_anisotropic_Diffusion::compute_DiffusionCoefficient()
  *      that the residual isn't computed for the first and last plane (because they have fixed
  *      temperatures). A linear temperature profile is initialized, with 0 at 0 and 1 at the end of the dimension
  * Inputs: None
- * Outputs: Initial temperature field and residual indices are set.length
+ * Outputs: Initial temperature field and residual indices are set.
  */
 bool FV_anisotropic_Diffusion::initializeLinearProfile() {
 
@@ -549,10 +549,10 @@ bool FV_anisotropic_Diffusion::computeLengthFluxes(puma::Vec3<double> *fluxes, p
 
 
 /*
- * Description: Applies the correct boundary condition (periodic or symmetric) on the imported indices and returns the matrix index.
+ * Description: Applies the side boundary condition (periodic or symmetric) to an index along one axis.
  *      This function should be split into two functions, so that the if isn't being called every time, which isn't optimal.
- * Inputs: i,j,k - indices for the 3D matrix
- * Outputs: Matrix index for the imposed boundary conditions
+ * Inputs: index - index along the axis, from -1 to size; size - number of cells along the axis
+ * Outputs: the index inside the domain for the imposed boundary condition
  */
 long FV_anisotropic_Diffusion::indexAt(long index, long size) {
 

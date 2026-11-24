@@ -4,7 +4,7 @@
 #include "operation.h"
 
 
-//! A base class from which the classes for generating geometries
+//! A base class for the classes that generate geometries
 class Generate : Operation
 {
 public:

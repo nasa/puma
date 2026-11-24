@@ -73,7 +73,7 @@ private:
     //! A pointer to a puma matrix to store the resulting temperature field.
     puma::Matrix<double> *T;
 
-    //! A map containing the ID's for each material and their corresponding electrical conductivities.
+    //! A map containing the ID's for each material and their corresponding thermal conductivities.
     std::map<int, double> matCond;
 
     //! Specifies the boundary conditions on the sides of the domain (should be 'periodic' or 'symmetric').

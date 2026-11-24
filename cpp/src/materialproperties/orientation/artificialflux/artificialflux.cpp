@@ -92,7 +92,7 @@ bool ArtificialFlux::compute() {
                         qDirs->at(i,j,k).x = qDirs->at(i,j,k).x/magn;
                         qDirs->at(i,j,k).y = qDirs->at(i,j,k).y/magn;
                         qDirs->at(i,j,k).z = qDirs->at(i,j,k).z/magn;
-                    } else { // pick random direction
+                    } else { // fall back to the z-directed solve's flux; if it is zero too, the direction is NaN
                         qDirs->at(i,j,k) = qDirs_tmp.at(i,j,k).norm();
                     }
                 }

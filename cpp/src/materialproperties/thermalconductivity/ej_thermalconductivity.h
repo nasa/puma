@@ -68,10 +68,10 @@ private:
     //! A pointer to a puma matrix to store the resulting temperature field.
     puma::Matrix<double> *T;
 
-    //! A map containing the ID's for each material and their corresponding electrical conductivities.
+    //! A map containing the ID's for each material and their corresponding thermal conductivities.
     std::map<int, double> matCond;
 
-    //! Specifies the direction in of the applied voltage drop.
+    //! Specifies the direction in of the applied temperature drop.
     char dir;
 
     //! The convergence criterion for the iterative solver used.

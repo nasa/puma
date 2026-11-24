@@ -363,7 +363,7 @@ bool FV_anisotropic_ThermalConductivity::errorCheck(std::string *errorMessage) {
         return false;
     }
 
-    // Boundary conditions check
+    // Method check
     if (method == "mpfa" || method == "MPFA" || method == "m") {
         method = "m";
     }

@@ -16,7 +16,7 @@ namespace puma {
 //! computes Electrical conductivity from a grayscale workspace using the explicit jump method.
 /*!
  * \param grayWS a grayscale workspace containing the domain.
- * \param T a pointer to a puma matrix to store the resulting temperature field.
+ * \param T a pointer to a puma matrix to store the resulting electric potential field.
  * \param matCond the electrical conductivity of each material, keyed by the highest gray value of its range; the ranges start at 0 and must cover every gray value of grayWS.
  * \param dir a char specifying which direction to run the simulation in (should be 'x', 'y', or 'z').
  * \param solverTol a double specifying the convergence criterion for the iterative solver used.
@@ -41,7 +41,7 @@ public:
     //! A constructor which takes in the parameters used in calculating Electrical conductivity from the explicit jump method.
     /*!
      * \param segWS a segmented workspace containing the domain.
-     * \param T a pointer to a puma matrix to store the resulting temperature field.
+     * \param T a pointer to a puma matrix to store the resulting electric potential field.
      * \param matCond a map containing the ID's for each material and their corresponding Electrical conductivities.
      * \param dir a char specifying which direction to run the simulation in (should be 'x', 'y', or 'z').
      * \param solverTol a double specifying the convergence criterion for the iterative solver used.
@@ -65,7 +65,7 @@ private:
     //! A pointer to a segmented workspace containing the domain.
     puma::Workspace *segWS;
 
-    //! A pointer to a puma matrix to store the resulting temperature field.
+    //! A pointer to a puma matrix to store the resulting electric potential field.
     puma::Matrix<double> *T;
 
     //! A map containing the ID's for each material and their corresponding electrical conductivities.

@@ -16,8 +16,7 @@ namespace puma {
 /*!
  * \param grayWS a grayscale workspace containing the domain.
  * \param C a pointer to a puma matrix to store the resulting Concentration field.
- * \param lowVoid is the lowest grayscale value in the void phase.
- * \param highVoid is the lowest grayscale value in the void phase.
+ * \param cutoff the grayscale range (low, high) of the void phase.
  * \param dir a char specifying which direction to run the simulation in (should be 'x', 'y', or 'z').
  * \param solverTol a double specifying the convergence criterion for the iterative solver used.
  * \param solverMaxIt an integer specifying the maximum number of iterations the solver may execute before exiting.
@@ -42,7 +41,7 @@ public:
     /*!
      * \param segWS a segmented workspace containing the domain.
      * \param C a pointer to a puma matrix to store the resulting Concentration field.
-     * \param voidLabel is an int which specified the void phase in the Segmented Workspace (usually 1; every other label is solid).
+     * \param voidSpace is an int which specifies the void phase in the Segmented Workspace (usually 1; every other label is solid).
      * \param dir a char specifying which direction to run the simulation in (should be 'x', 'y', or 'z').
      * \param solverTol a double specifying the convergence criterion for the iterative solver used.
      * \param solverMaxIt an integer specifying the maximum number of iterations the solver may execute before exiting.
@@ -64,7 +63,7 @@ private:
     //! A pointer to a segmented workspace containing the domain.
     puma::Workspace *segWS;
 
-    //! A pointer to a puma matrix to store the resulting temperature field.
+    //! A pointer to a puma matrix to store the resulting concentration field.
     puma::Matrix<double> *T;
 
     //! The segmented workspace value for the void region
@@ -72,7 +71,7 @@ private:
 
 
 
-    //! Specifies the direction in of the applied voltage drop.
+    //! Specifies the direction in of the applied concentration drop.
     char dir;
 
     //! The convergence criterion for the iterative solver used.

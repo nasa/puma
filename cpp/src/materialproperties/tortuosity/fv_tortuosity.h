@@ -12,12 +12,11 @@
 
 namespace puma {
 
-//! computes tortuosity from a grayscale workspace using the explicit jump method.
+//! computes tortuosity from a grayscale workspace using the finite volume method.
 /*!
  * \param grayWS a grayscale workspace containing the domain.
  * \param C a pointer to a puma matrix to store the resulting Concentration field.
- * \param lowVoid is the lowest grayscale value in the void phase.
- * \param highVoid is the lowest grayscale value in the void phase.
+ * \param cutoff the grayscale range (low, high) of the void phase.
  * \param dir a char specifying which direction to run the simulation in (should be 'x', 'y', or 'z').
  * \param solverTol a double specifying the convergence criterion for the iterative solver used.
  * \param solverMaxIt an integer specifying the maximum number of iterations the solver may execute before exiting.
@@ -30,7 +29,7 @@ puma::Vec3<double> compute_FVTortuosity(Workspace *grayWS, puma::Matrix<double> 
                                         int solverMaxIt, bool print, int numThreads = 0);
 }
 
-//! A class for computing tortuosity using the explicit jump method.
+//! A class for computing tortuosity using the finite volume method.
 /*!
  *   An FV_Tortuosity object is created and used by the compute_FVTortuosity() functions.
  *   \sa compute_FVTortuosity()
@@ -39,11 +38,11 @@ class FV_Tortuosity : MaterialProperty
 {
 public:
 
-    //! A constructor which takes in the parameters used in calculating tortuosity from the explicit jump method.
+    //! A constructor which takes in the parameters used in calculating tortuosity from the finite volume method.
     /*!
      * \param segWS a segmented workspace containing the domain.
      * \param C a pointer to a puma matrix to store the resulting Concentration field.
-     * \param voidLabel is an int which specified the void phase in the Segmented Workspace (usually 1; every other label is solid).
+     * \param voidSpace is an int which specifies the void phase in the Segmented Workspace (usually 1; every other label is solid).
      * \param dir a char specifying which direction to run the simulation in (should be 'x', 'y', or 'z').
      * \param solverTol a double specifying the convergence criterion for the iterative solver used.
      * \param solverMaxIt an integer specifying the maximum number of iterations the solver may execute before exiting.
@@ -66,7 +65,7 @@ private:
     //! A pointer to a segmented workspace containing the domain.
     puma::Workspace *segWS;
 
-    //! A pointer to a puma matrix to store the resulting temperature field.
+    //! A pointer to a puma matrix to store the resulting concentration field.
     puma::Matrix<double> *T;
 
     //! The segmented workspace value for the void region
@@ -78,7 +77,7 @@ private:
     //! Specifies the iterative solver used in the simulation (should be 'conjugateGradient' or 'bicgstab').
     std::string solverType;
 
-    //! Specifies the direction in of the applied voltage drop.
+    //! Specifies the direction in of the applied concentration drop.
     char dir;
 
     //! The convergence criterion for the iterative solver used.

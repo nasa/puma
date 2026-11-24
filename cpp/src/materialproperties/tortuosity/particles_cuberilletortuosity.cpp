@@ -139,7 +139,7 @@ void TortuosityParticles::computeDiffusivity(){
 
     porosity = puma::compute_VolumeFraction(segWS,voidValue,numThreads);
 
-    //Deff now contains De/Dp used for the calculation of the tortuosity
+    //diffusivity now contains De/Dp used for the calculation of the tortuosity
     returnVals.diffusivity.x=returnVals.diffusionCoefficient.x*porosity/Dp;
     returnVals.diffusivity.y=returnVals.diffusionCoefficient.y*porosity/Dp;
     returnVals.diffusivity.z=returnVals.diffusionCoefficient.z*porosity/Dp;
@@ -150,7 +150,7 @@ void TortuosityParticles::executeRandomWalks() {
         omp_set_num_threads(numThreads);
 #pragma omp parallel for
         for(int i=0;i<numParticles;i++){//executing random walks
-            randomWalk(i,(double)(t+1)/100.0*totalLength);//executing a random walk for 1/10th of the total length.
+            randomWalk(i,(double)(t+1)/100.0*totalLength);//continuing each walk up to (t+1)/100 of the total length.
         }
 
         walkerCount=0;
@@ -200,7 +200,7 @@ void TortuosityParticles::executeRandomWalks() {
 void TortuosityParticles::computeTotalLength(){
     if(std::abs(totalLength)<1){
         totalLength=std::max(segWS->X(), segWS->Y());
-        totalLength=100*std::max(totalLength,(double)segWS->Z()); //setting totalDistance to 1x the longest parameter
+        totalLength=100*std::max(totalLength,(double)segWS->Z()); //setting totalLength to 100x the longest dimension
     }
 }
 

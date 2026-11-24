@@ -72,7 +72,7 @@ private:
     
     //! A puma matrix of doubles which stores the force (right-hand side) vector for the jumps.
     /*!
-     * \sa setupF()
+     * \sa EJ_AMatrix::getF()
      */
     puma::Matrix<double> F;
     

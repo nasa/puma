@@ -120,7 +120,7 @@ short MeanFilter3D::meanValue(long x, long y, long z) {
     long sum = 0;
     int count = xSize* ySize * zSize;
 
-    //iterating through the window and adding all the elements into the totalValues
+    //iterating through the window and adding all the elements into the sum
     for( long i=xStart; i<=xEnd; i++ ) {
         for( long j=yStart; j<=yEnd; j++ ) {
             for( long k=zStart; k<=zEnd; k++ ) {

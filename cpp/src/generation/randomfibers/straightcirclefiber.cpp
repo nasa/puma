@@ -196,7 +196,7 @@ bool StraightCircleFiber::addHollowFiberToDomain(puma::Workspace *work, puma::Ma
 
 
                     if(id==-1) {
-                        if(gray < work->matrix(i2,j2,k2)){ // only modify the value at (i2,j2,k2) if the new value is higher than the previous value that was stored there
+                        if(gray < work->matrix(i2,j2,k2)){ // only modify the value at (i2,j2,k2) if the new value is lower than the previous value that was stored there
                             work->matrix(i2,j2,k2)=(short)gray;
                             if(dirMatrix) {
                                 dirMatrix->at(i2,j2,k2) = puma::Vec3<double>(0,0,0);
@@ -204,7 +204,7 @@ bool StraightCircleFiber::addHollowFiberToDomain(puma::Workspace *work, puma::Ma
                         }
                     }
                     else {
-                        if(gray < 128){ // only modify the value at (i2,j2,k2) if the new value is higher than the previous value that was stored there
+                        if(gray < 128){
                             work->matrix(i2,j2,k2) = 0;
                             if(dirMatrix) {
                                 dirMatrix->at(i2,j2,k2) = puma::Vec3<double>(0,0,0);
@@ -274,7 +274,7 @@ bool StraightCircleFiber::addFiberToDomain(puma::Workspace *work, puma::MatVec3<
                         }
                     }
                     else {
-                        if(gray >= 128){ // only modify the value at (i2,j2,k2) if the new value is higher than the previous value that was stored there
+                        if(gray >= 128){
                             work->matrix(i2,j2,k2) = id ;
                             if(dirMatrix) {
                                 // If fibers intersecting, double the magnitude to signal this for anisotropic material properties computation.

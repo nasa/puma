@@ -23,7 +23,7 @@ namespace puma {
  *  @param fileName std::string containing the location and filename for export, Ex: /home/jsmith/Desktop/myMatrix.vtk
  *  @param fileType char specifying if output should be binary, 'b', or ASCII, 'a'. Defaulted to binary.
  *  @param unstructured boolean specifying if we want an unstructured grid (for export to Code Aster), Defaulted to 0, meaning structured points
- *  @param numThreads Integer value, number of threads to be used in calculation. If 0 is put, it defaults to the max number of processors
+ *  @param numThreads Unused (reserved).
  *  @return bool True if output was successful, False if an error occured.
  */
 bool export_vtk(puma::Matrix<double> *matrix, const std::string& fileName, char fileType = 'b', bool unstructured = false, int numThreads = 0);
@@ -38,7 +38,7 @@ bool export_vtk(puma::Matrix<long> *matrix, const std::string& fileName, char fi
  *  @param fileName std::string containing the location and filename for export, Ex: /home/jsmith/Desktop/myMatrix.vtk
  *  @param fileType char specifying if output should be binary, 'b', or ASCII, 'a'. Defaulted to binary.
  *  @param unstructured boolean specifying if we want an unstructured grid (for export to Code Aster), Defaulted to 0, meaning structured points
- *  @param numThreads Integer value, number of threads to be used in calculation. If 0 is put, it defaults to the max number of processors
+ *  @param numThreads Unused (reserved).
  *  @return bool True if output was successful, False if an error occured.
  */
 bool export_vtk(puma::MatVec3<double> *matrix, std::string fileName, char fileType = 'b', bool unstructured = false, int numThreads = 0);
@@ -49,7 +49,7 @@ bool export_vtk(puma::MatVec3<double> *matrix, std::string fileName, char fileTy
  *  @param fileName std::string containing the location and filename for export, Ex: /home/jsmith/Desktop/myWorkspace.vtk
  *  @param fileType char specifying if output should be binary, 'b', or ASCII, 'a'. Defaulted to binary.
  *  @param unstructured boolean specifying if we want an unstructured grid (for export to Code Aster), Defaulted to 0, meaning structured points
- *  @param numThreads Integer value, number of threads to be used in calculation. If 0 is put, it defaults to the max number of processors
+ *  @param numThreads Unused (reserved).
  *  @return bool True if output was successful, False if an error occured.
  */
 bool export_vtk(Workspace *work, std::string fileName, char fileType = 'b', bool unstructured = false, int numThreads = 0);

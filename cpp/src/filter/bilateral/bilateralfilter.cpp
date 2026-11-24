@@ -58,8 +58,8 @@ bool BilateralFilter::filterHelper() {
     //creating copy matrix
     puma::Matrix<short> copyMatrix(work->X(),work->Y(),work->Z());
 
-    //finding the mean value for every point in the 3d Workspace.
-    //Assigning the mean value to the copyMatrix
+    //finding the bilateral value for every point in the 3d Workspace.
+    //Assigning the bilateral value to the copyMatrix
     omp_set_num_threads(numThreads);
 #pragma omp parallel for
     for( long i=0 ; i<work->X(); i++ ) {

@@ -75,7 +75,7 @@ namespace puma {
                                                                 puma::MatVec3<double> *direction, std::string method, std::string sideBC, std::string solverType, char dir, double solverTol,
                                                                 int solverMaxIt, bool print = true, int numThreads = 0);
 
-    /*! Compute the effective thermal conductivity with anisotropic local phases (GLOBALLY Anisotropic Materials - with direction matrix, with prescribedBC)
+    /*! Compute the effective thermal conductivity with anisotropic local phases (LOCALLY Anisotropic Materials - with direction matrix, with prescribedBC)
     \param grayWS input workspace
     \param T Temperature field
     \param q Flux field

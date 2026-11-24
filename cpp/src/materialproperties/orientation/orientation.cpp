@@ -5,6 +5,8 @@
 // error is between 0 - 90 degrees
 // Set error to 100 if NaN inside dirs is found
 // Set error to 200 if NaN inside tangents is found
+// Set error to 300 if a dirs vector is not a unit vector (magnitude outside 0.9999 - 1.0001)
+// Set error to 400 if a tangents vector is not a unit vector
 // Note that these voxels are not considered when computing the Mean angular difference and Standard Deviation (SD)
 std::pair <double, double> puma::compute_orientationComparison(Workspace *ws, puma::MatVec3<double> *dirs, puma::MatVec3<double> *tangents, puma::Matrix<double> *error, puma::Cutoff cutoff, int numThreads){
 
@@ -39,9 +41,9 @@ std::pair <double, double> puma::compute_orientationComparison(Workspace *ws, pu
                         error->at(i,j,k) = 100.;
                     } else if(tangents->at(i,j,k).x!=tangents->at(i,j,k).x || tangents->at(i,j,k).y!=tangents->at(i,j,k).y || tangents->at(i,j,k).z!=tangents->at(i,j,k).z){  // checking if any tangent is NaN
                         error->at(i,j,k) = 200.;
-                    } else if(dirs->at(i,j,k).magnitude() > 1.0001 || dirs->at(i,j,k).magnitude() < 0.9999){  // checking if any tangent is NaN
+                    } else if(dirs->at(i,j,k).magnitude() > 1.0001 || dirs->at(i,j,k).magnitude() < 0.9999){  // checking if any Dir is not a unit vector
                         error->at(i,j,k) = 300.;
-                    } else if(tangents->at(i,j,k).magnitude() > 1.0001 || tangents->at(i,j,k).magnitude() < 0.9999){  // checking if any tangent is NaN
+                    } else if(tangents->at(i,j,k).magnitude() > 1.0001 || tangents->at(i,j,k).magnitude() < 0.9999){  // checking if any tangent is not a unit vector
                         error->at(i,j,k) = 400.;
                     } else {  // if no NaN, then compute the error (smaller angle between unit vectors, computed by calculating the vectors scalar product)
                         // normalize: the magnitude checks allow lengths slightly off 1

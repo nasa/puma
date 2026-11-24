@@ -10,9 +10,9 @@ namespace puma {
 
     //! computes the mean intercept length on a grayscale workspace.
     /*!
-     * \param segWS a segmented workspace containing the domain.
-     * \param voidLowpuma::Cutoff an integer corresponding to the lowest grayscale value which is considered void.
-     * \param voidHighpuma::Cutoff an integer corresponding to the highest grayscale value which is considered void.
+     * \param grayWS a grayscale workspace containing the domain.
+     * \param cutoff the grayscale range (low, high) which is considered void.
+     * \param numThreads the number of threads to use for the computation.
      * \return a puma vector containing the mean intercept length in the x, y, and z directions.
      */
     puma::Vec3<double> compute_MeanInterceptLength(puma::Workspace *grayWS, puma::Cutoff cutoff, int numThreads = 0);
@@ -30,7 +30,8 @@ public:
     //! A constructor which takes in the parameters used in calculating the mean intercept length.
     /*!
      * \param segWS a segmented workspace containing the domain.
-     * \param voidValue an integer corresponding to the material ID for the void.
+     * \param cutoff the grayscale range (low, high) which is considered void.
+     * \param numThreads the number of threads to use for the computation.
      */
     MeanInterceptLength(puma::Workspace *segWS, puma::Cutoff cutoff, int numThreads);
 
@@ -64,7 +65,7 @@ private:
     //! Gets the number of transitions from void to solid (i.e. collisions) in the x direction.
     /*!
      * This only counts interfaces which transition from void to solid when moving in the
-     * positive x direction and not those which transition from void to solid.
+     * positive x direction and not those which transition from solid to void.
      * \return number of collisions in the x direction.
      */
     long getNumCollisionsX();
@@ -72,7 +73,7 @@ private:
     //! Gets the number of transitions from void to solid (i.e. collisions) in the y direction.
     /*!
      * This only counts interfaces which transition from void to solid when moving in the
-     * positive y direction and not those which transition from void to solid.
+     * positive y direction and not those which transition from solid to void.
      * \return number of collisions in the y direction.
      */
     long getNumCollisionsY();
@@ -80,7 +81,7 @@ private:
     //! Gets the number of transitions from void to solid (i.e. collisions) in the z direction.
     /*!
      * This only counts interfaces which transition from void to solid when moving in the
-     * positive z direction and not those which transition from void to solid.
+     * positive z direction and not those which transition from solid to void.
      * \return number of collisions in the z direction.
      */
     long getNumCollisionsZ();

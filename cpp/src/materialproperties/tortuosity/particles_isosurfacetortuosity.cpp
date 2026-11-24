@@ -1,7 +1,5 @@
 #include "particles_isosurfacetortuosity.h"
 #include "isosurface.h"
-#include "export_STL.h"
-#include "export_3DTiff.h"
 
 
 puma::TortuosityReturn puma::compute_particle_isosurface_Tortuosity(puma::Workspace *grayWS, puma::Cutoff cutoff,
@@ -137,8 +135,6 @@ bool TortuosityParticles_Isosurface::generateSurfaces() {
     puma::Timer time;
     voxels.assign(grayWS->size(), Voxel());
 
-//    int count = 0;
-
     omp_set_num_threads(numThreads);
 #pragma omp parallel for
     for(int i=0;i<X-1;i++){
@@ -169,33 +165,9 @@ bool TortuosityParticles_Isosurface::generateSurfaces() {
                 MarchingCubes upperMC(&upper, &upperTriangles);
                 upperMC.run(0);
                 triangles.insert(triangles.end(), upperTriangles.begin(), upperTriangles.end());
-
-//                count += voxels[(long)Z*(Y*(i) + j) + k].triangles.size();
-
             }
         }
     }
-
-//    std::vector< puma::Triangle<float> > triangles(count);
-//    int newcount = 0;
-//    for(int i=0;i<X-1;i++){
-//        for(int j=0;j<Y-1;j++) {
-//            for (int k = 0; k < Z - 1; k++) {
-//                for(int t=0;t<voxels[(long)Z*(Y*(i) + j) + k].triangles.size();t++) {
-//                    triangles[newcount] = voxels[(long)Z*(Y*(i) + j) + k].triangles[t] + puma::Vec3<float>((float)i,(float)j,(float)k);
-//                    newcount++;
-//                }
-//
-//            }
-//        }
-//    }
-//
-//    puma::export_STL(&triangles,false,"/Users/josephferguson/Desktop/wtfiswrongwithmytriangles.stl");
-//
-//    puma::Workspace outwork(grayWS->X()-1, grayWS->Y()-1, grayWS->Z()-1, 1e-6);
-//    puma::export_3DTiff(&outwork,"/Users/josephferguson/Desktop/testmatrix.tif",false);
-
-
 
     int numTriangles =0;
     for(long i=0;i<grayWS->matrix.size();i++){
@@ -241,7 +213,7 @@ void TortuosityParticles_Isosurface::computeDiffusivity(){
 
     porosity = puma::compute_VolumeFraction(grayWS,cutoff,numThreads);
 
-    //Deff now contains De/Dp used for the calculation of the tortuosity
+    //diffusivity now contains De/Dp used for the calculation of the tortuosity
     returnVals.diffusivity.x=returnVals.diffusionCoefficient.x*porosity/Dp;
     returnVals.diffusivity.y=returnVals.diffusionCoefficient.y*porosity/Dp;
     returnVals.diffusivity.z=returnVals.diffusionCoefficient.z*porosity/Dp;
@@ -306,7 +278,7 @@ void TortuosityParticles_Isosurface::executeRandomWalks() {
 void TortuosityParticles_Isosurface::computeTotalLength(){
     if(std::abs(totalLength)<1){
         totalLength=std::max(grayWS->X(), grayWS->Y());
-        totalLength=100*std::max(totalLength,(double)grayWS->Z()); //setting totalDistance to 1x the longest parameter
+        totalLength=100*std::max(totalLength,(double)grayWS->Z()); //setting totalLength to 100x the longest dimension
     }
 }
 
@@ -412,7 +384,6 @@ bool TortuosityParticles_Isosurface::randomWalk(int i, double walkLength){
     int reverseX, reverseY, reverseZ;
     std::vector<double> nextPos(4);//calculating the next position of the walk at the closest face
 
-    //Based on the precision of a double, and the
     while(walkers[i].walkTime<(walkLength*voxelLength/meanVelocity)){
 
         bool stepping = true;
@@ -429,13 +400,6 @@ bool TortuosityParticles_Isosurface::randomWalk(int i, double walkLength){
                 walkers[i].skip=true;
                 return false;
             }
-
-
-//            int tCount=voxels[periodicVoxels(walkers[i].xVox, walkers[i].yVox, walkers[i].zVox, &reverseX, &reverseY, &reverseZ)].triangles.size();
-//            double iVal=interpolatedGrayscale(walkers[i].xPos, walkers[i].yPos, walkers[i].zPos);
-//            if(tCount==0&&iVal>cutoff.second){
-//                walkers[i].skip=true;
-//            }
 
             if(walkers[i].skip){
                 return false;
@@ -832,13 +796,8 @@ bool TortuosityParticles_Isosurface::newDirSurfaceCollision(int i, double xNorm,
         walkers[i].yDir=v[1]/magnitude;
         walkers[i].zDir=v[2]/magnitude;
 
-        walkers[i].velocity=meanVelocity;//magnitude;
+        walkers[i].velocity=meanVelocity;
         walkers[i].deltaR = newFreePath(i);
-
-        //temp ferguson 8-15-2017
-        //        meanVelocityCount+=walkers[i].velocity;
-        //        meanCount++;
-
     }
     walkers[i].collisionCount++;
 
