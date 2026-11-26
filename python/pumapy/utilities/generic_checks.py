@@ -233,9 +233,12 @@ def estimate_max_memory(material_property, workspace_shape, solver_type='iterati
         if material_property == "tortuosity":
             phases['classifier'] = 7 * N   # percolation labeling before the solve
         if mf and not direct:
-            phases['assemble'] = base + guess + 72 * N
-            phases['solve'] = base + guess + 64 * N + (kry + 1) * 8 * N + 32 * N
-            phases['recovery'] = base + 64 * N + 48 * N
+            # solve: the held-cell mask and the Jacobi inverse (9 B), the Krylov vectors with the right-hand side
+            # (bicgstab one more) and the progress display's A x and A x - b
+            vecs = kry + (1 if solver_type in ('cg', 'minres', 'gmres') else 2)
+            phases['assemble'] = base + guess + 33 * N  # right-hand side, prescribed values and two work vectors
+            phases['solve'] = base + guess + 9 * N + vecs * 8 * N + 16 * N
+            phases['recovery'] = base + 56 * N  # temperature, flux, and the flux copy of directions y and z
         else:
             phases['assemble'] = base + guess + 284 * N
             phases['solve'] = base + guess + 84 * N + 16 * N + (kry + 1) * 8 * N + 16 * N

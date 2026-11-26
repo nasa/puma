@@ -2,7 +2,9 @@ from pumapy.utilities.timer import Timer
 from pumapy.physics_models.utils.linear_solvers import PropertySolver
 from pumapy.physics_models.utils.boundary_conditions import IsotropicConductivityBC
 from pumapy.utilities.workspace import Workspace
-from pumapy.physics_models.finite_volume.isotropic_conductivity_utils import setup_matrices_cy, compute_flux
+from pumapy.physics_models.finite_volume.isotropic_conductivity_utils import (setup_matrices_cy, compute_flux,
+                                                                              matvec_cy, jacobi_inverse_cy,
+                                                                              affine_rhs_cy, add_affine_flux_cy)
 from pumapy.utilities.generic_checks import (check_bc_shapes, estimate_max_memory, normalize_side_bc,
                                               validate_material_coverage)
 from pumapy.utilities.logger import print_warning
@@ -39,14 +41,7 @@ class IsotropicConductivity(PropertySolver):
         self.bc_check = 0
         self.domain_bc_check = 1
 
-        self.kf_i = None
         self.kf_inonzero = None
-        self.kf_ixm = None
-        self.kf_ixp = None
-        self.kf_iym = None
-        self.kf_iyp = None
-        self.kf_izm = None
-        self.kf_izp = None
 
         self.Amat = None
         self.M = None
@@ -151,12 +146,12 @@ class IsotropicConductivity(PropertySolver):
                 self.prescribed_bc[(self._matrix >= low) * (self._matrix <= high)] = 0
 
         if self.direction != '' and not affine_p and self.cond.min() == 0:
-            # conducting pieces touching neither loaded face float: pin one cell of each
+            # hold one cell at zero in each conducting piece that touches neither loaded face
             labels, _ = ndimage.label(self.cond > 0)
             anchored = set(np.unique(labels[[0, -1]]).tolist())
             for label, sl in enumerate(ndimage.find_objects(labels), start=1):
                 if label not in anchored:
-                    local = np.argwhere(labels[sl] == label)[0]
+                    local = self._first_cell(labels[sl] == label)
                     self.prescribed_bc[tuple(int(local[d] + sl[d].start) for d in range(3))] = 0.0
 
         if affine_p:
@@ -177,16 +172,8 @@ class IsotropicConductivity(PropertySolver):
             # b = -A g for the cell-center ramp g(i) = (i + 0.5)/len_x: only
             # the x-face terms survive and every x-neighbor pair of the true
             # affine field differs by exactly 1/len_x, seam included
-            with np.errstate(divide='ignore', invalid='ignore'):
-                roll_xm = np.roll(self.cond, 1, axis=0)
-                kf_xm = roll_xm * self.cond / (roll_xm + self.cond)
-                roll_xp = np.roll(self.cond, -1, axis=0)
-                kf_xp = roll_xp * self.cond / (roll_xp + self.cond)
-            np.nan_to_num(kf_xm, copy=False, nan=0.0)
-            np.nan_to_num(kf_xp, copy=False, nan=0.0)
-            b3 = (kf_xm - kf_xp) / self.len_x
-            b3[np.isfinite(self.prescribed_bc)] = 0.0
-            self.bvec = b3.flatten('F')
+            self.bvec = affine_rhs_cy(self.cond)
+            self.bvec.reshape(self._matrix.shape, order='F')[np.isfinite(self.prescribed_bc)] = 0.0
             self.affine_ramp = (np.arange(self.len_x) + 0.5) / self.len_x
             bmax = float(np.abs(self.bvec).max())
             self.rhs_zero_threshold = 1e-12 * bmax * np.sqrt(self.bvec.size)
@@ -241,116 +228,33 @@ class IsotropicConductivity(PropertySolver):
                 continue
             seen.add(root)
             sl = slices[label - 1]
-            local = np.argwhere(labels[sl] == label)[0]
+            local = self._first_cell(labels[sl] == label)
             pins.append(tuple(int(local[d] + (sl[d].start or 0)) for d in range(3)))
         return pins
 
+    @staticmethod
+    def _first_cell(mask):
+        # first set cell in C order, found without listing every set cell
+        return np.unravel_index(int(np.argmax(mask)), mask.shape)
+
     def setup_cond_matrices(self):
+        # matrix-free operator in the Fortran order of the solve vectors: makes the conductivity field Fortran-ordered
+        # (the flux recovery reuses it), sets the Jacobi inverse kf_inonzero and returns the product x -> A x
+        fixed = None  # held cells: prescribed values, zero-conductivity cells and pins
+        if self.bc_check == 1:
+            fixed = np.isfinite(self.prescribed_bc).ravel(order='F').view(np.uint8)
+        self.cond = np.asfortranarray(self.cond)
+        cond = self.cond
+        self.kf_inonzero = jacobi_inverse_cy(cond, fixed, self.side_bc, self.domain_bc_check)
+        n, side_bc, plates = self.len_xyz, self.side_bc, self.domain_bc_check
+        hy, hz = np.empty(self.len_x), np.empty(self.len_xy)  # face scratch, reused by every product
 
-        X = self.cond.shape[0]
-
-        if self.side_bc == 'p':
-            roll_xm = np.roll(self.cond, 1, axis=0)
-            roll_xp = np.roll(self.cond, -1, axis=0)
-            roll_ym = np.roll(self.cond, 1, axis=1)
-            roll_yp = np.roll(self.cond, -1, axis=1)
-            roll_zm = np.roll(self.cond, 1, axis=2)
-            roll_zp = np.roll(self.cond, -1, axis=2)
-        else:
-            roll_xm = np.roll(self.cond, 1, axis=0)
-            roll_xm[0, :, :] = roll_xm[1, :, :]
-            roll_xp = np.roll(self.cond, -1, axis=0)
-            roll_xp[-1, :, :] = roll_xp[-2, :, :]
-            roll_ym = np.roll(self.cond, 1, axis=1)
-            roll_ym[:, 0, :] = roll_ym[:, 1, :]
-            roll_yp = np.roll(self.cond, -1, axis=1)
-            roll_yp[:, -1, :] = roll_yp[:, -2, :]
-            roll_zm = np.roll(self.cond, 1, axis=2)
-            roll_zm[:, :, 0] = roll_zm[:, :, 1]
-            roll_zp = np.roll(self.cond, -1, axis=2)
-            roll_zp[:, :, -1] = roll_zp[:, :, -2]
-
-        # Harmonic means produce 0/0 = NaN whenever both neighbours are
-        # zero conductivity; np.nan_to_num cleans them immediately, so
-        # suppress the RuntimeWarnings that the divisions would otherwise
-        # raise on solid-solid faces.
-        with np.errstate(divide='ignore', invalid='ignore'):
-            self.kf_i = (- roll_xm * self.cond / (roll_xm + self.cond) - roll_xp * self.cond / (roll_xp + self.cond)
-                         - roll_ym * self.cond / (roll_ym + self.cond) - roll_yp * self.cond / (roll_yp + self.cond)
-                         - roll_zm * self.cond / (roll_zm + self.cond) - roll_zp * self.cond / (roll_zp + self.cond))
-            np.nan_to_num(self.kf_i, copy=False, nan=0.0)
-            if self.bc_check==1:
-                self.kf_i[self.prescribed_bc != np.inf] = 1
-            if self.domain_bc_check == 1:
-                self.kf_i[[0,X-1],:,:] = 1
-            # separate Jacobi diagonal: under 's' the matvec folds each mirrored
-            # boundary neighbor onto the diagonal, so the preconditioner
-            # accumulates those folds; the operator arrays stay untouched
-            diag = np.copy(self.kf_i)
-            self.kf_i = self.kf_i.flatten('F')
-
-            self.kf_ixm = (roll_xm * self.cond / (roll_xm + self.cond))
-            np.nan_to_num(self.kf_ixm, copy=False, nan=0.0)
-            if self.bc_check==1:
-                self.kf_ixm[self.prescribed_bc != np.inf] = 0
-            if self.domain_bc_check == 1:
-                self.kf_ixm[[0, X - 1], :, :] = 0
-            if self.side_bc == 's':
-                diag[0, :, :] += self.kf_ixm[0, :, :]
-            self.kf_ixm = self.kf_ixm.flatten('F')
-
-            self.kf_ixp = (roll_xp * self.cond / (roll_xp + self.cond))
-            np.nan_to_num(self.kf_ixp, copy=False, nan=0.0)
-            if self.bc_check==1:
-                self.kf_ixp[self.prescribed_bc != np.inf] = 0
-            if self.domain_bc_check == 1:
-                self.kf_ixp[[0, X - 1], :, :] = 0
-            if self.side_bc == 's':
-                diag[-1, :, :] += self.kf_ixp[-1, :, :]
-            self.kf_ixp = self.kf_ixp.flatten('F')
-
-            self.kf_iym = (roll_ym * self.cond / (roll_ym + self.cond))
-            np.nan_to_num(self.kf_iym, copy=False, nan=0.0)
-            if self.bc_check==1:
-                self.kf_iym[self.prescribed_bc != np.inf] = 0
-            if self.domain_bc_check == 1:
-                self.kf_iym[[0, X - 1], :, :] = 0
-            if self.side_bc == 's':
-                diag[:, 0, :] += self.kf_iym[:, 0, :]
-            self.kf_iym = self.kf_iym.flatten('F')
-
-            self.kf_iyp = (roll_yp * self.cond / (roll_yp + self.cond))
-            np.nan_to_num(self.kf_iyp, copy=False, nan=0.0)
-            if self.bc_check==1:
-                self.kf_iyp[self.prescribed_bc != np.inf] = 0
-            if self.domain_bc_check == 1:
-                self.kf_iyp[[0, X - 1], :, :] = 0
-            if self.side_bc == 's':
-                diag[:, -1, :] += self.kf_iyp[:, -1, :]
-            self.kf_iyp = self.kf_iyp.flatten('F')
-
-            self.kf_izm = (roll_zm * self.cond / (roll_zm + self.cond))
-            np.nan_to_num(self.kf_izm, copy=False, nan=0.0)
-            if self.bc_check==1:
-                self.kf_izm[self.prescribed_bc != np.inf] = 0
-            if self.domain_bc_check == 1:
-                self.kf_izm[[0, X - 1], :, :] = 0
-            if self.side_bc == 's':
-                diag[:, :, 0] += self.kf_izm[:, :, 0]
-            self.kf_izm = self.kf_izm.flatten('F')
-
-            self.kf_izp = (roll_zp * self.cond / (roll_zp + self.cond))
-            np.nan_to_num(self.kf_izp, copy=False, nan=0.0)
-            if self.bc_check==1:
-                self.kf_izp[self.prescribed_bc != np.inf] = 0
-            if self.domain_bc_check == 1:
-                self.kf_izp[[0, X - 1], :, :] = 0
-            if self.side_bc == 's':
-                diag[:, :, -1] += self.kf_izp[:, :, -1]
-            self.kf_izp = self.kf_izp.flatten('F')
-
-            diag[diag == 0] = 1
-            self.kf_inonzero = (1. / diag).flatten('F')
+        # a fresh output per product: bicgstab still reads an iteration's first product after the second
+        def matvec(x):
+            y = np.empty(n)
+            matvec_cy(np.ascontiguousarray(x, dtype=float).ravel(), y, cond, fixed, hy, hz, side_bc, plates)
+            return y
+        return matvec
 
     def assemble_Amatrix(self):
         if not self.matrix_free or self.solver_type == "direct":
@@ -370,58 +274,21 @@ class IsotropicConductivity(PropertySolver):
             self.M = diags(diag, 0).tocsr()
             print("Done")
         else:
-            self.setup_cond_matrices()
+            matvec = self.setup_cond_matrices()
             del self.prescribed_bc
+            self.Amat = LinearOperator(shape=(self.len_xyz, self.len_xyz), matvec=matvec, dtype=float)
 
-            is_periodic = (self.side_bc == 'p')
-
-            def matvec(x):  # overload matvec for Amat=LinearOperator
-                y = self.kf_i * x
-                x = x.reshape((self.len_x, self.len_y, self.len_z), order='F')
-
-                if is_periodic:
-                    y += self.kf_ixm * np.roll(x, 1, axis=0).flatten('F')
-                    y += self.kf_ixp * np.roll(x, -1, axis=0).flatten('F')
-                    y += self.kf_iym * np.roll(x, 1, axis=1).flatten('F')
-                    y += self.kf_iyp * np.roll(x, -1, axis=1).flatten('F')
-                    y += self.kf_izm * np.roll(x, 1, axis=2).flatten('F')
-                    y += self.kf_izp * np.roll(x, -1, axis=2).flatten('F')
-                else:  # symmetric bc
-                    x_temp = np.roll(x, 1, axis=0)
-                    x_temp[0, :, :] = x_temp[1, :, :]
-                    y += self.kf_ixm * x_temp.flatten('F')
-
-                    x_temp = np.roll(x, -1, axis=0)
-                    x_temp[-1, :, :] = x_temp[-2, :, :]
-                    y += self.kf_ixp * x_temp.flatten('F')
-
-                    x_temp = np.roll(x, 1, axis=1)
-                    x_temp[:, 0, :] = x_temp[:, 1, :]
-                    y += self.kf_iym * x_temp.flatten('F')
-
-                    x_temp = np.roll(x, -1, axis=1)
-                    x_temp[:, -1, :] = x_temp[:, -2, :]
-                    y += self.kf_iyp * x_temp.flatten('F')
-
-                    x_temp = np.roll(x, 1, axis=2)
-                    x_temp[:, :, 0] = x_temp[:, :, 1]
-                    y += self.kf_izm * x_temp.flatten('F')
-
-                    x_temp = np.roll(x, -1, axis=2)
-                    x_temp[:, :, -1] = x_temp[:, :, -2]
-                    y += self.kf_izp * x_temp.flatten('F')
-                return y
-            self.Amat = LinearOperator(shape=(self.len_xyz, self.len_xyz), matvec=matvec)
+            dinv = self.kf_inonzero  # Jacobi preconditioner
 
             def vecvec_prec(x):
-                y = self.kf_inonzero * x
-                return y
-            self.M = LinearOperator(shape=(self.len_xyz, self.len_xyz), matvec=vecvec_prec)
+                return dinv * np.ravel(x)
+            self.M = LinearOperator(shape=(self.len_xyz, self.len_xyz), matvec=vecvec_prec, dtype=float)
 
     def compute_effective_coefficient(self):
         # reshaping solution
         self.T = self.x.reshape([self.len_x, self.len_y, self.len_z], order='F')
         del self.x
+        self.kf_inonzero = None
 
         # Compute flux in the transposed domain where x is always the loading direction.
         # Under 'p' neighbors wrap; under 's' boundary voxels take their inner face flux, in full when held, else half.
@@ -435,14 +302,7 @@ class IsotropicConductivity(PropertySolver):
             # the flux above is the fluctuation part (wrap-exact gathers);
             # every x-face additionally carries the affine gradient, whose
             # true difference is 1/len_x on every x-neighbor pair
-            with np.errstate(divide='ignore', invalid='ignore'):
-                roll_xm = np.roll(self.cond, 1, axis=0)
-                kf_xm = roll_xm * self.cond / (roll_xm + self.cond)
-                roll_xp = np.roll(self.cond, -1, axis=0)
-                kf_xp = roll_xp * self.cond / (roll_xp + self.cond)
-            np.nan_to_num(kf_xm, copy=False, nan=0.0)
-            np.nan_to_num(kf_xp, copy=False, nan=0.0)
-            self.q[:, :, :, 0] += (kf_xm + kf_xp) / self.len_x
+            add_affine_flux_cy(self.q, self.cond)
             flux_x = float(np.mean(self.q[:, :, :, 0]))
             # returned field is the total temperature: ramp + fluctuation
             self.T = self.T + self.affine_ramp[:, np.newaxis, np.newaxis]

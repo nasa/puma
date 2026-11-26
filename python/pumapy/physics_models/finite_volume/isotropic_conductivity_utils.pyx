@@ -1,5 +1,6 @@
 import numpy as np
 cimport numpy as np
+cimport cython
 
 np.import_array()
 
@@ -382,3 +383,206 @@ def compute_flux(double[:,:,:] T, double[:,:,:] cond, unsigned char[:,:,:] held_
                                                       T[i, j, len_z - 1] - T[i, j, len_z - 2], held_z[i, j, 1])
 
     return flux_x, flux_y, flux_z, _q
+
+
+# Matrix-free operator: vectors, masks and fields are flattened in Fortran order, cell (i, j, k) at
+# i + nx * (j + ny * k), like the solve vectors
+
+
+@cython.cdivision(True)
+cdef inline double harmonic_mean(double k1, double k2) noexcept nogil:
+    # face conductance of the FV stencil, half the harmonic mean of k1 and k2: zero between two zero-conductivity
+    # cells, and bitwise symmetric in k1 and k2
+    cdef double s = k1 + k2
+    if s == 0:
+        return 0.
+    return k1 * k2 / s
+
+
+cdef inline Py_ssize_t lower_index(Py_ssize_t t, Py_ssize_t n, bint periodic) noexcept nogil:
+    # neighbor below t on an axis of n cells: wrapped under 'p', t itself (its mirror ghost) under 's'
+    if t > 0:
+        return t - 1
+    return n - 1 if periodic else 0
+
+
+cdef inline Py_ssize_t upper_index(Py_ssize_t t, Py_ssize_t n, bint periodic) noexcept nogil:
+    if t < n - 1:
+        return t + 1
+    return 0 if periodic else n - 1
+
+
+cdef inline bint identity_row(const unsigned char* fixed, Py_ssize_t idx, Py_ssize_t i, Py_ssize_t nx,
+                              bint plates) noexcept nogil:
+    # held cells, and with loaded plates the first and last x layers, have identity rows
+    return (fixed != NULL and fixed[idx] != 0) or (plates and (i == 0 or i == nx - 1))
+
+
+cdef inline double stencil_row(const double* x, Py_ssize_t idx, Py_ssize_t ixm, Py_ssize_t ixp, Py_ssize_t iym,
+                               Py_ssize_t iyp, Py_ssize_t izm, Py_ssize_t izp, double hxm, double hxp, double hym,
+                               double hyp, double hzm, double hzp) noexcept nogil:
+    # row of a free cell: the diagonal is minus the sum of its six face conductances
+    cdef double d = -hxm - hxp - hym - hyp - hzm - hzp
+    return d * x[idx] + hxm * x[ixm] + hxp * x[ixp] + hym * x[iym] + hyp * x[iyp] + hzm * x[izm] + hzp * x[izp]
+
+
+cdef void apply_operator(const double* x, double* y, const double* c, const unsigned char* fixed, double* hy,
+                         double* hz, Py_ssize_t nx, Py_ssize_t ny, Py_ssize_t nz, bint periodic,
+                         bint plates) noexcept nogil:
+    # the upper face conductances of each cell are reused as the lower ones of the next cell (hxp), row (hy) and
+    # plane (hz); held cells evaluate theirs too, for their neighbors
+    cdef Py_ssize_t nxy = nx * ny
+    cdef Py_ssize_t i, j, k, idx, line, lym, lyp, lzm, lzp, ip
+    cdef double c0, hxm, hxp, hym, hyp, hzm, hzp
+    for k in range(nz):
+        for j in range(ny):
+            line = nx * j + nxy * k
+            lym = nx * lower_index(j, ny, periodic) + nxy * k
+            lyp = nx * upper_index(j, ny, periodic) + nxy * k
+            lzm = nx * j + nxy * lower_index(k, nz, periodic)
+            lzp = nx * j + nxy * upper_index(k, nz, periodic)
+            hxp = harmonic_mean(c[line], c[line + lower_index(0, nx, periodic)])  # the first cell's lower x face
+            for i in range(nx):
+                idx = line + i
+                c0 = c[idx]
+                ip = upper_index(i, nx, periodic)
+                hxm = hxp
+                if j > 0:
+                    hym = hy[i]
+                else:
+                    hym = harmonic_mean(c0, c[lym + i])
+                if k > 0:
+                    hzm = hz[nx * j + i]
+                else:
+                    hzm = harmonic_mean(c0, c[lzm + i])
+                if c0 == 0:  # every face of a zero-conductivity cell is zero
+                    hxp = 0.
+                    hyp = 0.
+                    hzp = 0.
+                else:
+                    hxp = harmonic_mean(c0, c[line + ip])
+                    hyp = harmonic_mean(c0, c[lyp + i])
+                    hzp = harmonic_mean(c0, c[lzp + i])
+                hy[i] = hyp
+                hz[nx * j + i] = hzp
+                if identity_row(fixed, idx, i, nx, plates):
+                    y[idx] = x[idx]
+                else:
+                    y[idx] = stencil_row(x, idx, line + lower_index(i, nx, periodic), line + ip, lym + i, lyp + i,
+                                         lzm + i, lzp + i, hxm, hxp, hym, hyp, hzm, hzp)
+
+
+def matvec_cy(const double[::1] x, double[::1] y, const double[::1, :, :] cond, const unsigned char[::1] fixed,
+              double[::1] hy, double[::1] hz, str side_bc, short domain_bc_check):
+    # y = A x from the Fortran-ordered conductivity: fixed marks the held cells (None: none) and domain_bc_check 1
+    # the loaded x plates; hy and hz are scratch of at least nx and nx * ny values, and y must not alias x
+    cdef Py_ssize_t nx = cond.shape[0], ny = cond.shape[1], nz = cond.shape[2]
+    cdef Py_ssize_t n = nx * ny * nz
+    cdef const unsigned char* held = NULL
+    cdef bint periodic = side_bc == 'p'
+    cdef bint plates = domain_bc_check == 1
+    if x.shape[0] != n or y.shape[0] != n or (fixed is not None and fixed.shape[0] != n):
+        raise ValueError("x, y and fixed must have one value per cell")
+    if hy.shape[0] < nx or hz.shape[0] < nx * ny:
+        raise ValueError("hy and hz must hold at least {0} and {1} values".format(nx, nx * ny))
+    if fixed is not None:
+        held = &fixed[0]
+    with nogil:
+        apply_operator(&x[0], &y[0], &cond[0, 0, 0], held, &hy[0], &hz[0], nx, ny, nz, periodic, plates)
+
+
+@cython.cdivision(True)
+def jacobi_inverse_cy(const double[::1, :, :] cond, const unsigned char[::1] fixed, str side_bc,
+                      short domain_bc_check):
+    # inverse diagonal of A in Fortran order (arguments as in matvec_cy): 1 on identity rows and for a zero diagonal;
+    # under 's' the mirror-ghost terms of a boundary row fall on its diagonal
+    cdef Py_ssize_t nx = cond.shape[0], ny = cond.shape[1], nz = cond.shape[2]
+    cdef Py_ssize_t nxy = nx * ny
+    cdef Py_ssize_t i, j, k, idx, line, lym, lyp, lzm, lzp
+    cdef double c0, hxm, hxp, hym, hyp, hzm, hzp, diag
+    cdef const unsigned char* held = NULL
+    cdef bint periodic = side_bc == 'p'
+    cdef bint plates = domain_bc_check == 1
+    if fixed is not None and fixed.shape[0] != nx * ny * nz:
+        raise ValueError("fixed must have one value per cell")
+    if fixed is not None:
+        held = &fixed[0]
+    _dinv = np.empty(nx * ny * nz)
+    cdef double[::1] dinv_v = _dinv
+    cdef double* dinv = &dinv_v[0]
+    cdef const double* c = &cond[0, 0, 0]
+    with nogil:
+        for k in range(nz):
+            for j in range(ny):
+                line = nx * j + nxy * k
+                lym = nx * lower_index(j, ny, periodic) + nxy * k
+                lyp = nx * upper_index(j, ny, periodic) + nxy * k
+                lzm = nx * j + nxy * lower_index(k, nz, periodic)
+                lzp = nx * j + nxy * upper_index(k, nz, periodic)
+                for i in range(nx):
+                    idx = line + i
+                    if identity_row(held, idx, i, nx, plates):
+                        dinv[idx] = 1.
+                        continue
+                    c0 = c[idx]
+                    hxm = harmonic_mean(c0, c[line + lower_index(i, nx, periodic)])
+                    hxp = harmonic_mean(c0, c[line + upper_index(i, nx, periodic)])
+                    hym = harmonic_mean(c0, c[lym + i])
+                    hyp = harmonic_mean(c0, c[lyp + i])
+                    hzm = harmonic_mean(c0, c[lzm + i])
+                    hzp = harmonic_mean(c0, c[lzp + i])
+                    diag = -hxm - hxp - hym - hyp - hzm - hzp
+                    if not periodic:
+                        if i == 0:
+                            diag = diag + hxm
+                        if i == nx - 1:
+                            diag = diag + hxp
+                        if j == 0:
+                            diag = diag + hym
+                        if j == ny - 1:
+                            diag = diag + hyp
+                        if k == 0:
+                            diag = diag + hzm
+                        if k == nz - 1:
+                            diag = diag + hzp
+                    if diag == 0:
+                        diag = 1.
+                    dinv[idx] = 1. / diag
+    return _dinv
+
+
+def affine_rhs_cy(const double[:, :, :] cond):
+    # b = -A g of the affine-periodic drive along x, g the cell-center ramp (i + 0.5) / nx, in Fortran order
+    cdef Py_ssize_t nx = cond.shape[0], ny = cond.shape[1], nz = cond.shape[2]
+    cdef Py_ssize_t i, j, k, im, ip
+    cdef double c0
+    cdef double len_x = <double> nx
+    _b = np.empty(nx * ny * nz)
+    cdef double[::1] b = _b
+    for k in range(nz):
+        for j in range(ny):
+            for i in range(nx):
+                im = lower_index(i, nx, True)
+                ip = upper_index(i, nx, True)
+                c0 = cond[i, j, k]
+                b[i + nx * (j + ny * k)] = (harmonic_mean(c0, cond[im, j, k]) -
+                                            harmonic_mean(c0, cond[ip, j, k])) / len_x
+    return _b
+
+
+def add_affine_flux_cy(double[:, :, :, :] q, const double[:, :, :] cond):
+    # adds the ramp's x flux to q[..., 0]: every x face carries its conductance times 1 / nx
+    cdef Py_ssize_t nx = cond.shape[0], ny = cond.shape[1], nz = cond.shape[2]
+    cdef Py_ssize_t i, j, k, im, ip
+    cdef double c0
+    cdef double len_x = <double> nx
+    if (q.shape[0], q.shape[1], q.shape[2]) != (nx, ny, nz) or q.shape[3] < 1:
+        raise ValueError("q must have the shape of cond and a flux axis")
+    for i in range(nx):
+        im = lower_index(i, nx, True)
+        ip = upper_index(i, nx, True)
+        for j in range(ny):
+            for k in range(nz):
+                c0 = cond[i, j, k]
+                q[i, j, k, 0] = q[i, j, k, 0] + (harmonic_mean(c0, cond[im, j, k]) +
+                                                 harmonic_mean(c0, cond[ip, j, k])) / len_x

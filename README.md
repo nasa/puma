@@ -62,7 +62,7 @@ used by the python process (1 GB = 1024<sup>3</sup> bytes here, as in the printe
 
 | Material property (solver) | 150<sup>3</sup> | 300<sup>3</sup> |
 |---|---:|---:|
-| Thermal/electrical conductivity, isotropic materials (FV) | 0.5 GB | 4.1 GB |
+| Thermal/electrical conductivity, isotropic materials (FV) | 0.3 GB | 2.3 GB |
 | Thermal/electrical conductivity, anisotropic materials (FV-MPFA) | 3.1 GB | 25 GB |
 | Thermal/electrical conductivity, any material (FE) | 1.1 GB | 8.9 GB |
 | Elasticity, any material (FV-MPSA) | 28 GB | 221 GB |
