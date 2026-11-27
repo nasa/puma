@@ -17,7 +17,7 @@ notebook = False  # when running locally, actually open pyvista window
 # - Like the MPSA solver with side_bc='p', it computes the effective response of the periodic cell, loaded by a unit
 #   displacement drop across the domain in the requested direction
 # - Its matrix-free operator (default) handles both isotropic and oriented materials and needs far less memory than
-#   MPSA, so prefer method='fe' for large domains (an estimated 26 GB at 300^3, against 221 GB for MPSA);
+#   MPSA, so prefer method='fe' for large domains (an estimated 26 GB at 300^3, against 233 GB for MPSA);
 #   matrix_free=False assembles the sparse matrix instead, at a much higher memory cost
 # - The default solver is 'cg'. 'minres' is also available, but it should be avoided for high-contrast materials (more
 #   than 100:1, such as the fibers and the air of the FiberForm example below): its convergence test can stop far from

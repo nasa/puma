@@ -41,7 +41,8 @@ notebook = False  # when running locally, actually open pyvista window
 # larger domains. For it, a crucial flag is the matrix_free parameter, which tells the solver whether to assemble the
 # large A sparse matrix (matrix_free=False) or to apply the matrix-vector operation element by element instead
 # (matrix_free=True, the default). The assembled route is usually faster, but it requires far more memory: about 9 GB
-# against 0.3 GB at $64^3$ with MINRES, for a sample with 89% porosity (the memory grows with the fluid fraction).
+# against 0.4 GB at $64^3$ with MINRES, for a sample with 89% porosity (the memory grows with the fluid fraction), so
+# keep the matrix-free default for large domains.
 # Finally, the system is scaled by a positive diagonal by default (precondition=True), which usually reduces the
 # number of MINRES iterations (to about half on the fibrous samples tested) at the cost of extra storage for the
 # diagonal scaling; direct solves ignore it. For very large runs where only the effective permeability is needed, the
@@ -125,8 +126,9 @@ puma.render_volume(ws2, (1, ws2.max()), solid_color=None, cmap='jet', style='sur
 p.show()
 
 # Now, we compute their permeabilities using the MINRES iterative solver, since the sparse system is significantly
-# larger. At this size, we assemble the sparse A matrix (matrix_free=False) to make the solve faster (refer to the
-# notes at the beginning of this tutorial or to the documentation for more specs on the solver types and options):
+# larger. At this small size, we assemble the sparse A matrix (matrix_free=False) to make the solve faster; for large
+# domains, keep the default matrix-free operator (matrix_free=True), which needs far less memory (refer to the notes at
+# the beginning of this tutorial or to the documentation for more specs on the solver types and options):
 
 keff1, (u_x1, u_y1, u_z1) = puma.compute_permeability(ws1, (1, ws1.max()), direction='all', tol=1e-8, maxiter=10000,
                                                       matrix_free=False)

@@ -63,16 +63,16 @@ used by the python process (1 GB = 1024<sup>3</sup> bytes here, as in the printe
 | Material property (solver) | 150<sup>3</sup> | 300<sup>3</sup> |
 |---|---:|---:|
 | Thermal/electrical conductivity, isotropic materials (FV) | 0.3 GB | 2.3 GB |
-| Thermal/electrical conductivity, anisotropic materials (FV-MPFA) | 3.1 GB | 25 GB |
+| Thermal/electrical conductivity, anisotropic materials (FV-MPFA) | 3.3 GB | 26 GB |
 | Thermal/electrical conductivity, any material (FE) | 1.1 GB | 8.9 GB |
-| Elasticity, any material (FV-MPSA) | 28 GB | 221 GB |
+| Elasticity, any material (FV-MPSA) | 29 GB | 233 GB |
 | Elasticity, any material (FE) | 3.3 GB | 26 GB |
-| Permeability (FE) | 4.2 GB | 34 GB |
+| Permeability (FE) | 3.8 GB | 30 GB |
 
 A few practical notes:
 - The isotropic conductivity, finite element and permeability rows use their default
   matrix-free mode. Assembling the sparse matrix instead (matrix_free=False, or a 'direct'
-  solve, which requires it) raises the requirement by up to about 28 times (e.g. 946 GB for
+  solve, which requires it) raises the requirement by up to about 31 times (e.g. 946 GB for
   permeability at 300<sup>3</sup>).
 - For large domains, the finite element solvers (method='fe', matrix-free by default) are the
   recommended low-memory choice for anisotropic or oriented conductivity and especially for
@@ -85,11 +85,13 @@ A few practical notes:
   are only recommended for small domains.
 - The permeability requirement scales almost linearly with the open (fluid) volume fraction;
   the table assumes a very open structure (89 percent porosity), so it is an upper bound for
-  most materials (e.g. at 50 percent porosity the 300<sup>3</sup> requirement falls to 20 GB).
+  most materials (e.g. at 50 percent porosity the 300<sup>3</sup> requirement falls to 18 GB).
 - The figures are for one loaded direction. With direction='all', the fields of the solved
   directions stay in memory while the next ones are solved, which adds 1.6 GB at 300<sup>3</sup>
   for conductivity, 9.1 GB for elasticity and 1.2 GB for permeability. Set output_fields=False
   to omit the field arrays (each field entry is then None).
+- The C++ library prints no estimate. Its measured peaks at 150<sup>3</sup> / 300<sup>3</sup>:
+  FV conductivity and tortuosity 0.3 / 2.3 GB, explicit jump 0.3 / 2.1 GB and MPFA 3.9 / 31 GB.
 
 ## Installation
 

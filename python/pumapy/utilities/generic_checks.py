@@ -176,6 +176,7 @@ def estimate_max_memory(material_property, workspace_shape, solver_type='iterati
     # copies included); unknown names get the bicgstab count
     kry = 0 if direct else {'cg': 5, 'bicgstab': 8, 'minres': 10, 'gmres': 26}.get(solver_type, 8)
     phases = {}
+    allowance = 0  # small matrix-free FE domains, see below
 
     # Constants below are bytes per voxel (or per entry) of the arrays each
     # phase holds simultaneously, including the library transients: bincount
@@ -207,6 +208,9 @@ def estimate_max_memory(material_property, workspace_shape, solver_type='iterati
             phases['solve'] = base + field + amat + 16 * dof * N + (kry + 1) * 8 * dof * N + spmv
         out_fields = 56 * N if dof == 1 else 120 * N
         phases['recovery'] = base + field + amat + out_fields + 8 * dof * N
+        # allow for the higher peaks measured on small matrix-free FE domains (element-slot arrays under 64 MiB)
+        if not assembled and 8 * slots * N < 64 * 1024 ** 2:
+            allowance = 64 * 1024 ** 2
 
     elif material_property in ("anisotropic_conductivity", "elasticity"):
         dof = 1 if material_property == "anisotropic_conductivity" else 3
@@ -228,7 +232,7 @@ def estimate_max_memory(material_property, workspace_shape, solver_type='iterati
         tri = (16 * sten + 8 * dof) * N
         phases['assembly'] = base + tri + layer + layer_tr
         phases['compaction'] = base + tri + 9 * sten * N
-        phases['conversion'] = base + 36 * sten * N
+        phases['conversion'] = base + 38 * sten * N
         amat = (12 * sten + 4 * dof) * N
         if not direct:
             phases['solve'] = base + amat + 16 * dof * N + (kry + 1) * 8 * dof * N + 16 * dof * N
@@ -258,7 +262,11 @@ def estimate_max_memory(material_property, workspace_shape, solver_type='iterati
         base = 50 * N + 224 * nf           # connectivity, DOF tables, preconditioner
         phases['initialize'] = base + 64 * N
         if mf and not direct:
-            phases['solve'] = base + 32 * N + (kry + 1) * 8 * ndof_red + 840 * nf
+            # bytes per fluid element: 900 while a solver vector is under 32 MiB, then 690, the term held at its
+            # value there until 690 catches up, so that the estimate never falls as the fluid fraction grows
+            limit = 32 * 1024 ** 2 / 32  # fluid elements whose 4 unknowns fill a 32 MiB solver vector
+            fluid = 900 * nf if nf < limit else max(690 * nf, 900 * limit)
+            phases['solve'] = base + 32 * N + (kry + 1) * 8 * ndof_red + fluid
         else:
             ent = 1024 * nf                # raw triplet entries (K, G, G^T, P blocks)
             phases['assemble'] = base + 28 * ent
@@ -274,7 +282,7 @@ def estimate_max_memory(material_property, workspace_shape, solver_type='iterati
     carry = (directions - 1) * kept * N if output_fields and not (direct and material_property == 'permeability') else 0
 
     # interpreter and allocator pool floor
-    total_bytes = math.ceil(max(phases.values()) + carry) + 16 * 1024 ** 2
+    total_bytes = math.ceil(max(phases.values()) + carry) + 16 * 1024 ** 2 + allowance
 
     est_str = convert_bytes_size(total_bytes)
     if direct:
