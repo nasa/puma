@@ -36,6 +36,11 @@ class PropertySolver:
         self.callback = None
         self.display_iter = display_iter
 
+        # memory estimate printed by compute(): number of directions solved by the calling wrapper (0 when an
+        # earlier direction already printed it) and whether their fields are kept
+        self.estimate_directions = 1
+        self.estimate_fields = True
+
     def _validate_solver_type(self):
         if self.solver_type not in self.allowed_solvers:
             raise ValueError("Solver '{0}' is not available for this method (allowed: {1}).".format(

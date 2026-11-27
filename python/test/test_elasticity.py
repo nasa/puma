@@ -1404,6 +1404,36 @@ class TestIterativeTolerance(unittest.TestCase):
         np.testing.assert_allclose(C_bicg, C_ref, rtol=1e-8, atol=1e-8)
 
 
+class TestAllDirections(unittest.TestCase):
+
+    def test_matches_single_directions(self):
+        # the six loadings in turn, under one memory estimate that adds the fields kept from the earlier loadings
+        from unittest import mock
+        from pumapy.physics_models.finite_volume import mpsa_elasticity
+        from pumapy.physics_models.finite_element import fe_elasticity
+        ws = puma.Workspace.from_array(np.random.default_rng(5).integers(1, 3, (5, 4, 6)).astype(np.uint16))
+        elast_map = puma.experimental.ElasticityMap()
+        elast_map.add_isotropic_material((1, 1), 200, 0.3)
+        elast_map.add_isotropic_material((2, 2), 400, 0.1)
+        for method, module in (('fv', mpsa_elasticity), ('fe', fe_elasticity)):
+            C, u, s, t = puma.experimental.compute_elasticity(ws, elast_map, 'all', method=method, display_iter=False)
+            self.assertEqual((C.shape, len(u), len(s), len(t)), ((6, 6), 6, 6, 6))
+            for i, direction in enumerate(('x', 'y', 'z', 'yz', 'xz', 'xy')):
+                C_i, u_i, s_i, t_i = puma.experimental.compute_elasticity(ws, elast_map, direction, method=method,
+                                                                          display_iter=False)
+                np.testing.assert_array_equal(C[:, i], C_i)
+                for field, field_i in ((u[i], u_i), (s[i], s_i), (t[i], t_i)):
+                    np.testing.assert_array_equal(field, field_i)
+            with mock.patch.object(module, 'estimate_max_memory') as estimate:
+                C_nf, u_nf, s_nf, t_nf = puma.experimental.compute_elasticity(
+                    ws, elast_map, 'ALL', method=method, display_iter=False, output_fields=False)
+            np.testing.assert_array_equal(C_nf, C)
+            self.assertEqual((u_nf, s_nf, t_nf), ((None,) * 6,) * 3)
+            estimate.assert_called_once()
+            kwargs = estimate.call_args.kwargs
+            self.assertEqual((kwargs['directions'], kwargs['output_fields']), (6, False))
+
+
 class TestRemoveFloatingComponents(unittest.TestCase):
 
     def test_remove_floating_components_basic(self):

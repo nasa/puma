@@ -14,20 +14,23 @@ from pumapy.io.output import export_vti
 from pumapy.utilities.generic_checks import normalize_side_bc
 from pumapy.utilities.workspace import Workspace
 from pumapy.utilities.logger import print_warning
+import gc
 import numpy as np
 import pyvista as pv
 
 
 def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', tolerance=1e-5, maxiter=10000,
-                                 solver_type=None, display_iter=True, method="fv", matrix_free=True):
-    """ Compute one column of the effective thermal conductivity tensor
+                                 solver_type=None, display_iter=True, method="fv", matrix_free=True,
+                                 output_fields=True):
+    """ Compute one column of the effective thermal conductivity tensor, or the whole tensor with direction='all'
 
         :param workspace: domain (at least 3x3x3 voxels with the FV solvers)
         :type workspace: pumapy.Workspace
         :param cond_map: thermal conductivity of each material phase.
             The map must cover every voxel. Axial/radial material definitions require workspace.orientation.
         :type cond_map: pumapy.IsotropicConductivityMap or pumapy.AnisotropicConductivityMap
-        :param direction: loaded direction, 'x', 'y' or 'z' (prescribed temperatures: see compute_thermal_analysis)
+        :param direction: loaded direction, 'x', 'y' or 'z', or 'all' to solve the three in turn (prescribed
+            temperatures: see compute_thermal_analysis)
         :type direction: str
         :param side_bc: 'p' for a periodic cell, or 's' for two isothermal plates with insulated side faces.
             FE supports only 'p'
@@ -46,6 +49,9 @@ def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', to
         :type method: str
         :param matrix_free: use the matrix-free operator (isotropic FV and FE solvers, iterative solvers only)
         :type matrix_free: bool
+        :param output_fields: return T and q, or None in their place. With direction='all', False also saves the
+            memory of keeping each direction's fields
+        :type output_fields: bool
         :return: ``(keff, T, q)``:
 
             * keff: three entries of the loaded tensor column, e.g. (kxx, kyx, kzx) for 'x', in the units of the
@@ -54,7 +60,10 @@ def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', to
               lower corner node with FE.
             * q: flux field, shape (X, Y, Z, 3), with components (qx, qy, qz). q = +K grad(T), the opposite sign
               of the physical heat flux.
-        :rtype: (list, numpy.ndarray, numpy.ndarray)
+
+            With direction='all', keff is the whole tensor, shape (3, 3), and T and q are tuples of the fields for
+            loading along x, y and z.
+        :rtype: (list, numpy.ndarray, numpy.ndarray), or (numpy.ndarray, tuple, tuple) with direction='all'
         :raises ValueError: if the chosen method does not support solver_type
         :raises Exception: if inputs are invalid, the solver reports failure or its solution is non-finite
 
@@ -71,7 +80,8 @@ def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', to
         far from the solution and GMRES can converge slowly on periodic FV systems. In FE, BiCGSTAB can stall;
         prefer CG. FE 'direct' rejects nonzero singular or near-singular tensors; use 'cg' for those.
 
-        See also plot_conductivity_fields and export_conductivity_fields_vti for plotting and exporting the fields.
+        See also plot_conductivity_fields and export_conductivity_fields_vti for plotting and exporting the fields
+        of one direction (e.g. T[0] and q[0] with direction='all').
 
         :Example:
 
@@ -91,6 +101,16 @@ def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', to
         >>> T.shape, q.shape
         ((8, 6, 4), (8, 6, 4, 3))
 
+        The whole tensor of the same laminate, the layers conducting in parallel along y and z:
+
+        >>> keff, T, q = puma.compute_thermal_conductivity(ws, cond_map, 'all', display_iter=False)
+        Running x direction
+        Approximate memory requirement for simulation...
+        >>> bool(np.allclose(keff, np.diag([1.6, 2.5, 2.5])))
+        True
+        >>> len(T), T[1].shape
+        (3, (8, 6, 4))
+
         A uniform anisotropic material with its conducting axis halfway between x and z:
 
         >>> ws = puma.Workspace.from_shape_value((6, 6, 6), 1, orientation=True)
@@ -108,8 +128,8 @@ def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', to
         True
     """
 
-    if not isinstance(direction, str) or direction.lower() not in ('x', 'y', 'z'):
-        raise Exception("Invalid simulation direction, it can only be 'x', 'y' or 'z' "
+    if not isinstance(direction, str) or direction.lower() not in ('x', 'y', 'z', 'all'):
+        raise Exception("Invalid simulation direction, it can only be 'x', 'y', 'z' or 'all' "
                         "(for prescribed temperatures, use compute_thermal_analysis).")
     direction = direction.lower()
 
@@ -119,51 +139,70 @@ def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', to
         solver_type = 'cg' if symmetric else 'bicgstab'
 
     if method == "fv":
-        if isinstance(cond_map, IsotropicConductivityMap):
-            solver = IsotropicConductivity(workspace, cond_map, direction, side_bc, None, tolerance, maxiter,
-                                           solver_type, display_iter, matrix_free)
-        elif isinstance(cond_map, AnisotropicConductivityMap):
-            solver = AnisotropicConductivity(workspace, cond_map, direction, side_bc, None, tolerance, maxiter,
-                                             solver_type, display_iter)
-        else:
+        if not isinstance(cond_map, (IsotropicConductivityMap, AnisotropicConductivityMap)):
             raise Exception("cond_map has to be an IsotropicConductivityMap or AnisotropicConductivityMap")
     elif method == "fv-mpfa":
         if isinstance(cond_map, IsotropicConductivityMap):
             print_warning("For isotropic materials, method='fv' is recommended for better performance.")
-        solver = AnisotropicConductivity(workspace, cond_map, direction, side_bc, None, tolerance, maxiter,
-                                         solver_type, display_iter)
     elif method == "fe":
         if normalize_side_bc(side_bc) != 'p':
             raise Exception("FE conductivity solver only supports periodic boundary conditions "
                             "(side_bc='p'). Use method='fv' for symmetric BCs.")
         if isinstance(cond_map, IsotropicConductivityMap):
             print_warning("For isotropic materials, method='fv' is recommended for better performance.")
-        solver = ConductivityFE(workspace, cond_map, direction, tolerance, maxiter, solver_type, display_iter, matrix_free)
     else:
         raise Exception("The method can only be set as 'fv' (finite volume, isotropic or MPFA based on map type), "
                         "'fv-mpfa' (force MPFA), or 'fe' (finite element).")
 
-    solver.error_check()
+    def solve_direction(loaded, estimate_directions):
+        if method == "fe":
+            solver = ConductivityFE(workspace, cond_map, loaded, tolerance, maxiter, solver_type, display_iter,
+                                    matrix_free)
+        elif method == "fv" and isinstance(cond_map, IsotropicConductivityMap):
+            solver = IsotropicConductivity(workspace, cond_map, loaded, side_bc, None, tolerance, maxiter,
+                                           solver_type, display_iter, matrix_free)
+        else:
+            solver = AnisotropicConductivity(workspace, cond_map, loaded, side_bc, None, tolerance, maxiter,
+                                             solver_type, display_iter)
+        solver.estimate_directions, solver.estimate_fields = estimate_directions, output_fields
+        solver.error_check()
 
-    solver.log_input()
-    solver.compute()
-    solver.log_output()
+        solver.log_input()
+        solver.compute()
+        solver.log_output()
+        if not output_fields:
+            return solver.keff, None, None
+        return solver.keff, solver.T, solver.q
 
     d = {'x': 'first', 'y': 'second', 'z': 'third'}
-    print('\nEffective conductivity tensor ({} column): \n{}\n'.format(d[solver.direction], solver.keff))
-    return solver.keff, solver.T, solver.q
+    if direction != 'all':
+        keff, T, q = solve_direction(direction, 1)
+        print('\nEffective conductivity tensor ({} column): \n{}\n'.format(d[direction], keff))
+        return keff, T, q
+
+    keff, T, q = np.zeros((3, 3)), [None] * 3, [None] * 3
+    for i, loaded in enumerate('xyz'):
+        print('Running {} direction'.format(loaded))
+        column, T[i], q[i] = solve_direction(loaded, 3 if i == 0 else 0)
+        print('\nEffective conductivity tensor ({} column): \n{}\n'.format(d[loaded], column))
+        keff[:, i] = column
+        gc.collect()  # solvers hold reference cycles: free this one before the next direction
+    print('Effective conductivity tensor: \n{}\n'.format(keff))
+    return keff, tuple(T), tuple(q)
 
 
 def compute_electrical_conductivity(workspace, cond_map, direction, side_bc='p', tolerance=1e-5, maxiter=10000,
-                                    solver_type=None, display_iter=True, method="fv", matrix_free=True):
-    """ Compute one column of the effective electrical conductivity tensor
+                                    solver_type=None, display_iter=True, method="fv", matrix_free=True,
+                                    output_fields=True):
+    """ Compute one column of the effective electrical conductivity tensor, or the whole tensor with direction='all'
 
         :param workspace: domain (at least 3x3x3 voxels with the FV solvers)
         :type workspace: pumapy.Workspace
         :param cond_map: electrical conductivity of each material phase.
             The map must cover every voxel. Axial/radial material definitions require workspace.orientation.
         :type cond_map: pumapy.IsotropicConductivityMap or pumapy.AnisotropicConductivityMap
-        :param direction: loaded direction, 'x', 'y' or 'z' (prescribed potentials: see compute_electrical_analysis)
+        :param direction: loaded direction, 'x', 'y' or 'z', or 'all' to solve the three in turn (prescribed
+            potentials: see compute_electrical_analysis)
         :type direction: str
         :param side_bc: 'p' for a periodic cell, or 's' for two equipotential electrodes with insulated side faces.
             FE supports only 'p'
@@ -182,6 +221,9 @@ def compute_electrical_conductivity(workspace, cond_map, direction, side_bc='p',
         :type method: str
         :param matrix_free: use the matrix-free operator (isotropic FV and FE solvers, iterative solvers only)
         :type matrix_free: bool
+        :param output_fields: return V and q, or None in their place. With direction='all', False also saves the
+            memory of keeping each direction's fields
+        :type output_fields: bool
         :return: ``(keff, V, q)``:
 
             * keff: three entries of the loaded tensor column, e.g. (sigma_xx, sigma_yx, sigma_zx) for 'x', in the
@@ -190,7 +232,10 @@ def compute_electrical_conductivity(workspace, cond_map, direction, side_bc='p',
               voxel's lower corner node with FE.
             * q: flux field, shape (X, Y, Z, 3), with components (qx, qy, qz). q = +sigma grad(V), the opposite
               sign of the physical current density.
-        :rtype: (list, numpy.ndarray, numpy.ndarray)
+
+            With direction='all', keff is the whole tensor, shape (3, 3), and V and q are tuples of the fields for
+            loading along x, y and z.
+        :rtype: (list, numpy.ndarray, numpy.ndarray), or (numpy.ndarray, tuple, tuple) with direction='all'
         :raises ValueError: if the chosen method does not support solver_type
         :raises Exception: if inputs are invalid, the solver reports failure or its solution is non-finite
 
@@ -207,7 +252,8 @@ def compute_electrical_conductivity(workspace, cond_map, direction, side_bc='p',
         far from the solution and GMRES can converge slowly on periodic FV systems. In FE, BiCGSTAB can stall;
         prefer CG. FE 'direct' rejects nonzero singular or near-singular tensors; use 'cg' for those.
 
-        See also plot_conductivity_fields and export_conductivity_fields_vti for plotting and exporting the fields.
+        See also plot_conductivity_fields and export_conductivity_fields_vti for plotting and exporting the fields
+        of one direction (e.g. V[0] and q[0] with direction='all').
 
         :Example:
 
@@ -223,11 +269,11 @@ def compute_electrical_conductivity(workspace, cond_map, direction, side_bc='p',
         >>> V.shape, q.shape
         ((8, 6, 4), (8, 6, 4, 3))
     """
-    if not isinstance(direction, str) or direction.lower() not in ('x', 'y', 'z'):
-        raise Exception("Invalid simulation direction, it can only be 'x', 'y' or 'z' "
+    if not isinstance(direction, str) or direction.lower() not in ('x', 'y', 'z', 'all'):
+        raise Exception("Invalid simulation direction, it can only be 'x', 'y', 'z' or 'all' "
                         "(for prescribed potentials, use compute_electrical_analysis).")
     return compute_thermal_conductivity(workspace, cond_map, direction, side_bc, tolerance, maxiter, solver_type,
-                                        display_iter, method, matrix_free)
+                                        display_iter, method, matrix_free, output_fields)
 
 
 def compute_thermal_analysis(workspace, cond_map, prescribed_bc, side_bc='p', tolerance=1e-5, maxiter=10000,

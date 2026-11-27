@@ -77,15 +77,16 @@ puma.render_volume(ws, (1, 1), solid_color=(255,255,255), style='edges', noteboo
 
 # Finally, we can compute the numerical permeability in the three directions using the sparse direct solver by running:
 
-keff, (u_x, u_y, u_z) = puma.compute_permeability(ws, (1, 1), solver_type='direct')
+keff, (u_x, u_y, u_z) = puma.compute_permeability(ws, (1, 1), direction='all', solver_type='direct')
 print(f"Numerical diagonal permeability (x, y): {keff[0, 0]}, {keff[1, 1]}")
 print(f"Difference from the analytical solution: {(keff[0, 0] - keff_analytical) / keff_analytical * 100.:.1f}%")
 
 # The remaining difference comes from the voxel discretization of the cylinders (see the note on accuracy above).
 #
 # Each of u_x, u_y and u_z is a full velocity vector field for a different loading direction, not one velocity
-# component. Its domain mean is the corresponding column of keff. Iterative solves can select one direction with
-# direction='x', 'y' or 'z'; the other fields are then None. The direct solver always solves all three directions.
+# component. Its domain mean is the corresponding column of keff. The loading direction is required: direction='all'
+# solves the three in turn, while direction='x', 'y' or 'z' solves only that one (the other columns of keff are then
+# zero and the other fields None). The direct solver always solves all three directions.
 #
 # We can also visualize the output velocity fields as:
 
@@ -127,8 +128,10 @@ p.show()
 # larger. At this size, we assemble the sparse A matrix (matrix_free=False) to make the solve faster (refer to the
 # notes at the beginning of this tutorial or to the documentation for more specs on the solver types and options):
 
-keff1, (u_x1, u_y1, u_z1) = puma.compute_permeability(ws1, (1, ws1.max()), tol=1e-8, maxiter=10000, matrix_free=False)
-keff2, (u_x2, u_y2, u_z2) = puma.compute_permeability(ws2, (1, ws2.max()), tol=1e-8, maxiter=10000, matrix_free=False)
+keff1, (u_x1, u_y1, u_z1) = puma.compute_permeability(ws1, (1, ws1.max()), direction='all', tol=1e-8, maxiter=10000,
+                                                      matrix_free=False)
+keff2, (u_x2, u_y2, u_z2) = puma.compute_permeability(ws2, (1, ws2.max()), direction='all', tol=1e-8, maxiter=10000,
+                                                      matrix_free=False)
 
 print("Porosity of the two samples:", ws1.porosity(), ws2.porosity())
 print("Diagonal permeabilities, random orientation:", np.diag(keff1))

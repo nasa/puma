@@ -9,7 +9,7 @@ Computational Materials Science, 219, p.112021.
 from pumapy.physics_models.finite_element.fe_permeability import Permeability
 
 
-def compute_permeability(workspace, solid_cutoff, direction='xyz', tol=1e-6, maxiter=50000, solver_type='minres',
+def compute_permeability(workspace, solid_cutoff, direction, tol=1e-6, maxiter=50000, solver_type='minres',
                          display_iter=True, matrix_free=True, precondition=True, output_fields=True):
     """ Compute the permeability tensor of a periodic cell with a Q1-Q1 FE Stokes solver
 
@@ -17,7 +17,8 @@ def compute_permeability(workspace, solid_cutoff, direction='xyz', tol=1e-6, max
         :type workspace: pumapy.Workspace
         :param solid_cutoff: inclusive range (low, high) of the solid phase; all other voxels are fluid
         :type solid_cutoff: (int, int)
-        :param direction: loaded direction(s), 'xyz', 'x', 'y' or 'z'; solver_type='direct' always solves all three
+        :param direction: loaded direction, 'x', 'y' or 'z', or 'all' to solve the three in turn;
+            solver_type='direct' always solves all three
         :type direction: str
         :param tol: relative tolerance of the solver, on the true residual ||b - Ax|| / ||b||
         :type tol: float
@@ -32,7 +33,8 @@ def compute_permeability(workspace, solid_cutoff, direction='xyz', tol=1e-6, max
         :param precondition: scale MINRES by a positive diagonal, which usually reduces the iterations; direct
             solves ignore it
         :type precondition: bool
-        :param output_fields: return the velocity fields; otherwise each field is None
+        :param output_fields: return the velocity fields; otherwise each field is None. With direction='all', False
+            also saves the memory of keeping each direction's field
         :type output_fields: bool
         :return: ``(keff, (ux, uy, uz))``:
 

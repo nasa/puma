@@ -5,19 +5,21 @@ from pumapy.utilities.generic_checks import normalize_side_bc, check_ws_cutoff
 from pumapy.utilities.workspace import Workspace
 from pumapy.io.output import export_vti
 from scipy import ndimage
+import gc
 import numpy as np
 import pyvista as pv
 
 
 def compute_elasticity(workspace, elast_map, direction, side_bc='p', tolerance=1e-5, maxiter=100000,
-                       solver_type=None, display_iter=True, method="fv", matrix_free=True):
-    """ Compute one column of the effective elasticity tensor
+                       solver_type=None, display_iter=True, method="fv", matrix_free=True, output_fields=True):
+    """ Compute one column of the effective elasticity tensor, or the whole tensor with direction='all'
 
         :param workspace: domain (at least 3x3x3 voxels with method='fv')
         :type workspace: pumapy.Workspace
         :param elast_map: elasticity of each material phase
         :type elast_map: pumapy.experimental.ElasticityMap
-        :param direction: loaded direction, 'x', 'y' or 'z' (normal) or 'yz', 'xz' or 'xy' (shear)
+        :param direction: loaded direction, 'x', 'y' or 'z' (normal) or 'yz', 'xz' or 'xy' (shear), or 'all' to
+            solve the six in turn
         :type direction: str
         :param side_bc: 'p' for a periodic cell, or 's' for loading through the faces with roller side faces;
             method='fe' supports only 'p'
@@ -35,6 +37,9 @@ def compute_elasticity(workspace, elast_map, direction, side_bc='p', tolerance=1
         :type method: str
         :param matrix_free: use the matrix-free operator (FE, iterative solvers only)
         :type matrix_free: bool
+        :param output_fields: return u, s and t, or None in their place. With direction='all', False also saves
+            the memory of keeping each direction's fields
+        :type output_fields: bool
         :return: ``(Ceff, u, s, t)``:
 
             * Ceff: six entries of the loaded tensor column, in the units of the phase stiffnesses.
@@ -43,7 +48,11 @@ def compute_elasticity(workspace, elast_map, direction, side_bc='p', tolerance=1
               axis).
             * s: normal stresses (sigma_xx, sigma_yy, sigma_zz), shape (X, Y, Z, 3).
             * t: shear stresses (tau_yz, tau_xz, tau_xy), shape (X, Y, Z, 3).
-        :rtype: (list, numpy.ndarray, numpy.ndarray, numpy.ndarray)
+
+            With direction='all', Ceff is the whole tensor, shape (6, 6), and u, s and t are tuples of the fields
+            for the six loadings, in Voigt order.
+        :rtype: (list, numpy.ndarray, numpy.ndarray, numpy.ndarray), or (numpy.ndarray, tuple, tuple, tuple) with
+            direction='all'
         :raises ValueError: if the chosen method does not support solver_type
         :raises Exception: if inputs are invalid, the solver reports failure or its solution is non-finite
 
@@ -63,8 +72,9 @@ def compute_elasticity(workspace, elast_map, direction, side_bc='p', tolerance=1
         far from the solution at high contrast. The MPSA tensor can be asymmetric on heterogeneous media; do not
         symmetrize it.
 
-        See also plot_elasticity_fields, warp_elasticity_fields and export_elasticity_fields_vti
-        in pumapy.experimental.
+        See also plot_elasticity_fields, warp_elasticity_fields and export_elasticity_fields_vti in
+        pumapy.experimental for plotting and exporting the fields of one direction (e.g. u[0], s[0] and t[0] with
+        direction='all').
 
         :Example:
 
@@ -95,38 +105,68 @@ def compute_elasticity(workspace, elast_map, direction, side_bc='p', tolerance=1
         E1 ...
         >>> C.shape, len(moduli)
         ((6, 6), 9)
+
+        The same tensor from one call, the six loadings solved in turn:
+
+        >>> C_all, u, s, t = puma.experimental.compute_elasticity(
+        ...     ws, elast_map, 'all', method='fe', display_iter=False, output_fields=False)
+        Running x direction
+        Approximate memory requirement for simulation: ...
+        >>> bool(np.allclose(C_all, C)), u
+        (True, (None, None, None, None, None, None))
     """
     if not isinstance(workspace, Workspace):
         raise Exception("Workspace must be a puma.Workspace.")
     if not isinstance(elast_map, ElasticityMap):
         raise Exception("elast_map has to be a puma.experimental.ElasticityMap.")
-    if not isinstance(direction, str) or direction.lower() not in ('x', 'y', 'z', 'yz', 'xz', 'xy'):
-        raise Exception("Invalid simulation direction, it can only be 'x', 'y', 'z', 'yz', 'xz' or 'xy' "
+    voigt = ('x', 'y', 'z', 'yz', 'xz', 'xy')
+    if not isinstance(direction, str) or direction.lower() not in voigt + ('all',):
+        raise Exception("Invalid simulation direction, it can only be 'x', 'y', 'z', 'yz', 'xz', 'xy' or 'all' "
                         "(for prescribed displacements, use compute_stress_analysis).")
     direction = direction.lower()
 
     if solver_type is None:
         solver_type = 'cg' if method == 'fe' else 'bicgstab'
 
-    if method == "fv":
-        solver = Elasticity(workspace, elast_map, direction, side_bc, tolerance, maxiter, solver_type, display_iter, dirichlet_bc=None)
-    elif method == "fe":
+    if method == "fe":
         if normalize_side_bc(side_bc) != 'p':
             raise Exception("FE elasticity solver only supports periodic boundary conditions "
                             "(side_bc='p'). Use method='fv' for symmetric BCs.")
-        solver = ElasticityFE(workspace, elast_map, direction, tolerance, maxiter, solver_type, display_iter, matrix_free)
-    else:
+    elif method != "fv":
         raise Exception("The method can only be 'fv' (MPSA finite volume) or 'fe' (finite element).")
 
-    solver.error_check()
+    def solve_direction(loaded, estimate_directions):
+        if method == "fv":
+            solver = Elasticity(workspace, elast_map, loaded, side_bc, tolerance, maxiter, solver_type, display_iter,
+                                dirichlet_bc=None)
+        else:
+            solver = ElasticityFE(workspace, elast_map, loaded, tolerance, maxiter, solver_type, display_iter,
+                                  matrix_free)
+        solver.estimate_directions, solver.estimate_fields = estimate_directions, output_fields
+        solver.error_check()
 
-    solver.log_input()
-    solver.compute()
-    solver.log_output()
+        solver.log_input()
+        solver.compute()
+        solver.log_output()
+        if not output_fields:
+            return solver.Ceff, None, None, None
+        return solver.Ceff, solver.u, solver.s, solver.t
 
     d = {'x': 'first', 'y': 'second', 'z': 'third', 'yz': 'fourth', 'xz': 'fifth', 'xy': 'sixth'}
-    print('\nEffective elasticity tensor ({} column): \n{}\n'.format(d[solver.direction], solver.Ceff))
-    return solver.Ceff, solver.u, solver.s, solver.t
+    if direction != 'all':
+        Ceff, u, s, t = solve_direction(direction, 1)
+        print('\nEffective elasticity tensor ({} column): \n{}\n'.format(d[direction], Ceff))
+        return Ceff, u, s, t
+
+    Ceff, u, s, t = np.zeros((6, 6)), [None] * 6, [None] * 6, [None] * 6
+    for i, loaded in enumerate(voigt):
+        print('Running {} direction'.format(loaded))
+        column, u[i], s[i], t[i] = solve_direction(loaded, 6 if i == 0 else 0)
+        print('\nEffective elasticity tensor ({} column): \n{}\n'.format(d[loaded], column))
+        Ceff[:, i] = column
+        gc.collect()  # solvers hold reference cycles: free this one before the next direction
+    print('Effective elasticity tensor: \n{}\n'.format(Ceff))
+    return Ceff, tuple(u), tuple(s), tuple(t)
 
 
 def compute_stress_analysis(workspace, elast_map, prescribed_bc, side_bc='p', tolerance=1e-5, maxiter=100000,

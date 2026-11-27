@@ -1425,5 +1425,76 @@ class TestIterativeTolerance(unittest.TestCase):
         np.testing.assert_allclose(keff_bicg, keff_ref, rtol=1e-8, atol=1e-12)
 
 
+class TestAllDirections(unittest.TestCase):
+    # direction='all' runs the single-direction solves in turn, under one memory estimate that adds the fields
+    # kept from the earlier directions
+
+    @classmethod
+    def setUpClass(cls):
+        cls.ws = puma.Workspace.from_array(np.random.default_rng(3).integers(1, 3, (8, 7, 6)).astype(np.uint16))
+        cls.iso_map = puma.IsotropicConductivityMap()
+        cls.iso_map.add_material((1, 1), 1)
+        cls.iso_map.add_material((2, 2), 7)
+        cls.aniso_map = puma.AnisotropicConductivityMap()
+        cls.aniso_map.add_material((1, 1), 1, 2, 3, 0.1, 0.2, 0.3)
+        cls.aniso_map.add_material((2, 2), 5, 4, 6, 0, 0, 0)
+
+    def test_matches_single_directions(self):
+        for cond_map, method in ((self.iso_map, 'fv'), (self.aniso_map, 'fv'), (self.aniso_map, 'fe')):
+            keff, T, q = puma.compute_thermal_conductivity(self.ws, cond_map, 'all', method=method,
+                                                           display_iter=False)
+            self.assertEqual((keff.shape, len(T), len(q)), ((3, 3), 3, 3))
+            for i, direction in enumerate('xyz'):
+                keff_i, T_i, q_i = puma.compute_thermal_conductivity(self.ws, cond_map, direction, method=method,
+                                                                     display_iter=False)
+                np.testing.assert_array_equal(keff[:, i], keff_i)
+                np.testing.assert_array_equal(T[i], T_i)
+                np.testing.assert_array_equal(q[i], q_i)
+
+    def test_without_fields(self):
+        keff, _, _ = puma.compute_thermal_conductivity(self.ws, self.iso_map, 'all', display_iter=False)
+        keff_nf, V, q = puma.compute_electrical_conductivity(self.ws, self.iso_map, 'ALL', display_iter=False,
+                                                              output_fields=False)
+        np.testing.assert_array_equal(keff_nf, keff)
+        self.assertEqual((V, q), ((None,) * 3, (None,) * 3))
+        _, T, q = puma.compute_thermal_conductivity(self.ws, self.iso_map, 'x', display_iter=False,
+                                                    output_fields=False)
+        self.assertTrue(T is None and q is None)
+
+    def test_one_memory_estimate(self):
+        from unittest import mock
+        from pumapy.physics_models.finite_volume import isotropic_conductivity, mpfa_conductivity
+        from pumapy.physics_models.finite_element import fe_conductivity
+        for module, cond_map, method in ((isotropic_conductivity, self.iso_map, 'fv'),
+                                         (mpfa_conductivity, self.aniso_map, 'fv'),
+                                         (fe_conductivity, self.aniso_map, 'fe')):
+            for fields in (True, False):
+                with mock.patch.object(module, 'estimate_max_memory') as estimate:
+                    puma.compute_thermal_conductivity(self.ws, cond_map, 'all', method=method, display_iter=False,
+                                                      output_fields=fields)
+                estimate.assert_called_once()
+                kwargs = estimate.call_args.kwargs
+                self.assertEqual((kwargs['directions'], kwargs['output_fields']), (3, fields))
+
+    def test_memory_estimate_adds_kept_fields(self):
+        from pumapy.utilities.generic_checks import estimate_max_memory
+        shape = (20, 30, 40)
+        voxels = 20 * 30 * 40
+        for prop, kept, directions in (('isotropic_conductivity', 32, 3), ('anisotropic_conductivity', 32, 3),
+                                       ('conductivity_fe', 32, 3), ('tortuosity', 8, 3), ('elasticity', 72, 6),
+                                       ('elasticity_fe', 72, 6), ('permeability', 24, 3)):
+            single = estimate_max_memory(prop, shape, 'cg')
+            self.assertEqual(estimate_max_memory(prop, shape, 'cg', directions=directions),
+                             single + (directions - 1) * kept * voxels)
+            self.assertEqual(estimate_max_memory(prop, shape, 'cg', directions=directions, output_fields=False),
+                             single)
+        # the direct permeability solve takes the three loads at once: no direction waits with its fields
+        self.assertEqual(estimate_max_memory('permeability', shape, 'direct', directions=3),
+                         estimate_max_memory('permeability', shape, 'direct'))
+        for directions in (0, 1.5, True):
+            with self.assertRaisesRegex(Exception, 'directions'):
+                estimate_max_memory('tortuosity', shape, directions=directions)
+
+
 if __name__ == '__main__':
     unittest.main()

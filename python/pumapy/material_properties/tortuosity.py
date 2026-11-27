@@ -4,18 +4,20 @@ from pumapy.physics_models.finite_volume.isotropic_conductivity import Isotropic
 from pumapy.utilities.generic_checks import check_ws_cutoff
 from pumapy.utilities.logger import print_warning
 from scipy import ndimage
+import gc
 import numpy as np
 
 
 def compute_continuum_tortuosity(workspace, cutoff, direction, side_bc='p',
-                                 tolerance=1e-4, maxiter=10000, solver_type='cg', display_iter=True, matrix_free=True):
+                                 tolerance=1e-4, maxiter=10000, solver_type='cg', display_iter=True, matrix_free=True,
+                                 output_fields=True):
     """ Compute a phase's continuum tortuosity factor from its effective diffusivity with isotropic FV
 
         :param workspace: domain (at least 3x3x3 voxels)
         :type workspace: pumapy.Workspace
         :param cutoff: inclusive range (low, high) of the diffusing phase
         :type cutoff: (int, int)
-        :param direction: loaded direction, 'x', 'y' or 'z'
+        :param direction: loaded direction, 'x', 'y' or 'z', or 'all' to solve the three in turn
         :type direction: str
         :param side_bc: 'p' for a periodic cell, or 's' for prescribed concentrations on the two loaded faces
             and no flux through the side faces, as in compute_thermal_conductivity
@@ -30,6 +32,9 @@ def compute_continuum_tortuosity(workspace, cutoff, direction, side_bc='p',
         :type display_iter: bool
         :param matrix_free: use the matrix-free operator (iterative solvers only)
         :type matrix_free: bool
+        :param output_fields: return C, or None in its place. With direction='all', False also saves the memory of
+            keeping each direction's field
+        :type output_fields: bool
         :return: ``(eta, D, porosity, C)``:
 
             * eta: porosity divided by each entry of D. Only the entry along the loaded axis is a tortuosity
@@ -38,14 +43,19 @@ def compute_continuum_tortuosity(workspace, cutoff, direction, side_bc='p',
               to the diffusivity of the selected phase.
             * porosity: volume fraction of the selected phase.
             * C: concentration field, shape (X, Y, Z), for a unit concentration drop along the loaded direction.
-        :rtype: (list, list, float, numpy.ndarray)
+
+            With direction='all', eta and D have shape (3, 3), one column per loaded direction (x, y, z), so the
+            diagonal of eta holds the three tortuosity factors; C is a tuple of the three concentration fields.
+        :rtype: (list, list, float, numpy.ndarray), or (numpy.ndarray, numpy.ndarray, float, tuple) with
+            direction='all'
         :raises ValueError: if solver_type is unsupported
         :raises Exception: if inputs are invalid, the solver reports failure or its solution is non-finite
 
         Values of C outside the selected phase and in closed pores are not physical. Transport requires a
         face-connected path joining the two loaded faces (side_bc='s') or winding around the periodic cell along
         the loaded axis (side_bc='p'). Without such a path, a warning is printed and the returned D is zero and
-        eta is infinite. The loaded entry is a dimensionless transport factor, not a geometric path-length ratio.
+        eta is infinite (that direction's column with direction='all'). The loaded entry is a dimensionless
+        transport factor, not a geometric path-length ratio.
 
         :Example:
 
@@ -74,8 +84,8 @@ def compute_continuum_tortuosity(workspace, cutoff, direction, side_bc='p',
     """
 
     direction = str(direction).lower()
-    if direction not in ('x', 'y', 'z'):
-        raise Exception("Invalid simulation direction, it can only be 'x', 'y' or 'z'.")
+    if direction not in ('x', 'y', 'z', 'all'):
+        raise Exception("Invalid simulation direction, it can only be 'x', 'y', 'z' or 'all'.")
 
     check_ws_cutoff(workspace, cutoff)
 
@@ -87,29 +97,43 @@ def compute_continuum_tortuosity(workspace, cutoff, direction, side_bc='p',
     if workspace.matrix.max() > cutoff[1]:
         cond_map.add_material((cutoff[1] + 1, 65535), 0)
 
-    solver = IsotropicConductivity(workspace, cond_map, direction, side_bc, None,
-                                   tolerance, maxiter, solver_type, display_iter, matrix_free)
+    def solve_direction(loaded, estimate_directions):
+        solver = IsotropicConductivity(workspace, cond_map, loaded, side_bc, None,
+                                       tolerance, maxiter, solver_type, display_iter, matrix_free)
+        solver.estimate_property = "tortuosity"
+        solver.estimate_directions, solver.estimate_fields = estimate_directions, output_fields
 
-    solver.error_check()
+        solver.error_check()
 
-    percolating = _percolates(
-        np.logical_and(workspace.matrix >= cutoff[0], workspace.matrix <= cutoff[1]),
-        'xyz'.index(solver.direction), solver.side_bc == 'p')
+        percolating = _percolates(
+            np.logical_and(workspace.matrix >= cutoff[0], workspace.matrix <= cutoff[1]),
+            'xyz'.index(solver.direction), solver.side_bc == 'p')
 
-    solver.log_input()
-    solver.compute()
-    if not percolating:
-        print_warning("The diffusing phase does not percolate along '" + solver.direction +
-                      "': returning zero diffusivity and infinite tortuosity")
-        solver.keff = [0.0, 0.0, 0.0]
-    solver.log_output()
+        solver.log_input()
+        solver.compute()
+        if not percolating:
+            print_warning("The diffusing phase does not percolate along '" + solver.direction +
+                          "': returning zero diffusivity and infinite tortuosity")
+            solver.keff = [0.0, 0.0, 0.0]
+        solver.log_output()
+        return solver.keff, (solver.T if output_fields else None)
+
+    if direction != 'all':
+        D, C = solve_direction(direction, 1)
+    else:
+        D, C = np.zeros((3, 3)), [None] * 3
+        for i, loaded in enumerate('xyz'):
+            print('Running {} direction'.format(loaded))
+            D[:, i], C[i] = solve_direction(loaded, 3 if i == 0 else 0)
+            gc.collect()  # solvers hold reference cycles: free this one before the next direction
+        C = tuple(C)
 
     porosity = compute_volume_fraction(workspace, cutoff)
-    keff = np.asarray(solver.keff, dtype=float)
-    eta = np.full(3, float('inf'))
+    keff = np.asarray(D, dtype=float)
+    eta = np.full(keff.shape, float('inf'))
     np.divide(porosity, keff, out=eta, where=keff != 0)
 
-    return eta.tolist(), solver.keff, porosity, solver.T
+    return (eta if direction == 'all' else eta.tolist()), D, porosity, C
 
 
 def _percolates(void, axis, periodic):

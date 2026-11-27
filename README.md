@@ -86,6 +86,10 @@ A few practical notes:
 - The permeability requirement scales almost linearly with the open (fluid) volume fraction;
   the table assumes a very open structure (89 percent porosity), so it is an upper bound for
   most materials (e.g. at 50 percent porosity the 300<sup>3</sup> requirement falls to 20 GB).
+- The figures are for one loaded direction. With direction='all', the fields of the solved
+  directions stay in memory while the next ones are solved, which adds 1.6 GB at 300<sup>3</sup>
+  for conductivity, 9.1 GB for elasticity and 1.2 GB for permeability. Set output_fields=False
+  to omit the field arrays (each field entry is then None).
 
 ## Installation
 

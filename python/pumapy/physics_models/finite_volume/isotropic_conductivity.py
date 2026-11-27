@@ -23,6 +23,8 @@ class IsotropicConductivity(PropertySolver):
         self.cond = np.zeros([1, 1, 1])
 
         self.matrix_free = matrix_free
+        # property of the memory estimate printed by compute(); the tortuosity wrapper sets 'tortuosity'
+        self.estimate_property = "isotropic_conductivity"
         self.cond_map = cond_map
         self.direction = str(direction).lower()
         self.side_bc = side_bc
@@ -55,7 +57,9 @@ class IsotropicConductivity(PropertySolver):
 
     def compute(self):
         t = Timer()
-        estimate_max_memory("isotropic_conductivity", self.ws.get_shape(), self.solver_type, mf=self.matrix_free)
+        if self.estimate_directions:
+            estimate_max_memory(self.estimate_property, self.ws.get_shape(), self.solver_type, mf=self.matrix_free,
+                                directions=self.estimate_directions, output_fields=self.estimate_fields)
         self.initialize()
         self.assemble_bvector()  # needs to be first because of prescribed_bc
         self.assemble_Amatrix()

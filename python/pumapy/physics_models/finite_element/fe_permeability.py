@@ -148,7 +148,8 @@ class Permeability(PropertySolver):
     def compute(self):
         t = Timer()
         estimate_max_memory("permeability", self.ws.get_shape(), self.solver_type,
-                            mf=self.matrix_free, perm_fluid_vf=self.ws.porosity((0, 0), display=False))
+                            mf=self.matrix_free, perm_fluid_vf=self.ws.porosity((0, 0), display=False),
+                            directions=3 if self.direction == 'xyz' else 1, output_fields=self.output_fields)
         self.create_element_matrices()
         self.initialize()
         self.assemble_Amatrix()
@@ -351,9 +352,14 @@ class Permeability(PropertySolver):
                 self.solve_direct()
             else:
                 print("Solving Ax=b using minres solver", end='')
+                self.x = None  # free the previous direction's solution before this solve
                 self.x = self.checked_minres(self.bvec)
             self.x_full[self.reduce] = self.x
             self.compute_effective_coefficient(d)
+            if len(self.direction) > 1:  # 'all': each column as its direction ends
+                i = 'xyz'.index(d)
+                print('\nEffective permeability tensor ({} column): \n{}'.format(
+                    ('first', 'second', 'third')[i], self.keff[:, i] * self.voxlength ** 2 / self.nels))
 
         self.keff = (self.keff * self.voxlength ** 2) / self.nels
         print('\nEffective permeability tensor: \n{}'.format(self.keff))
@@ -753,8 +759,10 @@ class Permeability(PropertySolver):
 
     def error_check(self):
         self.direction = str(self.direction).lower()
-        if self.direction not in ['xyz', 'x', 'y', 'z']:
-            raise Exception("Invalid direction, it can only be 'xyz', 'x', 'y', 'z'.")
+        if self.direction not in ['x', 'y', 'z', 'all']:
+            raise Exception("Invalid direction, it can only be 'x', 'y', 'z' or 'all'.")
+        if self.direction == 'all':
+            self.direction = 'xyz'  # solve() loads the three directions in turn
 
         if self.solver_type == 'direct':
             self.direction = 'd'

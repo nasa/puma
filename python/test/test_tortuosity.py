@@ -201,3 +201,29 @@ class TestTortuosity(unittest.TestCase):
         np.testing.assert_array_equal(keff, [0.0, 0.0, 0.0])
         np.testing.assert_allclose(C[:2], 0, atol=1e-10)
         np.testing.assert_allclose(C[8:], 1, rtol=1e-10)
+
+    def test_all_directions(self):
+        # the single-direction solves in turn, under one memory estimate; the x channel blocks y and z
+        from pumapy.physics_models.finite_volume import isotropic_conductivity
+        porous = puma.Workspace.from_array((np.random.default_rng(4).random((10, 9, 8)) < 0.3).astype(np.uint16))
+        for ws in (porous, self.ws_channel_x):
+            eta, D, porosity, C = puma.compute_continuum_tortuosity(ws, (0, 0), 'all', side_bc='s', tolerance=1e-8,
+                                                                    display_iter=False)
+            self.assertEqual((eta.shape, D.shape, len(C)), ((3, 3), (3, 3), 3))
+            for i, direction in enumerate('xyz'):
+                eta_i, D_i, porosity_i, C_i = puma.compute_continuum_tortuosity(
+                    ws, (0, 0), direction, side_bc='s', tolerance=1e-8, display_iter=False)
+                np.testing.assert_array_equal(eta[:, i], eta_i)
+                np.testing.assert_array_equal(D[:, i], D_i)
+                np.testing.assert_array_equal(C[i], C_i)
+                self.assertEqual(porosity, porosity_i)
+        self.assertTrue(np.all(D[:, 1:] == 0) and np.all(np.isinf(eta[:, 1:])))  # the x channel, solved last
+        with mock.patch.object(isotropic_conductivity, 'estimate_max_memory') as estimate:
+            _, D_nf, _, C_nf = puma.compute_continuum_tortuosity(self.ws_channel_x, (0, 0), 'ALL', side_bc='s',
+                                                                 tolerance=1e-8, display_iter=False,
+                                                                 output_fields=False)
+        np.testing.assert_array_equal(D_nf, D)
+        self.assertEqual(C_nf, (None, None, None))
+        estimate.assert_called_once()
+        self.assertEqual((estimate.call_args.args[0], estimate.call_args.kwargs['directions'],
+                          estimate.call_args.kwargs['output_fields']), ('tortuosity', 3, False))

@@ -42,12 +42,13 @@ cond_map.add_material_to_orient((90, 255), 12., 0.7)
 #.  1. workspace - the computational domain for the simulation, containing your material microstructure
 #.  2. cond_map - an AnisotropicConductivityMap covering every voxel.
 #.     Axial/radial definitions require workspace.orientation
-#.  3. direction - the simulation direction, 'x', 'y' or 'z'
+#.  3. direction - the simulation direction, 'x', 'y' or 'z', or 'all' to run the three in turn
 #.  4. side_bc - 'p' (default) solves a periodic cell; 's' holds the two loaded faces at 0 and 1 with insulated sides
 #.  5. tolerance (optional) - relative tolerance of the iterative solver, defaults to 1e-5
 #.  6. maxiter (optional) - iteration limit passed to the iterative solver, defaults to 10,000
 #.  7. solver_type (optional) - 'bicgstab' (default), 'gmres' or 'direct' for MPFA
 #.  8. method - 'fv' selects MPFA for this map; 'fv-mpfa' selects MPFA for either map type; 'fe' selects FE
+#.  9. output_fields (optional) - return the temperature and flux fields (True, default), or None in their place (False)
 
 # With method='fv', the anisotropic map selects MPFA
 k_eff_x, T_x, q_x = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'x', 'p', tolerance=1e-4, method='fv')
@@ -85,10 +86,11 @@ cond_map = puma.IsotropicConductivityMap()
 cond_map.add_material((0, 89), 0.0257)
 cond_map.add_material((90, 255), 12)
 
+# Each solver below runs the three directions in one call (direction='all'). Only the tensors are compared, so
+# output_fields=False saves the memory of keeping the fields of every direction
 print("\nIsotropic solver")
-k_eff_x, T_x, q_x = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'x', 'p', tolerance=1e-4, method='fv')
-k_eff_y, T_y, q_y = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'y', 'p', tolerance=1e-4, method='fv')
-k_eff_z, T_z, q_z = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'z', 'p', tolerance=1e-4, method='fv')
+k_eff, _, _ = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'all', 'p', tolerance=1e-4, method='fv',
+                                                output_fields=False)
 
 puma.compute_orientation_st(ws_fiberform, cutoff=(90, 255))
 
@@ -97,19 +99,14 @@ cond_map.add_isotropic_material((0, 89), 0.0257)
 cond_map.add_material_to_orient((90, 255), 12., 12)
 
 print("\nAnisotropic solver")
-k_eff_x_ani, T_x_ani, q_x_ani = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'x', 'p', tolerance=1e-4, method='fv')
-k_eff_y_ani, T_y_ani, q_y_ani = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'y', 'p', tolerance=1e-4, method='fv')
-k_eff_z_ani, T_z_ani, q_z_ani = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'z', 'p', tolerance=1e-4, method='fv')
+k_eff_ani, _, _ = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'all', 'p', tolerance=1e-4, method='fv',
+                                                    output_fields=False)
 
 print("\nEffective conductivity using isotropic solver")
-print("[", k_eff_x[0], k_eff_y[0], k_eff_z[0], "]")
-print("[", k_eff_x[1], k_eff_y[1], k_eff_z[1], "]")
-print("[", k_eff_x[2], k_eff_y[2], k_eff_z[2], "]")
+print(k_eff)
 
 print("\nEffective conductivity using anisotropic solver")
-print("[", k_eff_x_ani[0], k_eff_y_ani[0], k_eff_z_ani[0], "]")
-print("[", k_eff_x_ani[1], k_eff_y_ani[1], k_eff_z_ani[1], "]")
-print("[", k_eff_x_ani[2], k_eff_y_ani[2], k_eff_z_ani[2], "]")
+print(k_eff_ani)
 
 # The small differences between the printed tensors come from the iterative solver tolerance (1e-4).
 # Tighten the tolerance for closer agreement.
@@ -137,14 +134,10 @@ cond_map.add_isotropic_material((0, 89), 0.0257)
 cond_map.add_material_to_orient((90, 255), 12., 12)
 
 print("\nFinite element solver")
-k_eff_x_ani_fe, T_x_ani, q_x_ani = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'x', method='fe')
-k_eff_y_ani_fe, T_y_ani, q_y_ani = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'y', method='fe')
-k_eff_z_ani_fe, T_z_ani, q_z_ani = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'z', method='fe')
+k_eff_ani_fe, _, _ = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'all', method='fe', output_fields=False)
 
 print("\nEffective conductivity using the finite element solver")
-print("[", k_eff_x_ani_fe[0], k_eff_y_ani_fe[0], k_eff_z_ani_fe[0], "]")
-print("[", k_eff_x_ani_fe[1], k_eff_y_ani_fe[1], k_eff_z_ani_fe[1], "]")
-print("[", k_eff_x_ani_fe[2], k_eff_y_ani_fe[2], k_eff_z_ani_fe[2], "]")
+print(k_eff_ani_fe)
 
 
 

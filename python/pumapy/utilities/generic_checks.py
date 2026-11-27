@@ -112,7 +112,7 @@ def validate_material_coverage(workspace_matrix, map_ranges, map_name):
 
 
 def estimate_max_memory(material_property, workspace_shape, solver_type='iterative', need_to_orient=False,
-                        mf=True, perm_fluid_vf=1.):
+                        mf=True, perm_fluid_vf=1., directions=1, output_fields=True):
     """ Estimate the extra peak memory required to run a material property
         simulation on a domain: the maximum over the run's phases (assembly,
         sparse conversion, solve, recovery) for the selected route, above the
@@ -138,6 +138,12 @@ def estimate_max_memory(material_property, workspace_shape, solver_type='iterati
         :param perm_fluid_vf: fluid (open) volume fraction assumed by the permeability estimate, which scales
             almost linearly with it (the default 1 is the upper bound)
         :type perm_fluid_vf: float
+        :param directions: loaded directions solved by one call: 3 for direction='all' (6 for elasticity). The direct
+            permeability solve takes the three loads at once and adds nothing
+        :type directions: int
+        :param output_fields: whether the call returns the fields of every direction, which then stay in memory
+            while the later directions are solved
+        :type output_fields: bool
         :return: number of Bytes (the printed estimate uses binary multiples: 1 KB = 1024 B, 1 MB = 1024^2 B, ...)
         :rtype: int
     """
@@ -151,6 +157,8 @@ def estimate_max_memory(material_property, workspace_shape, solver_type='iterati
     if not (isinstance(workspace_shape, (tuple, list)) and len(workspace_shape) == 3
             and all(isinstance(s, numbers.Integral) and not isinstance(s, bool) and s > 0 for s in workspace_shape)):
         raise Exception("workspace_shape must be three positive integers, got {}".format(workspace_shape))
+    if not (isinstance(directions, numbers.Integral) and not isinstance(directions, bool) and directions >= 1):
+        raise Exception("directions must be a positive integer, got {}".format(directions))
 
     def convert_bytes_size(size_bytes):
         if size_bytes == 0:
@@ -258,8 +266,15 @@ def estimate_max_memory(material_property, workspace_shape, solver_type='iterati
             phases['reduce'] = base + 41 * ent
             phases['solve'] = base + 12 * ent + 32 * N + (kry + 1) * 8 * ndof_red
 
+    # fields kept from the earlier directions while the later ones are solved (bytes per voxel): temperature and
+    # flux, concentration, displacement and stresses, velocity; the direct permeability solve takes the three loads
+    # at once
+    kept = {'isotropic_conductivity': 32, 'anisotropic_conductivity': 32, 'conductivity_fe': 32, 'tortuosity': 8,
+            'elasticity': 72, 'elasticity_fe': 72, 'permeability': 24}[material_property]
+    carry = (directions - 1) * kept * N if output_fields and not (direct and material_property == 'permeability') else 0
+
     # interpreter and allocator pool floor
-    total_bytes = math.ceil(max(phases.values())) + 16 * 1024 ** 2
+    total_bytes = math.ceil(max(phases.values()) + carry) + 16 * 1024 ** 2
 
     est_str = convert_bytes_size(total_bytes)
     if direct:

@@ -32,6 +32,8 @@ mat_elast = puma.experimental.ElasticityMap()
 mat_elast.add_isotropic_material((0, 0), 68.3, 0.3)
 mat_elast.add_isotropic_material((1, 1), 379.3, 0.1)
 
+# one call per loading direction, each returning one column of C (the FiberForm example below solves the six in one
+# call with direction='all')
 C = np.zeros((6, 6))
 C[:, 0], u, s, t = puma.experimental.compute_elasticity(ws, mat_elast, direction='x',  method='fe')
 C[:, 1], u, s, t = puma.experimental.compute_elasticity(ws, mat_elast, direction='y',  method='fe')
@@ -71,17 +73,14 @@ mat_elast = puma.experimental.ElasticityMap()
 mat_elast.add_isotropic_material((0, 0), 1e-5, 0)
 mat_elast.add_material_to_orient((1, 1), 10, 8, 0.3, 0.3, 5)
 
-# long-running: about a quarter of an hour for the six directions on a single core
-C = np.zeros((6, 6))
-C[:, 0], u, s, t = puma.experimental.compute_elasticity(ws, mat_elast, direction='x', method='fe')
-u[ws.matrix == 0] = 0  # set air to zero, i.e. no displacement
-puma.experimental.warp_elasticity_fields(ws, u, s, t, scale_factor=1, notebook=notebook)
+# long-running: about a quarter of an hour for the six directions on a single core. One call with direction='all'
+# solves them in turn, and returns the whole tensor and tuples of the six directions' fields, in Voigt order
+C, u, s, t = puma.experimental.compute_elasticity(ws, mat_elast, direction='all', method='fe')
 
-C[:, 1], u, s, t = puma.experimental.compute_elasticity(ws, mat_elast, direction='y', method='fe')
-C[:, 2], u, s, t = puma.experimental.compute_elasticity(ws, mat_elast, direction='z', method='fe')
-C[:, 3], u, s, t = puma.experimental.compute_elasticity(ws, mat_elast, direction='yz', method='fe')
-C[:, 4], u, s, t = puma.experimental.compute_elasticity(ws, mat_elast, direction='xz', method='fe')
-C[:, 5], u, s, t = puma.experimental.compute_elasticity(ws, mat_elast, direction='xy', method='fe')
+# the fields of the x direction
+u_x = u[0]
+u_x[ws.matrix == 0] = 0  # set air to zero, i.e. no displacement
+puma.experimental.warp_elasticity_fields(ws, u_x, s[0], t[0], scale_factor=1, notebook=notebook)
 
 print(C)
 coeffs = puma.experimental.get_E_nu_from_elasticity(C)

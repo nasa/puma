@@ -28,53 +28,53 @@ class TestPermeability(unittest.TestCase):
                              [-9.8181854337e-4, -4.3242020792e-4, 4.528418993486e-2]]
 
     def test_analytical_direct(self):
-        keff, (u_x, u_y, u_z) = puma.compute_permeability(self.ws_an, (1, 1), solver_type='direct')
+        keff, (u_x, u_y, u_z) = puma.compute_permeability(self.ws_an, (1, 1), 'all', solver_type='direct')
         np.testing.assert_array_almost_equal(keff, self.analytical_answer, decimal=6)
         self.check_velocity_fields(self.ws_an, keff, u_x, u_y, u_z)
 
     def test_analytical_minres_noprec(self):
-        keff, (u_x, u_y, u_z) = puma.compute_permeability(self.ws_an, (1, 1), solver_type='minres', tol=1e-8, maxiter=10000, precondition=False)
+        keff, (u_x, u_y, u_z) = puma.compute_permeability(self.ws_an, (1, 1), 'all', solver_type='minres', tol=1e-8, maxiter=10000, precondition=False)
         np.testing.assert_array_almost_equal(keff, self.analytical_answer, decimal=6)
         self.check_velocity_fields(self.ws_an, keff, u_x, u_y, u_z)
 
     def test_analytical_minres_nomf_noprec(self):
-        keff, (u_x, u_y, u_z) = puma.compute_permeability(self.ws_an, (1, 1), solver_type='minres', tol=1e-8, maxiter=10000, matrix_free=False, precondition=False)
+        keff, (u_x, u_y, u_z) = puma.compute_permeability(self.ws_an, (1, 1), 'all', solver_type='minres', tol=1e-8, maxiter=10000, matrix_free=False, precondition=False)
         np.testing.assert_array_almost_equal(keff, self.analytical_answer, decimal=6)
         self.check_velocity_fields(self.ws_an, keff, u_x, u_y, u_z)
 
     def test_analytical_minres(self):
-        keff, (u_x, u_y, u_z) = puma.compute_permeability(self.ws_an, (1, 1), solver_type='minres', tol=1e-7, maxiter=10000)
+        keff, (u_x, u_y, u_z) = puma.compute_permeability(self.ws_an, (1, 1), 'all', solver_type='minres', tol=1e-7, maxiter=10000)
         np.testing.assert_array_almost_equal(keff, self.analytical_answer, decimal=6)
         self.check_velocity_fields(self.ws_an, keff, u_x, u_y, u_z)
 
     def test_analytical_minres_nomf(self):
-        keff, (u_x, u_y, u_z) = puma.compute_permeability(self.ws_an, (1, 1), solver_type='minres', tol=1e-7, maxiter=10000, matrix_free=False)
+        keff, (u_x, u_y, u_z) = puma.compute_permeability(self.ws_an, (1, 1), 'all', solver_type='minres', tol=1e-7, maxiter=10000, matrix_free=False)
         np.testing.assert_array_almost_equal(keff, self.analytical_answer, decimal=6)
         self.check_velocity_fields(self.ws_an, keff, u_x, u_y, u_z)
 
 
     def test_chpack_direct(self):
-        keff, (u_x, u_y, u_z) = puma.compute_permeability(self.ws_chpack, (1, 1), solver_type='direct')
+        keff, (u_x, u_y, u_z) = puma.compute_permeability(self.ws_chpack, (1, 1), 'all', solver_type='direct')
         np.testing.assert_array_almost_equal(keff, self.chpack_answer, decimal=6)
         self.check_velocity_fields(self.ws_chpack, keff, u_x, u_y, u_z)
 
     def test_chpack_minres_noprec(self):
-        keff, (u_x, u_y, u_z) = puma.compute_permeability(self.ws_chpack, (1, 1), solver_type='minres', tol=1e-8, maxiter=10000, precondition=False)
+        keff, (u_x, u_y, u_z) = puma.compute_permeability(self.ws_chpack, (1, 1), 'all', solver_type='minres', tol=1e-8, maxiter=10000, precondition=False)
         np.testing.assert_array_almost_equal(keff, self.chpack_answer, decimal=6)
         self.check_velocity_fields(self.ws_chpack, keff, u_x, u_y, u_z)
 
     def test_chpack_minres_nomf_noprec(self):
-        keff, (u_x, u_y, u_z) = puma.compute_permeability(self.ws_chpack, (1, 1), solver_type='minres', tol=1e-8, maxiter=10000, matrix_free=False, precondition=False)
+        keff, (u_x, u_y, u_z) = puma.compute_permeability(self.ws_chpack, (1, 1), 'all', solver_type='minres', tol=1e-8, maxiter=10000, matrix_free=False, precondition=False)
         np.testing.assert_array_almost_equal(keff, self.chpack_answer, decimal=6)
         self.check_velocity_fields(self.ws_chpack, keff, u_x, u_y, u_z)
 
     def test_chpack_minres(self):
-        keff, (u_x, u_y, u_z) = puma.compute_permeability(self.ws_chpack, (1, 1), solver_type='minres', tol=1e-7, maxiter=10000)
+        keff, (u_x, u_y, u_z) = puma.compute_permeability(self.ws_chpack, (1, 1), 'all', solver_type='minres', tol=1e-7, maxiter=10000)
         np.testing.assert_array_almost_equal(keff, self.chpack_answer, decimal=6)
         self.check_velocity_fields(self.ws_chpack, keff, u_x, u_y, u_z)
 
     def test_chpack_minres_nomf(self):
-        keff, (u_x, u_y, u_z) = puma.compute_permeability(self.ws_chpack, (1, 1), solver_type='minres', tol=1e-7, maxiter=10000, matrix_free=False)
+        keff, (u_x, u_y, u_z) = puma.compute_permeability(self.ws_chpack, (1, 1), 'all', solver_type='minres', tol=1e-7, maxiter=10000, matrix_free=False)
         np.testing.assert_array_almost_equal(keff, self.chpack_answer, decimal=6)
         self.check_velocity_fields(self.ws_chpack, keff, u_x, u_y, u_z)
 
@@ -85,10 +85,10 @@ class TestPermeability(unittest.TestCase):
         rng = np.random.RandomState(5)
         ws = puma.Workspace.from_array((rng.rand(10, 8, 7) < 0.3).astype(np.uint16))
         ws.voxel_length = 1.0
-        _, ref = puma.compute_permeability(ws, (1, 1), solver_type='minres', tol=1e-12, display_iter=False)
+        _, ref = puma.compute_permeability(ws, (1, 1), 'all', solver_type='minres', tol=1e-12, display_iter=False)
         scale = max(np.abs(u).max() for u in ref)
         for opts in (dict(solver_type='direct'), dict(solver_type='minres', tol=1e-12, matrix_free=False)):
-            _, fields = puma.compute_permeability(ws, (1, 1), display_iter=False, **opts)
+            _, fields = puma.compute_permeability(ws, (1, 1), 'all', display_iter=False, **opts)
             for u, u_ref in zip(fields, ref):
                 np.testing.assert_allclose(u, u_ref, rtol=0, atol=1e-8 * scale)
 
@@ -109,10 +109,10 @@ class TestPermeabilityControls(unittest.TestCase):
               dict(solver_type='minres', tol=1e-10, maxiter=20000, matrix_free=False))
 
     @staticmethod
-    def solve(matrix, **options):
+    def solve(matrix, direction='all', **options):
         ws = puma.Workspace.from_array(np.asarray(matrix, dtype=np.uint16))
         ws.voxel_length = 1.
-        return puma.compute_permeability(ws, (1, 1), display_iter=False, **options)
+        return puma.compute_permeability(ws, (1, 1), direction, display_iter=False, **options)
 
     def test_closed_and_contact_pores_carry_no_flow(self):
         cavity = np.ones((6, 6, 5))
@@ -194,7 +194,7 @@ class TestPermeabilityControls(unittest.TestCase):
             for matrix_free in (True, False):
                 ws = puma.Workspace.from_array(np.asarray(matrix, dtype=np.uint16))
                 ws.voxel_length = 1.
-                solver = Permeability(ws, (1, 1), 'xyz', 1e-10, 20000, 'minres', False, matrix_free, True, False)
+                solver = Permeability(ws, (1, 1), 'all', 1e-10, 20000, 'minres', False, matrix_free, True, False)
                 solver.error_check()
                 solver.compute()
                 scaling = 1. / solver.M.diagonal()
@@ -215,6 +215,35 @@ class TestPermeabilityControls(unittest.TestCase):
                 keff, fields = self.solve(matrix, **route)
                 self.assertLess(np.abs(keff[:, axis]).max(), 1e-8)
                 self.assertLess(np.abs(fields[axis]).max(), 1e-8)
+
+    def test_all_directions_match_single_directions(self):
+        from unittest import mock
+        from pumapy.physics_models.finite_element import fe_permeability
+        matrix = (np.random.default_rng(3).random((6, 5, 4)) < 0.3).astype(float)
+        options = dict(solver_type='minres', tol=1e-10, maxiter=20000)
+        keff, fields = self.solve(matrix, 'ALL', **options)
+        for i, direction in enumerate('xyz'):
+            keff_i, fields_i = self.solve(matrix, direction, **options)
+            np.testing.assert_array_equal(keff[:, i], keff_i[:, i])
+            np.testing.assert_array_equal(fields[i], fields_i[i])
+        keff_nf, fields_nf = self.solve(matrix, output_fields=False, **options)
+        np.testing.assert_array_equal(keff_nf, keff)
+        self.assertEqual(fields_nf, (None, None, None))
+        for direction, directions in (('all', 3), ('y', 1)):  # one estimate, with the fields of the earlier loads
+            with mock.patch.object(fe_permeability, 'estimate_max_memory') as estimate:
+                self.solve(matrix, direction, **options)
+            estimate.assert_called_once()
+            self.assertEqual(estimate.call_args.kwargs['directions'], directions)
+        with mock.patch.object(fe_permeability, 'estimate_max_memory') as estimate:
+            self.solve(matrix, 'all', solver_type='direct')
+        args, kwargs = estimate.call_args  # the printed estimate equals the public one for a direct 'all' call
+        self.assertEqual(fe_permeability.estimate_max_memory(*args, **kwargs),
+                         fe_permeability.estimate_max_memory(*args, **dict(kwargs, directions=3)))
+        for direction in ('xyz', 'xy'):
+            with self.assertRaisesRegex(Exception, "'x', 'y', 'z' or 'all'"):
+                self.solve(matrix, direction, **options)
+        with self.assertRaises(TypeError):  # no default direction
+            puma.compute_permeability(puma.Workspace.from_array(matrix.astype(np.uint16)), (1, 1))
 
     def test_cellwise_product_matches_face_form(self):
         from unittest import mock

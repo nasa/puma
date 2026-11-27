@@ -64,7 +64,9 @@ class Elasticity(PropertySolver):
 
     def compute(self):
         t = Timer()
-        estimate_max_memory("elasticity", self.ws.matrix.shape, self.solver_type, self.need_to_orient)
+        if self.estimate_directions:
+            estimate_max_memory("elasticity", self.ws.matrix.shape, self.solver_type, self.need_to_orient,
+                                directions=self.estimate_directions, output_fields=self.estimate_fields)
         self.initialize()
         self.assemble_matrices()
         print("Time to assemble matrices: ", t.elapsed()); t.reset()

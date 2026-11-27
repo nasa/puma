@@ -47,7 +47,7 @@ cond_map.add_material((90, 255), 12)
 # Important simulation inputs: 
 #.  1. workspace - the computational domain for the simulation, containing your material microstructure
 #.  2. cond_map - an IsotropicConductivityMap assigning a conductivity to every voxel
-#.  3. direction - the simulation direction, 'x', 'y' or 'z'
+#.  3. direction - the simulation direction, 'x', 'y' or 'z', or 'all' to run the three in turn
 #.  4. side_bc - 'p' (default) solves a periodic cell; 's' holds the two loaded faces at 0 and 1 with insulated sides.
 #.     These are different problems and generally give different results on heterogeneous samples
 #.  5. tolerance - relative tolerance of the iterative solver, defaults to 1e-5
@@ -56,6 +56,7 @@ cond_map.add_material((90, 255), 12)
 #.  8. matrix_free - apply the operator without assembling the matrix (True, default), or assemble it (False).
 #.     This option applies to iterative isotropic FV and FE solves
 #.  9. method - 'fv' selects isotropic FV for this map; 'fv-mpfa' selects MPFA; 'fe' selects FE
+#. 10. output_fields - return the temperature and flux fields (True, default), or None in their place (False)
 
 # Before solving, every solver prints an estimate of the extra memory it needs. The same estimate can be computed in
 # advance with puma.estimate_max_memory, which returns it in bytes, e.g. to check whether a larger domain fits:
@@ -124,20 +125,16 @@ cond_map.add_material((0, 0), 0.0257)
 cond_map.add_material((1, 1), 12)
 # Note that the grayscale ranges have changed relative to the last example, since this image is already segmented
 
-# The thermal conductivity calculation needs to be run for each of the three simulation directions. 
-# For each simulation, a temperature gradient is forced in the simulation direction, and converged to steady state
-k_eff_x, T_x, q_x = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'x', 'p', tolerance=1e-4, method='fv')
-k_eff_y, T_y, q_y = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'y', 'p', tolerance=1e-4, method='fv')
-k_eff_z, T_z, q_z = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'z', 'p', tolerance=1e-4, method='fv')
+# Instead of one call per simulation direction, direction='all' runs the three simulations in turn. It returns the
+# whole tensor and tuples of the temperature and flux fields of the x, y and z simulations
+k_eff, T, q = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'all', 'p', tolerance=1e-4, method='fv')
 
 print("Effective thermal conductivity tensor:")
-print("[", k_eff_x[0], k_eff_y[0], k_eff_z[0], "]")
-print("[", k_eff_x[1], k_eff_y[1], k_eff_z[1], "]")
-print("[", k_eff_x[2], k_eff_y[2], k_eff_z[2], "]")
+print(k_eff)
 
-# Visualizing the temperature field: 
-puma.render_volume(T_y, solid_color=None, notebook=notebook, cmap='jet')
+# Visualizing the temperature field of the y simulation:
+puma.render_volume(T[1], solid_color=None, notebook=notebook, cmap='jet')
 
 
-# Visualizing the flux magnitude: 
-puma.render_volume(np.linalg.norm(q_y, axis=3), notebook=notebook, cmap='jet')
+# Visualizing the flux magnitude:
+puma.render_volume(np.linalg.norm(q[1], axis=3), notebook=notebook, cmap='jet')

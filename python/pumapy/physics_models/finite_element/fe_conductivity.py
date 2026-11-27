@@ -81,7 +81,10 @@ class ConductivityFE(PropertySolver):
 
     def compute(self):
         t = Timer()
-        estimate_max_memory("conductivity_fe", self.ws.matrix.shape, self.solver_type, self.need_to_orient, mf=self.matrix_free)
+        if self.estimate_directions:
+            estimate_max_memory("conductivity_fe", self.ws.matrix.shape, self.solver_type, self.need_to_orient,
+                                mf=self.matrix_free, directions=self.estimate_directions,
+                                output_fields=self.estimate_fields)
         self.initialize()
         self.compute_rhs()
         self.assemble_Amatrix()
