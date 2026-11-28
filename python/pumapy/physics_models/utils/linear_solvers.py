@@ -1,6 +1,5 @@
 import numpy as np
-from pumapy.utilities.logger import print_warning
-from scipy.sparse.linalg import bicgstab, spsolve, cg, gmres, minres
+from scipy.sparse.linalg import bicgstab, spsolve, cg, gmres
 import sys
 import time
 import warnings
@@ -86,10 +85,6 @@ class PropertySolver:
                                  restart=getattr(self, 'gmres_restart', None),
                                  callback=self.callback, callback_type='pr_norm')
 
-        elif self.solver_type == 'minres':
-            self.x, info = minres(self.Amat, self.bvec, x0=self.initial_guess, M=self.M,
-                                  rtol=self.tolerance, maxiter=self.maxiter, callback=self.callback)
-
         elif self.solver_type == 'cg':
             self.x, info = cg(self.Amat, self.bvec, x0=self.initial_guess, M=self.M,
                               rtol=self.tolerance, maxiter=self.maxiter, callback=self.callback)
@@ -122,16 +117,6 @@ class PropertySolver:
             rel_res = np.linalg.norm(self.Amat @ self.x - self.bvec) / np.linalg.norm(self.bvec)
             done = " ... Done ({} iterations, relative residual {:.1e}, tolerance {:.1e})".format(
                 self.callback.niter, rel_res, self.tolerance)
-            # MINRES rtol controls backward error ||r||/(||A||*||x||), not ||r||/||b||.
-            # For ill-conditioned systems this can be much looser than expected.
-            if self.solver_type == 'minres' and rel_res > 10 * self.tolerance:
-                alts = " or ".join("'{0}'".format(s) for s in ('cg', 'bicgstab')
-                                   if s in self.allowed_solvers) or "'direct'"
-                if self.display_iter and self.callback.niter > 0:
-                    print()  # end the progress line
-                print_warning("MINRES converged but the true relative residual ({:.2e}) exceeds the requested "
-                              "tolerance ({:.0e}) by {:.0f}x. Consider using {} solver, or tightening the "
-                              "tolerance.".format(rel_res, self.tolerance, rel_res / self.tolerance, alts))
 
         if self.del_matrices:
             del self.Amat, self.bvec, self.initial_guess, self.M

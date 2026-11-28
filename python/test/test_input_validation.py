@@ -5,6 +5,8 @@ import numpy as np
 import pumapy as puma
 from pumapy.physics_models.finite_volume.mpfa_conductivity import AnisotropicConductivity
 from pumapy.physics_models.finite_volume.mpsa_elasticity import Elasticity
+from pumapy.physics_models.finite_element.fe_conductivity import ConductivityFE
+from pumapy.physics_models.finite_element.fe_elasticity import ElasticityFE
 from pumapy.physics_models.finite_element.fe_permeability import Permeability
 from pumapy.physics_models.utils.linear_solvers import PropertySolver
 from pumapy.utilities.generic_checks import check_ws_cutoff
@@ -362,6 +364,10 @@ class TestSolverSelection(unittest.TestCase):
             AnisotropicConductivity(self.ws, self.am, 'x', 'p', None, 1e-5, 1000, 'cg', False)
         with self.assertRaises(ValueError):
             Permeability(self.ws, (1, 1), 'x', 1e-8, 1000, 'bicgstab', False, True, False, True)
+        with self.assertRaises(ValueError):
+            ConductivityFE(self.ws, self.am, 'x', 1e-5, 1000, 'minres', False, True)
+        with self.assertRaises(ValueError):
+            ElasticityFE(self.ws, self.em, 'x', 1e-5, 1000, 'minres', False, True)
 
     def test_allowed_request_constructs(self):
         solver = Elasticity(self.ws, self.em, 'x', 'p', 1e-5, 1000, 'bicgstab', False, None)

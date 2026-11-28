@@ -862,10 +862,6 @@ class TestFiniteElementElasticity(unittest.TestCase):
         Ceff, u, _, _ = puma.experimental.compute_elasticity(self.ws_matSeriesInx, self.elast_matSeries, 'x', 'p', solver_type='bicgstab', method='fe', matrix_free=False)
         np.testing.assert_array_almost_equal(Ceff, [1.818181818, 0.2, 0.3, 0, 0, 0], decimal=4)
 
-    def test_matSeriesInx_y_per_minres(self):
-        Ceff, u, _, _ = puma.experimental.compute_elasticity(self.ws_matSeriesInx, self.elast_matSeries, 'y', 'p', solver_type='minres', method='fe', matrix_free=False)
-        np.testing.assert_array_almost_equal(Ceff, [0.2, 5.5, 0.5, 0, 0, 0], decimal=4)
-
     def test_matSeriesInx_z_per_gmres(self):
         Ceff, u, _, _ = puma.experimental.compute_elasticity(self.ws_matSeriesInx, self.elast_matSeries, 'z', 'p', solver_type='gmres', method='fe', matrix_free=False)
         np.testing.assert_array_almost_equal(Ceff, [0.3, 0.5, 5.5, 0, 0, 0], decimal=4)

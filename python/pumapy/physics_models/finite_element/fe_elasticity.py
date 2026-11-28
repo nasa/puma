@@ -65,7 +65,7 @@ class ElasticityFE(PropertySolver):
 
     def __init__(self, workspace, elast_map, direction, tolerance, maxiter, solver_type, display_iter, matrix_free):
 
-        allowed_solvers = ['cg', 'direct', 'minres', 'bicgstab', 'gmres']
+        allowed_solvers = ['cg', 'direct', 'bicgstab', 'gmres']
         super().__init__(workspace, solver_type, allowed_solvers, tolerance, maxiter, display_iter)
 
         self.elast_map = elast_map

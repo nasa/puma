@@ -28,8 +28,8 @@ def compute_elasticity(workspace, elast_map, direction, side_bc='p', tolerance=1
         :type tolerance: float
         :param maxiter: iteration limit passed to the iterative solver ('gmres' counts restart cycles of 20 iterations)
         :type maxiter: int
-        :param solver_type: 'bicgstab', 'gmres' or 'direct' for MPSA; FE also supports 'cg' and 'minres'. None
-            selects 'bicgstab' for MPSA or 'cg' for FE
+        :param solver_type: 'bicgstab', 'gmres' or 'direct' for MPSA; FE also supports 'cg'. None selects
+            'bicgstab' for MPSA or 'cg' for FE
         :type solver_type: str or None
         :param display_iter: display iteration progress
         :type display_iter: bool
@@ -68,9 +68,8 @@ def compute_elasticity(workspace, elast_map, direction, side_bc='p', tolerance=1
         Prefer FE for shear across high-contrast layers or orientations that vary voxel by voxel. MPSA requires
         nonzero phase stiffness; a small stiffness can approximate void. FE accepts a zero phase only through
         ElasticityMap.add_material with 21 zeros (the other routes need positive moduli); FE direct does not
-        support zero or singular phases, use solver_type='cg'. In FE, 'bicgstab' can stall and 'minres' can stop
-        far from the solution at high contrast. The MPSA tensor can be asymmetric on heterogeneous media; do not
-        symmetrize it.
+        support zero or singular phases, use solver_type='cg'. In FE, 'bicgstab' can stall at high contrast. The
+        MPSA tensor can be asymmetric on heterogeneous media; do not symmetrize it.
 
         See also plot_elasticity_fields, warp_elasticity_fields and export_elasticity_fields_vti in
         pumapy.experimental for plotting and exporting the fields of one direction (e.g. u[0], s[0] and t[0] with

@@ -128,7 +128,7 @@ def estimate_max_memory(material_property, workspace_shape, solver_type='iterati
         :type material_property: str
         :param workspace_shape: size of the domain to compute
         :type workspace_shape: (int, int, int)
-        :param solver_type: solver, options: 'cg', 'bicgstab', 'minres', 'gmres', 'direct'
+        :param solver_type: solver, options: 'cg', 'bicgstab', 'gmres', 'direct', and 'minres' for permeability
             (any other value is sized like 'bicgstab')
         :type solver_type: str
         :param need_to_orient: domain with orientation (needed for anisotropic conductivity and elasticity)

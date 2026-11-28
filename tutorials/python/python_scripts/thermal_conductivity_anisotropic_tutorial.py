@@ -123,7 +123,7 @@ print(k_eff_ani)
 #   it needs less memory than MPFA, so prefer method='fe' for large domains; with isotropic phases, the default FV
 #   solver is the leanest. Set matrix_free=False to assemble the sparse matrix instead; see the README for memory
 #   guidance
-# - The default solver is 'cg'. At high conductivity contrast, 'minres' can stop far from the solution
+# - The default solver is 'cg'.
 
 ws_fiberform = puma.import_3Dtiff(puma.path_to_example_file("100_fiberform.tif"), 1.3e-6)
 

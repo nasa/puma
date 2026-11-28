@@ -933,10 +933,6 @@ class TestFiniteElementAnisotropicTC(unittest.TestCase):
         keff, T, _ = puma.compute_thermal_conductivity(self.ws_matSeriesInx, self.cond_map_matSeries, 'x', solver_type='bicgstab', tolerance=1e-6, method='fe', matrix_free=False)
         np.testing.assert_array_almost_equal(keff, [1.818181818, 0.2, 0.3], decimal=4)
 
-    def test_matSeriesInx_y_per_minres(self):
-        keff, T, _ = puma.compute_thermal_conductivity(self.ws_matSeriesInx, self.cond_map_matSeries, 'y', solver_type='minres', tolerance=1e-6, method='fe', matrix_free=False)
-        np.testing.assert_array_almost_equal(keff, [0.2, 5.5, 0.5], decimal=4)
-
     def test_matSeriesInx_z_per_gmres(self):
         keff, T, _ = puma.compute_thermal_conductivity(self.ws_matSeriesInx, self.cond_map_matSeries, 'z', solver_type='gmres', tolerance=1e-6, method='fe', matrix_free=False)
         np.testing.assert_array_almost_equal(keff, [0.3, 0.5, 5.5], decimal=4)

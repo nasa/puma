@@ -62,7 +62,7 @@ class ConductivityFE(PropertySolver):
 
     def __init__(self, workspace, cond_map, direction, tolerance, maxiter, solver_type, display_iter, matrix_free):
 
-        allowed_solvers = ['cg', 'minres', 'direct', 'bicgstab', 'gmres']
+        allowed_solvers = ['cg', 'direct', 'bicgstab', 'gmres']
         super().__init__(workspace, solver_type, allowed_solvers, tolerance, maxiter, display_iter)
 
         self.cond_map = cond_map

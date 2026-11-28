@@ -39,8 +39,8 @@ def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', to
         :type tolerance: float
         :param maxiter: iteration limit passed to the iterative solver ('gmres' counts restart cycles of 20 iterations)
         :type maxiter: int
-        :param solver_type: 'bicgstab', 'gmres' or 'direct' for any method; isotropic FV and FE also support 'cg',
-            and FE supports 'minres'. None selects 'cg' for isotropic FV and FE, or 'bicgstab' for MPFA
+        :param solver_type: 'bicgstab', 'gmres' or 'direct' for any method; isotropic FV and FE also support 'cg'.
+            None selects 'cg' for isotropic FV and FE, or 'bicgstab' for MPFA
         :type solver_type: str or None
         :param display_iter: display iteration progress
         :type display_iter: bool
@@ -76,9 +76,9 @@ def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', to
         of the isotropic FV q in a boundary voxel is the full flux through its inner face on the two loaded layers
         and half of it on the insulated faces (voxel values, not the flux through the exterior face).
 
-        Non-convergence reported by the iterative solver raises an Exception. At high contrast, MINRES can stop
-        far from the solution and GMRES can converge slowly on periodic FV systems. In FE, BiCGSTAB can stall;
-        prefer CG. FE 'direct' rejects nonzero singular or near-singular tensors; use 'cg' for those.
+        Non-convergence reported by the iterative solver raises an Exception. At high contrast, GMRES can converge
+        slowly on periodic FV systems. In FE, BiCGSTAB can stall; prefer CG. FE 'direct' rejects nonzero singular or
+        near-singular tensors; use 'cg' for those.
 
         See also plot_conductivity_fields and export_conductivity_fields_vti for plotting and exporting the fields
         of one direction (e.g. T[0] and q[0] with direction='all').
@@ -211,8 +211,8 @@ def compute_electrical_conductivity(workspace, cond_map, direction, side_bc='p',
         :type tolerance: float
         :param maxiter: iteration limit passed to the iterative solver ('gmres' counts restart cycles of 20 iterations)
         :type maxiter: int
-        :param solver_type: 'bicgstab', 'gmres' or 'direct' for any method; isotropic FV and FE also support 'cg',
-            and FE supports 'minres'. None selects 'cg' for isotropic FV and FE, or 'bicgstab' for MPFA
+        :param solver_type: 'bicgstab', 'gmres' or 'direct' for any method; isotropic FV and FE also support 'cg'.
+            None selects 'cg' for isotropic FV and FE, or 'bicgstab' for MPFA
         :type solver_type: str or None
         :param display_iter: display iteration progress
         :type display_iter: bool
@@ -248,9 +248,9 @@ def compute_electrical_conductivity(workspace, cond_map, direction, side_bc='p',
         isotropic FV q in a boundary voxel is the full flux through its inner face on the two loaded layers and half
         of it on the insulated faces (voxel values, not the flux through the exterior face).
 
-        Non-convergence reported by the iterative solver raises an Exception. At high contrast, MINRES can stop
-        far from the solution and GMRES can converge slowly on periodic FV systems. In FE, BiCGSTAB can stall;
-        prefer CG. FE 'direct' rejects nonzero singular or near-singular tensors; use 'cg' for those.
+        Non-convergence reported by the iterative solver raises an Exception. At high contrast, GMRES can converge
+        slowly on periodic FV systems. In FE, BiCGSTAB can stall; prefer CG. FE 'direct' rejects nonzero singular or
+        near-singular tensors; use 'cg' for those.
 
         See also plot_conductivity_fields and export_conductivity_fields_vti for plotting and exporting the fields
         of one direction (e.g. V[0] and q[0] with direction='all').
