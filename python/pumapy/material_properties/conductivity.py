@@ -69,7 +69,8 @@ def compute_thermal_conductivity(workspace, cond_map, direction, side_bc='p', to
 
         T and q correspond to a unit temperature drop along the loaded axis. With side_bc='p', T is a linear ramp
         plus a periodic fluctuation, defined up to a constant. With side_bc='s', the two loaded faces are held at 0
-        and 1. These two problems generally differ on heterogeneous materials.
+        and 1. These two problems generally differ on heterogeneous materials. The two boundary conditions can also
+        give different results in a homogeneous material if the applied gradient drives flux across a side face.
 
         Use consistent units: with conductivity in W/(m K), temperature in K and workspace.voxel_length in m,
         q is in W/m^2. Values in zero-conductivity cells are not physical. With side_bc='s', the normal component
@@ -241,7 +242,8 @@ def compute_electrical_conductivity(workspace, cond_map, direction, side_bc='p',
 
         V and q correspond to a unit potential drop along the loaded axis. With side_bc='p', V is a linear ramp
         plus a periodic fluctuation, defined up to a constant. With side_bc='s', the two loaded faces are held at 0
-        and 1. These two problems generally differ on heterogeneous materials.
+        and 1. These two problems generally differ on heterogeneous materials. The two boundary conditions can also
+        give different results in a homogeneous material if the applied gradient drives flux across a side face.
 
         Use consistent units: with conductivity in S/m, potential in V and workspace.voxel_length in m, q is in
         A/m^2. Values in zero-conductivity cells are not physical. With side_bc='s', the normal component of the

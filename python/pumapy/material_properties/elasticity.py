@@ -63,10 +63,12 @@ def compute_elasticity(workspace, elast_map, direction, side_bc='p', tolerance=1
         The fields correspond to a unit displacement across the loaded direction. For shear, the loading strain
         is that of unit displacements across both axes of the shear plane. With side_bc='p', u is a
         linear ramp plus a periodic fluctuation, defined up to a translation. The 'p' and 's' problems generally
-        give different results on heterogeneous materials.
+        give different results on heterogeneous materials. They can also differ in a homogeneous material, for
+        example when normal loading produces shear.
 
         Prefer FE for shear across high-contrast layers or orientations that vary voxel by voxel. MPSA requires
-        nonzero phase stiffness; a small stiffness can approximate void. FE accepts a zero phase only through
+        nonzero phase stiffness; a small stiffness can approximate void. If a soft phase represents void, mask its
+        voxels when interpreting MPSA displacement and stress. FE accepts a zero phase only through
         ElasticityMap.add_material with 21 zeros (the other routes need positive moduli); FE direct does not
         support zero or singular phases, use solver_type='cg'. In FE, 'bicgstab' can stall at high contrast. The
         MPSA tensor can be asymmetric on heterogeneous media; do not symmetrize it.
@@ -200,7 +202,8 @@ def compute_stress_analysis(workspace, elast_map, prescribed_bc, side_bc='p', to
 
         No effective elasticity tensor is computed. Unlike the roller sides in compute_elasticity, mirrored faces
         here do not fix unset normal displacements to zero. Neither 's' nor 'p' imposes a traction-free surface.
-        MPSA requires nonzero phase stiffness; a small stiffness can approximate void.
+        MPSA requires nonzero phase stiffness; a small stiffness can approximate void. If a soft phase represents
+        void, mask its voxels when interpreting MPSA displacement and stress.
 
         See also plot_elasticity_fields, warp_elasticity_fields and export_elasticity_fields_vti
         in pumapy.experimental.
