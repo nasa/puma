@@ -2,10 +2,10 @@
 
 
 double Fiber::pointSegment( puma::Vec3<double> &voxel_point, puma::Vec3<double> &point_1, puma::Vec3<double> &point_2) {
-    //vector v = s2 to s1;
+    //vector v = s2 - s1;
     puma::Vec3<double> v = point_2 - point_1;
 
-    //vector w = p to s1;
+    //vector w = p - s1;
     puma::Vec3<double> w = voxel_point - point_1;
 
     double c1 = v.dot(w);
@@ -16,7 +16,6 @@ double Fiber::pointSegment( puma::Vec3<double> &voxel_point, puma::Vec3<double> 
 
     double b = c1 / c2;
 
-    //    Point Pb = S.P0 + b * v;
     puma::Vec3<double> p_b = point_1 + v*(b);
 
     double distance = sqrt((voxel_point.x-p_b.x)*(voxel_point.x-p_b.x)+(voxel_point.y-p_b.y)*(voxel_point.y-p_b.y)+(voxel_point.z-p_b.z)*(voxel_point.z-p_b.z));
@@ -25,10 +24,10 @@ double Fiber::pointSegment( puma::Vec3<double> &voxel_point, puma::Vec3<double> 
 }
 
 double Fiber::pointSegment_Uncapped( puma::Vec3<double> &voxel_point, puma::Vec3<double> &point_1, puma::Vec3<double> &point_2) {
-    //vector v = s2 to s1;
+    //vector v = s2 - s1;
     puma::Vec3<double> v = point_2 - point_1;
 
-    //vector w = p to s1;
+    //vector w = p - s1;
     puma::Vec3<double> w = voxel_point - point_1;
 
     double c1 = v.dot(w);
@@ -39,7 +38,6 @@ double Fiber::pointSegment_Uncapped( puma::Vec3<double> &voxel_point, puma::Vec3
 
     double b = c1 / c2;
 
-    //    Point Pb = S.P0 + b * v;
     puma::Vec3<double> p_b = point_1 + v*(b);
 
     double distance = sqrt((voxel_point.x-p_b.x)*(voxel_point.x-p_b.x)+(voxel_point.y-p_b.y)*(voxel_point.y-p_b.y)+(voxel_point.z-p_b.z)*(voxel_point.z-p_b.z));
@@ -50,12 +48,12 @@ double Fiber::pointSegment_Uncapped( puma::Vec3<double> &voxel_point, puma::Vec3
 
 
 double Fiber::pointSegment( double px, double py, double pz, double s1x, double s1y, double s1z, double s2x, double s2y, double s2z) {
-    //vector v = s2 to s1;
+    //vector v = s2 - s1;
     double v1 = s2x - s1x;
     double v2 = s2y - s1y;
     double v3 = s2z - s1z;
 
-    //vector w = p to s1;
+    //vector w = p - s1;
     double w1 = px - s1x;
     double w2 = py - s1y;
     double w3 = pz - s1z;
@@ -67,8 +65,6 @@ double Fiber::pointSegment( double px, double py, double pz, double s1x, double 
     if(c2<=c1) return 255;
 
     double b = c1 / c2;
-
-    //    Point Pb = S.P0 + b * v;
 
     double pbx = s1x+b*v1;
     double pby = s1y+b*v2;

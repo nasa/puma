@@ -135,7 +135,7 @@ namespace fio {
 	std::cerr<<" bytesLeft = "<<bytesLeft<<"\n";
 	std::cerr<<"bytesWrote = "<<bytesWrote<<"\n";
 	std::cerr<<"   filepos = "<<lseek(fout,0,SEEK_CUR)<<"\n";
-	ETHROW("read() failed");
+	ETHROW("write() failed");
       }
       bytesLeft -= res;
       bytesWrote += res;

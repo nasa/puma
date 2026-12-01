@@ -21,12 +21,14 @@ void Crop::setViewer(Viewer *view) {
 void Crop::on_applyButton_clicked()
 {
 
-    int x1 = ui->x1_Edit->text().toInt();
-    int x2 = ui->x2_Edit->text().toInt();
-    int y1 = ui->y1_Edit->text().toInt();
-    int y2 = ui->y2_Edit->text().toInt();
-    int z1 = ui->z1_Edit->text().toInt();
-    int z2 = ui->z2_Edit->text().toInt();
+    int bounds[6];
+    if(!readBounds(bounds)) {
+        view->error("Crop coordinates must be integers.");
+        return;
+    }
+    int x1 = bounds[0], x2 = bounds[1];
+    int y1 = bounds[2], y2 = bounds[3];
+    int z1 = bounds[4], z2 = bounds[5];
 
     if( view->workspace->crop(x1,x2,y1,y2,z1,z2) ) {
         view->setTomographySlice(0);
@@ -75,11 +77,27 @@ void Crop::on_previewButton_clicked()
 }
 
 
+// Read all coordinates without changing the workspace or its preview.
+bool Crop::readBounds(int bounds[6]) {
+    QLineEdit *edits[] = {ui->x1_Edit, ui->x2_Edit, ui->y1_Edit,
+                        ui->y2_Edit, ui->z1_Edit, ui->z2_Edit};
+    for(int i=0; i<6; i++) {
+        bool valid;
+        bounds[i] = edits[i]->text().toInt(&valid);
+        if(!valid) {
+            return false;
+        }
+    }
+    return true;
+}
+
 void Crop::updateWindow() {
-    int x1 = ui->x1_Edit->text().toInt();
-    int x2 = ui->x2_Edit->text().toInt();
-    int y1 = ui->y1_Edit->text().toInt();
-    int y2 = ui->y2_Edit->text().toInt();
+    int bounds[6];
+    if(!readBounds(bounds)) {
+        return;
+    }
+    int x1 = bounds[0], x2 = bounds[1];
+    int y1 = bounds[2], y2 = bounds[3];
 
 
     if(x1 < 0 || x2 < 0 || y1 < 0 || y2 < 0) {

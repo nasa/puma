@@ -5,10 +5,9 @@ eval "$(conda shell.bash hook)"  # this is required for conda
 conda activate puma
 
 mkdir -p build
-mkdir -p out
 cd build
 mkdir -p out
-cmake -D FILENAME=$1 -D CONDA_PREFIX=$CONDA_PREFIX -D CMAKE_INSTALL_PREFIX=. ..
+cmake -D CONDA_PREFIX=$CONDA_PREFIX -D CMAKE_INSTALL_PREFIX=. ..
 make
 make install
 

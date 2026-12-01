@@ -1,4 +1,3 @@
-import numpy as np
 import pumapy as puma
 import os
 
@@ -18,9 +17,9 @@ if not os.path.exists(export_path):
 # This is because of the dependency on TexGen, which cannot be built online.
 # 
 # In this tutorial we demonstrate the creation of weaves using TexGen and how to import them into pumapy.
-# TexGen python scrips can be simply obtained by either following [TexGen tutorials](https://github.com/louisepb/TexGenScriptingGuide)
+# TexGen python scripts can be simply obtained by either following [TexGen tutorials](https://github.com/louisepb/TexGenScriptingGuide)
 # or by recording the actions in the TexGen GUI (of which there are already
-# (bundled executables for Windows)[https://sourceforge.net/projects/texgen/files/]).
+# [bundled executables for Windows](https://sourceforge.net/projects/texgen/files/)).
 # 
 # Let's start by creating a simple LayerToLayer weave using a TexGen python script.
 
@@ -46,7 +45,6 @@ weave.SetupLayers( 3, 4, NumBinderLayers)
 
 #set yarn dimensions: widths / heights
 weave.SetYYarnWidths(0.8)
-weave.SetYYarnWidths(0.8)
 weave.SetBinderYarnWidths(0.4)
 weave.SetBinderYarnHeights(0.1)
 
@@ -69,13 +67,13 @@ weave.AssignDefaultDomain()
 domain = weave.GetDefaultDomain()
 
 # Then, we pass the weave and the domain to the PuMApy exporter, which creates the voxel grid and exports it to the
-# specified directory (expensive step ~1.5-2 mins):
+# specified directory (this is the expensive step, which can take a minute or more):
 
-puma.export_weave_vtu(os.path.join(export_path, "weavetest"), weave, domain, 200)
+weave_file = puma.export_weave_vtu(os.path.join(export_path, "weavetest"), weave, domain, 200)
 
 # This can be then read back into a pumapy.Workspace:
 
-ws = puma.import_weave_vtu(os.path.join(export_path, "weavetest_200"))
+ws = puma.import_weave_vtu(weave_file)
 
 # And we can volume render it:
 

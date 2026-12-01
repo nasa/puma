@@ -8,7 +8,7 @@ from pumapy.utilities.generic_checks import check_ws_cutoff
 def generate_isosurface(workspace, cutoff, flag_closed_edges=True, flag_gaussian=False):
     """ Generation of isosurface based on cutoff provided
 
-        :param workspace: domain
+        :param workspace: domain (an ndarray must hold whole numbers in 0-65535)
         :type workspace: pumapy.Workspace or numpy.ndarray
         :param cutoff: specify cutoff to binarize material
         :type cutoff: (int, int)
@@ -16,7 +16,7 @@ def generate_isosurface(workspace, cutoff, flag_closed_edges=True, flag_gaussian
         :type flag_closed_edges: bool
         :param flag_gaussian: apply Gaussian filter before generating surface
         :type flag_gaussian: bool
-        :return: triangulated surface
+        :return: triangulated surface, in voxel units with the voxel centers at the integer index coordinates
         :rtype: TriMesh
     """
     iso = Isosurface(workspace, cutoff, flag_closed_edges, flag_gaussian)
@@ -38,14 +38,8 @@ class TriMesh:
         self.values = None
         self.mesh = None
 
-    def copy(self, other):
-        self.verts = np.copy(other.verts)
-        self.faces = np.copy(other.faces)
-        self.normals = np.copy(other.normals)
-        self.values = np.copy(other.values)
-
     def create_mesh(self):
-        import pyvista as pv  # lazily import pyvista to solve Dragonfly's crash
+        import pyvista as pv
         f = np.zeros((self.faces.shape[0], 4), dtype=np.uint32)
         f[:, 0] = 3
         f[:, 1:] = self.faces
@@ -69,7 +63,7 @@ class Isosurface:
         self.flag_closed_edges = flag_closed_edges
         self.flag_gaussian = flag_gaussian
         self.tri_mesh = TriMesh()
-        self.matrix = np.empty(self.workspace.matrix.shape)
+        self.matrix = None
 
     def compute(self):
         if float(self.cutoff[0]).is_integer():
@@ -80,10 +74,10 @@ class Isosurface:
         self.flip_matrix()
         self.apply_gaussian()
         self.buffer_matrix()
-        import warnings
-        warnings.simplefilter(action='ignore', category=FutureWarning)
         self.tri_mesh.verts, self.tri_mesh.faces, self.tri_mesh.normals, self.tri_mesh.values \
             = measure.marching_cubes(self.matrix, self.iso_value, allow_degenerate=False)
+        if self.flag_closed_edges:
+            self.tri_mesh.verts -= 1  # undo the one-voxel offset of the padding
 
     def flip_matrix(self):
         self.matrix = np.copy(self.workspace.matrix).astype(np.float32)
@@ -124,4 +118,5 @@ class Isosurface:
 
     def log_output(self):
         self.workspace.log.log_section("Finished Isosurface")
-        self.workspace.log.log_line("Number of Triangles: " + str(self.tri_mesh.values.shape[0] / 3.))
+        self.workspace.log.log_line("Number of Triangles: " + str(self.tri_mesh.faces.shape[0]))
+        self.workspace.log.write_log()

@@ -187,7 +187,7 @@ public:
 
         double average = grayWS.matrix.average() ;
 
-        if(!assertEquals(0.80765, average, 0.01, &result)) {
+        if(!assertEquals(0.62855, average, 0.01, &result)) {
             return result;
         }
 

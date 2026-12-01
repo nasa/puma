@@ -1,5 +1,7 @@
 #include "meanfilter3d.h"
 
+#include <cmath>
+
 
 bool puma::filter_Mean3D(Workspace *work, int window_radius, int numThreads) {
 
@@ -115,10 +117,10 @@ short MeanFilter3D::meanValue(long x, long y, long z) {
     int zSize = zEnd - zStart + 1;
 
     //Creating new variables for the average calculation
-    int sum = 0;
+    long sum = 0;
     int count = xSize* ySize * zSize;
 
-    //iterating through the window and adding all the elements into the totalValues
+    //iterating through the window and adding all the elements into the sum
     for( long i=xStart; i<=xEnd; i++ ) {
         for( long j=yStart; j<=yEnd; j++ ) {
             for( long k=zStart; k<=zEnd; k++ ) {
@@ -127,7 +129,7 @@ short MeanFilter3D::meanValue(long x, long y, long z) {
         }
     }
 
-    short mean = sum / count;
+    short mean = (short)std::nearbyint((double)sum / count); // nearest gray level, ties to even
 
     return mean;
 }
@@ -178,7 +180,7 @@ bool MeanFilter3D::errorCheck(std::string *errorMessage) {
     }
 
     if(window_radius <= 0) {
-        (*errorMessage).append("Invalid window radius, must be >= 0\n");
+        (*errorMessage).append("Invalid window radius, must be > 0\n");
         returnBool = false;
     }
     else if(window_radius > work->size()) {

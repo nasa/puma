@@ -1,5 +1,7 @@
 #include "surface_area.h"
 #include "ui_surface_area.h"
+#include <QMessageBox>
+#include <utility>
 
 Surface_Area::Surface_Area(QWidget *parent) :
     QDialog(parent),
@@ -34,9 +36,16 @@ void Surface_Area::on_comboBox_currentIndexChanged(int index)
 void Surface_Area::on_pushButton_clicked()
 {
 
-    int lowCutOff = ui->Boundary1Edit->text().toInt();
-    int highCutOff = ui->Boundary2Edit->text().toInt();
-    int numThreads = ui->numThreadsEdit->text().toInt();
+    bool lowValid, highValid, threadsValid;
+    int lowCutOff = ui->Boundary1Edit->text().toInt(&lowValid);
+    int highCutOff = ui->Boundary2Edit->text().toInt(&highValid);
+    int numThreads = ui->numThreadsEdit->text().toInt(&threadsValid);
+    if(!lowValid || !highValid || lowCutOff < 0 || lowCutOff > 32767 ||
+       highCutOff < 0 || highCutOff > 32767 || !threadsValid) {
+        QMessageBox::warning(this, "Invalid input",
+            "Cutoffs must be integers between 0 and 32767, and the thread count must be an integer.");
+        return;
+    }
     bool interpVerts;
     double sArea;
 
@@ -50,7 +59,7 @@ void Surface_Area::on_pushButton_clicked()
 
     //makes it so boundaries are put into function irrespective of which boundary they enter 1st
     if (lowCutOff > highCutOff){
-        highCutOff = lowCutOff;
+        std::swap(lowCutOff, highCutOff);
     }
 
     if (ui->comboBox->currentIndex() == 0){

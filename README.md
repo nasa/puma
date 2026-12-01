@@ -4,8 +4,8 @@
 
 [![Documentation Status](https://readthedocs.org/projects/puma-nasa/badge/?version=latest)](https://puma-nasa.readthedocs.io/en/latest/?badge=latest)
 ![pumapy Tests](https://github.com/nasa/puma/actions/workflows/test-pumapy.yml/badge.svg)
-[![Gitter](https://badges.gitter.im/puma-nasa/community.svg)](https://gitter.im/puma-nasa/community?utm_source=badge&utm_medium=badge&utm_campaign=pr-badge)
-[![Binder](https://mybinder.org/badge_logo.svg)](https://mybinder.org/v2/gl/jcfergus%2Fpuma-dev/main)
+[![GitHub Discussions](https://img.shields.io/github/discussions/nasa/puma)](https://github.com/nasa/puma/discussions)
+[![Binder](https://mybinder.org/badge_logo.svg)](https://mybinder.org/v2/gh/nasa/puma/main)
 [![Anaconda-Server Badge](https://anaconda.org/conda-forge/puma/badges/version.svg)](https://anaconda.org/conda-forge/puma)
 [![Conda Platforms](https://img.shields.io/conda/pn/conda-forge/puma.svg)](https://anaconda.org/conda-forge/puma)
 
@@ -13,14 +13,13 @@
 
 # Porous Microstructure Analysis (PuMA)
 
-The stable releases of PuMA can be found on the [official NASA Github repository](https://github.com/nasa/puma),
-whereas the latest development can be found on the
-[development Gitlab repository](https://gitlab.com/jcfergus/puma-dev). 
+Both the stable releases and the latest development of PuMA can be found on the
+[official NASA Github repository](https://github.com/nasa/puma).
 
 A few useful resources: 
 - Install [TomoSAM](https://github.com/fsemerar/SlicerTomoSAM) to perform tomography segmentation within 3D Slicer
 - [Documentation](https://puma-nasa.readthedocs.io) detailing the use of each function 
-- [Community chat](https://gitter.im/puma-nasa/community?utm_source=share-link&utm_medium=link&utm_campaign=share-link)
+- [GitHub Discussions](https://github.com/nasa/puma/discussions)
   to ask questions or to get in touch
 - [YouTube channel](https://www.youtube.com/channel/UCBp_QC6ctwzdyxfZn7uHj0w/playlists) with the video tutorials
 - [Tutorials](https://github.com/nasa/puma/tree/main/tutorials) with examples for both python and C++
@@ -47,20 +46,61 @@ for more information about the software and its capabilities.
 </p>
 
 ## System requirements
-UNIX (tested on MacOS 10.14.1+, Ubuntu 12.04+, RHEL, and CentOS). 
-On Windows, only the python distribution (pumapy) is available.
+UNIX (MacOS, Ubuntu and other Linux distributions), where the full installation is available
+(PuMA C++ library, pumapy python package and GUI). On Windows, only the python package (pumapy)
+is available. Python 3.10 or newer is required.
 
-Indicative recommended specs (varies depending on the material property):
-- 8 GB of ram for small simulations (500<sup>3</sup> or smaller)
-- 16-32 GB of ram for medium simulations (800<sup>3</sup> range)
-- 32+ GB of ram for large simulations (above 1000<sup>3</sup>)
+### Memory requirements
+
+The memory needed depends strongly on the material property, the solver and the options used,
+so a single rule of thumb is not possible. Instead, the conductivity, elasticity and
+permeability solvers print an estimate of the extra peak memory they need before starting to
+allocate it (it can also be queried beforehand by calling the `pumapy.estimate_max_memory`
+function), so a run can be sized before committing to it. As a reference, these are the
+estimated peak requirements of the main solvers on cubic domains, on top of the memory already
+used by the python process (1 GB = 1024<sup>3</sup> bytes here, as in the printed estimate):
+
+| Material property (solver) | 150<sup>3</sup> | 300<sup>3</sup> |
+|---|---:|---:|
+| Thermal/electrical conductivity, isotropic materials (FV) | 0.3 GB | 2.3 GB |
+| Thermal/electrical conductivity, anisotropic materials (FV-MPFA) | 3.3 GB | 26 GB |
+| Thermal/electrical conductivity, any material (FE) | 1.1 GB | 8.9 GB |
+| Elasticity, any material (FV-MPSA) | 29 GB | 233 GB |
+| Elasticity, any material (FE) | 3.3 GB | 26 GB |
+| Permeability (FE) | 3.8 GB | 30 GB |
+
+A few practical notes:
+- The isotropic conductivity, finite element and permeability rows use their default
+  matrix-free mode. Assembling the sparse matrix instead (matrix_free=False, or a 'direct'
+  solve, which requires it) raises the requirement by up to about 31 times (e.g. 946 GB for
+  permeability at 300<sup>3</sup>).
+- For large domains, the finite element solvers (method='fe', matrix-free by default) are the
+  recommended low-memory choice for anisotropic or oriented conductivity and especially for
+  elasticity. For isotropic conductivity, the default FV solver is already the leanest. Note
+  that the finite element solvers only support periodic boundary conditions.
+- Depending on the solver, materials with a local orientation may increase the figures above
+  by up to about 16 percent.
+- Estimates for solver_type='direct' cover the matrix assembly only: the memory to factorize
+  the matrix comes on top (measured 12-240 times larger than the assembly), so direct solves
+  are only recommended for small domains.
+- The permeability requirement scales almost linearly with the open (fluid) volume fraction;
+  the table assumes a very open structure (89 percent porosity), so it is an upper bound for
+  most materials (e.g. at 50 percent porosity the 300<sup>3</sup> requirement falls to 18 GB).
+- The figures are for one loaded direction. With direction='all', the fields of the solved
+  directions stay in memory while the next ones are solved, which adds 1.6 GB at 300<sup>3</sup>
+  for conductivity, 9.1 GB for elasticity and 1.2 GB for permeability. Set output_fields=False
+  to omit the field arrays (each field entry is then None).
+- The C++ library prints no estimate. Its measured peaks at 150<sup>3</sup> / 300<sup>3</sup>:
+  FV conductivity and tortuosity 0.3 / 2.3 GB, explicit jump 0.3 / 2.1 GB and MPFA 3.9 / 31 GB.
 
 ## Installation
 
 To install PuMA, a conda distribution must be installed on your machine. 
 To test whether conda is installed, run `conda` from a terminal to see if the command is recognized. 
-If not, conda can be installed by following the instructions 
-[here](https://docs.anaconda.com/anaconda/install/index.html). It is also highly recommended to have the latest version 
+If not, we recommend [Miniforge](https://github.com/conda-forge/miniforge) on UNIX and Windows, a minimal conda
+distribution that uses only the conda-forge channel (where PuMA is hosted); any other conda distribution (e.g.
+Miniconda or Anaconda) works too.
+It is also highly recommended to have the latest version
 of conda (update by running `conda update -n base conda`) and to clean old tarballs to avoid using old cached
 solutions of the environment (run `conda clean --all`).
 
@@ -74,8 +114,19 @@ the following commands in a terminal:
 conda create -n puma conda-forge::puma
 ```
 
+Note: with Miniconda or Anaconda, if your access to Anaconda's `defaults` channel is restricted (the case at NASA and
+other government agencies), add `--override-channels` so that every package resolves from conda-forge:
+
+```bash
+conda create -n puma -c conda-forge --override-channels puma
+```
+
+Alternatively, make conda-forge the only configured channel (`conda config --add channels conda-forge`, then
+`conda config --remove channels defaults` if `defaults` is still listed), which also covers the build-from-source installer.
+
 On **UNIX** (i.e. Mac or Linux), the conda command installs the PuMA C++ library, pumapy python package and GUI. 
-On **Windows**, only the pumapy python package is available.
+On **Windows**, the same conda command installs only the pumapy python package; the C++ library, the GUI and TexGen
+require UNIX (or WSL on Windows).
 
 Note: TexGen (C++ library to create artificial weaves) is only installed on UNIX, because it needs more 
 advanced compilation. A friendly warning will appear when TexGen is not installed and pumapy is imported. 
@@ -87,16 +138,26 @@ and then to run the following:
 conda activate puma
 git clone https://github.com/nasa/puma.git
 cd puma
-pip install -e .
+python -m pip install -e .
 ```
 
-Note that, in order to track the latest development, it is recommended to git clone the puma-dev Gitlab repo instead.
 These commands will link the local python files to the pumapy installation in the puma conda environment. 
 Changes to the local python files will therefore take immediate effect.
+
+Alternatively, the puma environment can be created from the cloned repository, on UNIX and Windows, with
+`conda env create -f install/environment.yml`.
+
+On **Windows**, building pumapy also requires the
+[Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/).
 
 ### Build from source (UNIX-only)
 
 This is the recommended installation for developers that need to make modifications to the C++ part of PuMA.
+The installer supports x86_64 and arm64/aarch64 machines, requires `curl`, and creates the environment with
+python 3.12 (the newest version with the Qt 5 stack needed by the GUI).
+If conda is missing, the installer asks whether to install Miniforge. Answer `y` to choose a new installation
+directory (an absolute path or a path starting with `~/`); press Enter at the directory prompt to use
+`~/miniforge3`. Answer `n` or press Enter at the confirmation prompt to stop and install conda yourself.
 The installation is broken into two sections:
 
 1. Installation of basic dependencies that may be missing from your system
@@ -134,8 +195,31 @@ conda activate puma
 pumaGUI
 ```
 
+The pumapy python package can be used directly in a python session or script. As a minimal
+example, the following builds a small layered material and computes its volume fraction and
+its effective thermal conductivity across the layers (it runs in seconds):
+
+```python
+import pumapy as puma
+
+# build a 30x30x30 domain made of two layers (materials 0 and 1)
+ws = puma.Workspace.from_shape_value((30, 30, 30), 0)
+ws[15:, :, :] = 1
+
+# volume fraction of material 0
+vf = puma.compute_volume_fraction(ws, cutoff=(0, 0))
+
+# effective thermal conductivity along x (across the layers)
+cond_map = puma.IsotropicConductivityMap()
+cond_map.add_material((0, 0), 0.0257)  # material 0 (e.g. air)
+cond_map.add_material((1, 1), 12)      # material 1 (e.g. solid)
+k_eff, T, q = puma.compute_thermal_conductivity(ws, cond_map, 'x')
+
+# for this layered geometry, k_eff[0] recovers the analytic series average, about 0.051
+```
+
 You can follow the [jupyter notebook tutorials](https://github.com/nasa/puma/tree/main/tutorials), 
-which show the typical function usage for both PuMA C++ and `pumapy`. These can also be run directly in a browser through Binder.
+which show typical `pumapy` usage (the C++ examples are in `tutorials/cpp`). These can also be run directly in a browser through Binder.
 
 ## Citing PuMA
 If you use PuMA in your research, please use the following BibTeX entries to cite it:
@@ -171,7 +255,8 @@ and its numerical methods.
 This is a list of the common errors encountered during the setup and how to solve them:
 
 - If PuMA was partially installed but was interrupted, this can cause errors when trying to install the software. 
-  To fix this, first follow the instructions to uninstall puma, and then repeat the installation procedure
+  To fix this, first uninstall it (`./install/uninstaller.sh` for a build from source, which also removes the puma
+  environment; `conda remove -n puma --all` for the conda package), then repeat the installation procedure
 - If an error "make: Warning: File ... has modification time ... s in the future" is displayed, 
   then run "sudo apt install ntp" (or equivalent for your distribution)
 
@@ -181,11 +266,14 @@ and/or contact either of the authors mentioned below.
 ## Contributing to PuMA
 Since PuMA is a free open-source code, any user is welcome to contribute or collaborate however they would like.
 If you are interested in significant development for your research goals, please contact either of the authors mentioned 
-below, either by email or on the community chat.
+below, either by email or on GitHub Discussions.
 
 ## Authors
-Creator/Maintainer:  Joseph Ferguson
+Creator:  Joseph Ferguson
 [joseph.c.ferguson@nasa.gov](mailto:joseph.c.ferguson@nasa.gov)
+
+Maintainer:  Sergio Fraile Izquierdo
+[sergio.fraile.izquierdo@nasa.gov](mailto:sergio.fraile.izquierdo@nasa.gov)
 
 Contributors:
 Federico Semeraro,
@@ -193,11 +281,10 @@ John M. Thornton,
 Francesco Panerai,
 Arnaud Borner,
 Jeremie B. Meurisse,
-Sergio Fraile Izquierdo,
 Nagi N. Mansour
 
 ## Legal / License
-Copyright @ 2017, 2020, 2021 United States Government as represented by the Administrator of the National Aeronautics and Space Administration. All Rights Reserved.
+Copyright @ 2017-2026 United States Government as represented by the Administrator of the National Aeronautics and Space Administration. All Rights Reserved.
 This software may be used, reproduced, and provided to others only as permitted under the terms of the agreement under which it was acquired from the U.S. Government. Neither title to, nor ownership of, the software is hereby transferred. This notice shall remain on all copies of the software.
 This file is available under the terms of the NASA Open Source Agreement (NOSA), and further subject to the additional disclaimer below:
 Disclaimer:

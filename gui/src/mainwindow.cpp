@@ -47,6 +47,23 @@
 #include <QMimeData>
 #include <QInputDialog>
 #include <QString>
+#include <cmath>
+
+namespace {
+QString droppedFileName(const QMimeData *mimeData) {
+    const QList<QUrl> urls = mimeData->urls();
+    if(urls.isEmpty() || !urls.first().isLocalFile()) {
+        return QString();
+    }
+    const QString fileName = urls.first().toLocalFile();
+    if(fileName.endsWith(".tif", Qt::CaseInsensitive) ||
+       fileName.endsWith(".tiff", Qt::CaseInsensitive) ||
+       fileName.endsWith(".puma", Qt::CaseInsensitive)) {
+        return fileName;
+    }
+    return QString();
+}
+}
 
 
 
@@ -96,47 +113,38 @@ void MainWindow::resizeLabelContents() {
 
 void MainWindow::on_verticalSlider_valueChanged(int value)
 {
-
-    int position = value;
-
-    if(workspace.Z() == 0 ) {
-        return;
-    }
-
-    double ratio = (double)workspace.Z()/100.0;
-
-    int slice = (int) (ratio * position);
-
-    view.setTomographySlice(slice);
-
+    view.setTomographySlice(value);
 }
 
 
 void MainWindow::dropEvent(QDropEvent *ev)
 {
-    std::cout << "Dopped" << std::endl;
-
-    QList<QUrl> urls = ev->mimeData()->urls();
-
-    if(urls.first().toString().endsWith(".tif")||urls.first().toString().endsWith(".tiff")){//dragged in a 3D tiff file
-        QString fileName_Tiff;
-        fileName_Tiff=urls.first().toString();
-        fileName_Tiff.replace("file://","");
-        puma::import_3DTiff(&workspace,fileName_Tiff.toStdString(),0);
+    const QString fileName = droppedFileName(ev->mimeData());
+    if(fileName.isEmpty()) {
+        ev->ignore();
+        return;
+    }
+    bool imported;
+    if(fileName.endsWith(".puma", Qt::CaseInsensitive)) {
+        imported = puma::import_bin(&workspace,fileName.toStdString(),0);
+    } else {
+        imported = puma::import_3DTiff(&workspace,fileName.toStdString(),0);
+    }
+    if(imported) {
         view.setTomographySlice(0);
-
-    }else if(urls.first().toString().endsWith(".puma")){//dragged in an input file
-        QString fileName_bin;
-        fileName_bin=urls.first().toString();
-        fileName_bin.replace("file://","");
-        puma::import_bin(&workspace,fileName_bin.toStdString(),0);
-        view.setTomographySlice(0);
+        ev->acceptProposedAction();
+    } else {
+        ev->ignore();
     }
 }
 
 void MainWindow::dragEnterEvent(QDragEnterEvent *ev)
 {
-    ev->accept();
+    if(droppedFileName(ev->mimeData()).isEmpty()) {
+        ev->ignore();
+    } else {
+        ev->acceptProposedAction();
+    }
 }
 
 /* ////////////////////////////////////////////////////////////////////////////
@@ -516,6 +524,7 @@ void MainWindow::on_actionX_Direction_triggered() {
 
     if(view.workspace->Y() != view.workspace->Z()) {
         view.error("Y and Z size must be the same in order to circularize in X");
+        return;
     }
 
     int radius = view.workspace->Y() / 2;
@@ -538,6 +547,7 @@ void MainWindow::on_actionY_Direction_triggered() {
 
     if(view.workspace->X() != view.workspace->Z()) {
         view.error("X and Z size must be the same in order to circularize in Y");
+        return;
     }
 
     int radius = view.workspace->X() / 2;
@@ -560,6 +570,7 @@ void MainWindow::on_actionZ_Direction_triggered() {
 
     if(view.workspace->X() != view.workspace->Y()) {
         view.error("X and Y size must be the same in order to circularize in Z");
+        return;
     }
 
     int radius = view.workspace->X() / 2;
@@ -625,10 +636,16 @@ void MainWindow::on_actionOverview_Talk_triggered()
 
 void MainWindow::on_updateVoxelLength_Button_clicked()
 {
-    double voxelLength = QInputDialog::getText(this, tr("Input Voxel Length"),
-                                       tr("Voxel Length in meters: (ex 1e-6)")).toDouble();
+    bool accepted;
+    const QString input = QInputDialog::getText(this, tr("Input Voxel Length"),
+        tr("Voxel Length in meters: (ex 1e-6)"), QLineEdit::Normal, QString(), &accepted);
+    if(!accepted) {
+        return;
+    }
+    bool valid;
+    double voxelLength = input.toDouble(&valid);
 
-    if(voxelLength <= 0) {
+    if(!valid || !std::isfinite(voxelLength) || voxelLength <= 0) {
         view.error("Invalid voxel length input. Must be > 0. Typically between 1e-7 and 1e-3");
         return;
     }

@@ -20,6 +20,7 @@ private:
 
     static void header(int fd,const std::string& mesg);
     static void calcnormal(float* tri, puma::Vec3<float>* norm);
+    static bool zeroArea(puma::Triangle<float> &triangle);
 
 };
 

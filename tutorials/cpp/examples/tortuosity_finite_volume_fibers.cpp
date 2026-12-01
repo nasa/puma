@@ -18,8 +18,8 @@ puma::Vec3<double> tz = compute_FVTortuosity(&grayWS, &C, puma::Cutoff(0,127), "
 
 
 cout << "tx: " << tx.x << ' ' << tx.y << ' ' << tx.z << endl;
-cout << "tx: " << ty.x << ' ' << ty.y << ' ' << ty.z << endl;
-cout << "tx: " << tz.x << ' ' << tz.y << ' ' << tz.z << endl;
+cout << "ty: " << ty.x << ' ' << ty.y << ' ' << ty.z << endl;
+cout << "tz: " << tz.x << ' ' << tz.y << ' ' << tz.z << endl;
     
     return 0;
 }

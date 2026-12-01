@@ -9,7 +9,6 @@ readme.md
 
 ```{toctree}
 :maxdepth: 1
-:glob:
 :caption: Python API
 
 python_api.md

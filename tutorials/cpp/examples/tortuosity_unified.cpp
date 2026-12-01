@@ -8,7 +8,7 @@ int main (int argc, char **argv){
     // a description of the tortuosity valid for all Knudsen numbers.
     // See this paper for more information: https://www.sciencedirect.com/science/article/pii/S092702562100714X
 
-        // tortuosity: compute_particle_cuberille_Tortuosity
+        // tortuosity: compute_TortuosityUnified_particle
     RandomFibersInput input;
     input.straightCircle(200,200,200,5,0,200,0,0,0,0,true,0.6,1);
 

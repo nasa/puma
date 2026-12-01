@@ -199,7 +199,7 @@ bool ArtificialFlux_Diffusion::setInitialConditions() {
 
 bool ArtificialFlux_Diffusion::runIterativeSolver(ArtificialFlux_AMatrix *A) {
     if (solverType == "bicgstab" || solverType == "BiCGSTAB" || solverType == "Bicgstab"){
-        IterativeSolver::BiCGSTAB(A,T,&b,solverTol,solverMaxIt,print,numThreads);
+        return IterativeSolver::BiCGSTAB(A,T,&b,solverTol,solverMaxIt,print,numThreads);
     }
     else if (solverType == "conjugategradient" || solverType == "ConjugateGradient" ||
              solverType == "Conjugategradient" || solverType == "conjugateGradient" ||
@@ -208,10 +208,11 @@ bool ArtificialFlux_Diffusion::runIterativeSolver(ArtificialFlux_AMatrix *A) {
              solverType == "conjugate_gradient" || solverType == "Conjugate_Gradient" ||
              solverType == "Conjugate_gradient" || solverType == "conjugate_Gradient" ||
              solverType == "cg") {
-        IterativeSolver::ConjugateGradient(A,T,&b,solverTol,solverMaxIt,print,numThreads);
+        return IterativeSolver::ConjugateGradient(A,T,&b,solverTol,solverMaxIt,print,numThreads);
     }
 
-    return true;
+    std::cout << "Finite Volume Diffusion Error: Invalid Iterative Solver" << std::endl;
+    return false;
 }
 
 bool ArtificialFlux_Diffusion::addLinearProfile() {

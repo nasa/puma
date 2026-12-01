@@ -8,14 +8,14 @@
 
 
 namespace puma {
-/** @brief Executes a Bilateral Filter a puma::Workspace
+/** @brief Executes a Bilateral Filter on a puma::Workspace
  *
- *  @param matrix Pointer to a puma::Matrix to be exported,
- *  @param fileName std::string containing the location and filename for export, Ex: /home/jsmith/Desktop/myMatrix.vtk
+ *  @param work Pointer to the puma::Workspace to be filtered, modified in place.
+ *  @param window_radius Integer value, the voxel radius of the filter window.
+ *  @param sigma_d Standard deviation of the spatial weight, in voxels.
+ *  @param sigma_r Standard deviation of the grayscale weight.
  *  @param numThreads Integer value, number of threads to be used in calculation. If 0 is put, it defaults to the max number of processors
- *  @param fileType 'b' for Binary, 'a' for ASCII. Typically 'b'. Defaults to 'b' if nothing is provided.
- *  @param precision Integer value for the precision of the floating point numbers. 1-7 allowed. typically 3.
- *  @return bool True if output was successful, False if an error occured.
+ *  @return bool True if the filter was successful, False if an error occurred.
  */
     bool filter_Bilateral(puma::Workspace *work, int window_radius, double sigma_d, double sigma_r, int numThreads = 0);
 }

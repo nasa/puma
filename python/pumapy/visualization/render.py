@@ -1,6 +1,7 @@
 from pumapy.utilities.workspace import Workspace
 from pumapy.utilities.isosurface import generate_isosurface
 from pumapy.utilities.logger import print_warning
+import numbers
 import numpy as np
 import string
 import random
@@ -11,23 +12,24 @@ def render_volume(workspace, cutoff=None, solid_color=None, style='surface', ori
                   show_axes=True, show_outline=True, cmap='gray', add_to_plot=None, notebook=False):
     """ Volume render using Pyvista Threshold filter
 
-        :param workspace: domain
-        :type workspace: Workspace or np.ndarray
+        :param workspace: domain (an ndarray can hold any real values)
+        :type workspace: pumapy.Workspace or numpy.ndarray
         :param cutoff: specifying the values to render
         :type cutoff: (int, int) or (float, float) or None
         :param solid_color: if set to None (default), the material is colored by the matrix's values.
                             Otherwise, a solid color can be specified (e.g. for white (255, 255, 255))
         :type solid_color: (int, int, int) or None
         :param style: specifying the representation style ('surface', 'edges', 'wireframe', 'points')
-        :type style: string
-        :param origin: origin of the data as
+        :type style: str
+        :param origin: origin of the data (x, y, z): voxel i is drawn as the cell from origin + i * voxel_length
+            to origin + (i + 1) * voxel_length
         :type origin: (float, float, float)
-        :param window_size: with the popup window size
+        :param window_size: size of the pop-up window
         :type window_size: (int, int)
         :param opacity: opacity of volume
         :type opacity: float
         :param background: color of the background from (0., 0., 0.) (black) to (1., 1., 1.) (white)
-        :type: background: (float, float, float)
+        :type background: (float, float, float)
         :param show_grid: show the grid with the size of the sides
         :type show_grid: bool
         :param plot_directly: whether to return a Plotter object (to make further changes to it) or show the plot directly
@@ -42,10 +44,11 @@ def render_volume(workspace, cutoff=None, solid_color=None, style='surface', ori
         :type add_to_plot: pyvista.Plotter or None
         :param notebook: plotting interactively in a jupyter notebook (overwrites show_grid to False)
         :type notebook: bool
-        :return: None is plot_directly is True, otherwise a plotter object
+        :return: None if plot_directly is True, otherwise a plotter object
         :rtype: pyvista.Plotter or None
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws_volume = puma.import_3Dtiff(puma.path_to_example_file("200_fiberform.tif"), 1.3e-6)
         Importing ...
@@ -64,22 +67,23 @@ def render_contour(workspace, cutoff, solid_color=(255, 255, 255), style='surfac
                    show_axes=True, show_outline=True, add_to_plot=None, notebook=False):
     """ Contour render using Pyvista Contour filter
 
-        :param workspace: domain
-        :type workspace: Workspace or np.ndarray
+        :param workspace: domain (an ndarray must hold whole numbers in 0-65535)
+        :type workspace: pumapy.Workspace or numpy.ndarray
         :param cutoff: specifying the values at which the isosurface is created
         :type cutoff: (int, int)
         :param solid_color: a solid color to color the surface (e.g. for white (255, 255, 255))
         :type solid_color: (int, int, int)
         :param style: specifying the representation style ('surface', 'edges', 'wireframe', 'points')
-        :type style: string
-        :param origin: origin of the data as
+        :type style: str
+        :param origin: origin of the data (x, y, z): voxel centers are drawn at origin + index * voxel_length,
+            half a voxel below the cell centers of render_volume
         :type origin: (float, float, float)
-        :param window_size: with the popup window size
+        :param window_size: size of the pop-up window
         :type window_size: (int, int)
         :param opacity: opacity of contour
         :type opacity: float
         :param background: color of the background from (0., 0., 0.) (black) to (1., 1., 1.) (white)
-        :type: background: (float, float, float)
+        :type background: (float, float, float)
         :param show_grid: show the grid with the size of the sides
         :type show_grid: bool
         :param plot_directly: whether to return a Plotter object (to make further changes to it) or show the plot directly
@@ -92,10 +96,11 @@ def render_contour(workspace, cutoff, solid_color=(255, 255, 255), style='surfac
         :type add_to_plot: pyvista.Plotter or None
         :param notebook: plotting interactively in a jupyter notebook (overwrites show_grid to False)
         :type notebook: bool
-        :return: None is plot_directly is True, otherwise a plotter object
+        :return: None if plot_directly is True, otherwise a plotter object
         :rtype: pyvista.Plotter or None
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws_contour = puma.import_3Dtiff(puma.path_to_example_file("50_artfibers.tif"))
         Importing ...
@@ -115,23 +120,24 @@ def render_orientation(workspace, scale_factor=1., solid_color=None, style='surf
                        sampling=None):
     """ Orientation render using Pyvista Glyph filter
 
-        :param workspace: domain
-        :type workspace: Workspace or np.ndarray
+        :param workspace: domain with an orientation, or an orientation ndarray (X, Y, Z, 3)
+        :type workspace: pumapy.Workspace or numpy.ndarray
         :param scale_factor: scale the arrows by a factor
         :type scale_factor: float
-        :param solid_color: a solid color for the arrows. Deafult is None, which colors the vectors by their magnitude.
-                            To color white, input set solid_color=(255, 255, 255)
+        :param solid_color: a solid color for the arrows. Default is None, which colors the vectors by their magnitude.
+                            To color white, set solid_color=(255, 255, 255)
         :type solid_color: None or (int, int, int) or str
         :param style: specifying the representation style ('surface', 'edges', 'wireframe', 'points')
-        :type style: string
-        :param origin: origin of the data as
+        :type style: str
+        :param origin: origin of the data (x, y, z): the arrows are drawn at the centers of the cells of
+            render_volume, origin + (index + 0.5) * voxel_length
         :type origin: (float, float, float)
-        :param window_size: with the popup window size
+        :param window_size: size of the pop-up window
         :type window_size: (int, int)
         :param opacity: opacity of arrows
         :type opacity: float
         :param background: color of the background from (0., 0., 0.) (black) to (1., 1., 1.) (white)
-        :type: background: (float, float, float)
+        :type background: (float, float, float)
         :param show_grid: show the grid with the size of the sides
         :type show_grid: bool
         :param cmap: matplotlib colormap to use (overwritten by solid_color if specified)
@@ -146,12 +152,14 @@ def render_orientation(workspace, scale_factor=1., solid_color=None, style='surf
         :type add_to_plot: pyvista.Plotter or None
         :param notebook: plotting interactively in a jupyter notebook (overwrites show_grid to False)
         :type notebook: bool
-        :param sampling: number of arrows to sample (None means plot an arrow at each voxel)
+        :param sampling: number of arrows drawn, at voxels with a nonzero vector chosen at random (None draws an
+            arrow at each voxel)
         :type sampling: int or None
-        :return: None is plot_directly is True, otherwise a plotter object
+        :return: None if plot_directly is True, otherwise a plotter object
         :rtype: pyvista.Plotter or None
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws_orientation = puma.import_3Dtiff(puma.path_to_example_file("100_fiberform.tif"), 1.3e-6)
         Importing ...
@@ -159,6 +167,9 @@ def render_orientation(workspace, scale_factor=1., solid_color=None, style='surf
         First gradient computation ...
         >>> # puma.render_orientation(ws_orientation)  # to visualize it
     """
+    if sampling is not None and (not isinstance(sampling, numbers.Integral) or isinstance(sampling, bool)
+                                 or sampling < 1):
+        raise Exception("sampling must be a positive integer or None, got {!r}".format(sampling))
     r = Renderer(existing_plot=add_to_plot, filter_type="glyph", workspace=workspace, solid_color=solid_color, style=style,
                  origin=origin, window_size=window_size, opacity=opacity, background=background, show_grid=show_grid,
                  plot_directly=plot_directly, show_axes=show_axes, show_outline=show_outline, cmap=cmap,
@@ -170,25 +181,28 @@ def render_orientation(workspace, scale_factor=1., solid_color=None, style='surf
 def render_warp(workspace, scale_factor=1., color_by='magnitude', style='surface', origin=(0., 0., 0.),
                 window_size=(1920, 1200), opacity=1., background=(0.3, 0.3, 0.3), show_grid=True, cmap='jet',
                 plot_directly=True, show_axes=True, show_outline=True, add_to_plot=None, notebook=False):
-    """ Warp a domain by an orientation field
+    """ Warp a domain by an orientation field: each voxel center is displaced by its orientation vector
+        (e.g. a displacement field returned by compute_elasticity, assigned to ws.orientation)
 
         :param workspace: domain with both matrix and orientation defined
-        :type workspace: Workspace
-        :param scale_factor: scale the orientation by a factor
+        :type workspace: pumapy.Workspace
+        :param scale_factor: scale the orientation by a factor: a vector of length 1 moves its voxel by scale_factor
+            voxels (a displacement in the length unit of voxel_length is drawn to scale with 1 / voxel_length)
         :type scale_factor: float
         :param color_by: it can be 'magnitude', which colors warped domain by magnitude of vectors, or 'x', 'y' or 'z',
                          which colors it by the orientation component, or 'matrix', which colors it by the matrix phases
         :type color_by: str
         :param style: specifying the representation style ('surface', 'edges', 'wireframe', 'points')
-        :type style: string
-        :param origin: origin of the data as
+        :type style: str
+        :param origin: origin of the data (x, y, z): voxel centers are drawn at origin + index * voxel_length, as
+            in render_contour
         :type origin: (float, float, float)
-        :param window_size: with the popup window size
+        :param window_size: size of the pop-up window
         :type window_size: (int, int)
-        :param opacity: opacity of arrows
+        :param opacity: opacity of the warped domain
         :type opacity: float
         :param background: color of the background from (0., 0., 0.) (black) to (1., 1., 1.) (white)
-        :type: background: (float, float, float)
+        :type background: (float, float, float)
         :param show_grid: show the grid with the size of the sides
         :type show_grid: bool
         :param cmap: matplotlib colormap to use
@@ -203,24 +217,23 @@ def render_warp(workspace, scale_factor=1., color_by='magnitude', style='surface
         :type add_to_plot: pyvista.Plotter or None
         :param notebook: plotting interactively in a jupyter notebook (overwrites show_grid to False)
         :type notebook: bool
-        :return: None is plot_directly is True, otherwise a plotter object
+        :return: None if plot_directly is True, otherwise a plotter object
         :rtype: pyvista.Plotter or None
 
         :Example:
+
         >>> import pumapy as puma
         >>> import numpy as np
-        >>> dim = 50
-        >>> ws = puma.generate_cylinder_square_array(dim, 0.44)
+        >>> ws = puma.generate_cylinder_square_array(10, 0.44)
         Generated in: ...
-        >>> ws.matrix = np.repeat(ws.matrix, 5, axis=2)
-        >>> #puma.render_volume(ws)  # to visualize it
+        >>> ws.matrix = np.repeat(ws.matrix, 3, axis=2)
         >>> mat_elast = puma.experimental.ElasticityMap()
         >>> mat_elast.add_isotropic_material((0, 0), 68.3, 0.3)
         >>> mat_elast.add_isotropic_material((1, 1), 379.3, 0.1)
-        >>> C = np.zeros((6, 6))
-        >>> C[:, 0], u, s, t = puma.experimental.compute_elasticity(ws, mat_elast, direction='x', side_bc='p', solver_type="bicgstab")
+        >>> C_x, u, s, t = puma.experimental.compute_elasticity(ws, mat_elast, direction='x', solver_type='direct')
         Approximate memory requirement for simulation: ...
-        >>> #puma.experimental.warp_elasticity_fields(ws, u, s, t, scale_factor=10, xy_view=True)  # to visualize it
+        >>> ws.orientation = u  # displacement field used as the warp
+        >>> # puma.render_warp(ws, scale_factor=10, color_by='matrix')  # to visualize it
     """
     if not isinstance(workspace, Workspace):
         raise Exception('Input is not a pumapy.Workspace.')
@@ -243,22 +256,24 @@ def render_contour_multiphase(workspace, cutoffs, solid_colors=None, style='surf
                               plot_directly=True, show_axes=True, show_outline=True, add_to_plot=None, notebook=False):
     """ Contour render for multi-phase materials using Pyvista
 
-        :param workspace: domain
-        :type workspace: Workspace or ndarray
+        :param workspace: domain (an ndarray must hold whole numbers in 0-65535)
+        :type workspace: pumapy.Workspace or numpy.ndarray
         :param cutoffs: n cutoffs is the number of materials. specifies the low and high cutoff ranges
         :type cutoffs: tuple
-        :param solid_colors: solid colors to color the different phases' surface e.g. for white ((255, 255, 255), (0, 0, 0), ...)
+        :param solid_colors: one solid color per cutoff, e.g. ((255, 255, 255), (0, 0, 0), ...), or None for random
+            colors
         :type solid_colors: tuple or None
         :param style: specifying the representation style ('surface', 'edges', 'wireframe', 'points')
-        :type style: string
-        :param origin: origin of the data as
+        :type style: str
+        :param origin: origin of the data (x, y, z): voxel centers are drawn at origin + index * voxel_length,
+            half a voxel below the cell centers of render_volume
         :type origin: (float, float, float)
-        :param window_size: with the popup window size
+        :param window_size: size of the pop-up window
         :type window_size: (int, int)
         :param opacity: opacity of contour
         :type opacity: float
         :param background: color of the background from (0., 0., 0.) (black) to (1., 1., 1.) (white)
-        :type: background: (float, float, float)
+        :type background: (float, float, float)
         :param show_grid: show the grid with the size of the sides
         :type show_grid: bool
         :param plot_directly: whether to return a Plotter object (to make further changes to it) or show the plot directly
@@ -271,25 +286,29 @@ def render_contour_multiphase(workspace, cutoffs, solid_colors=None, style='surf
         :type add_to_plot: pyvista.Plotter or None
         :param notebook: plotting interactively in a jupyter notebook (overwrites show_grid to False)
         :type notebook: bool
-        :return: None is plot_directly is True, otherwise a plotter object
+        :return: None if plot_directly is True, otherwise a plotter object
         :rtype: pyvista.Plotter or None
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws_multiphase = puma.import_3Dtiff(puma.path_to_example_file("100_fiberform.tif"), 1.3e-6)
         Importing ...
         >>> # puma.render_contour_multiphase(ws_multiphase, ((100, 150), (150, 255)))  # to visualize it
     """
 
+    if solid_colors is not None and len(solid_colors) != len(cutoffs):
+        raise Exception("solid_colors needs one color per cutoff, got {} colors for {} cutoffs.".format(
+            len(solid_colors), len(cutoffs)))
     if add_to_plot is None:
-        import pyvista as pv  # lazily import pyvista to solve Dragonfly's crash
+        import pyvista as pv
         p = pv.Plotter(notebook=notebook)
     else:
         p = add_to_plot
     if notebook:  # observed problems in rendering with grid in jupyter
         show_grid = False
     for i, cutoff in enumerate(cutoffs):
-        if solid_colors is None or len(solid_colors) != len(cutoffs):
+        if solid_colors is None:
             solid_color = tuple(np.random.rand(3))
         else:
             solid_color = solid_colors[i]
@@ -323,32 +342,21 @@ class Renderer:
         self.cmap = cmap
         self.voxel_length = 1
         self.scale_factor = scale_factor
+        self.sampling = sampling
 
-        import pyvista as pv  # lazily import pyvista to solve Dragonfly's crash
+        import pyvista as pv
 
         if isinstance(workspace, Workspace):
             self.voxel_length = workspace.voxel_length
 
             if self.filter_type == "glyph":
                 self.scale_factor *= self.voxel_length
-                # reducing number of arrows by sampling
-                if sampling is not None and sampling >= np.prod(workspace.orientation.shape[:3]):
-                    print_warning("Sampling has to be less than the number of voxels. Setting it to None.")
-                    sampling = None
-                if sampling is not None:
-                    mag = workspace.orientation_magnitude()
-                    inds = np.where(mag > 0.5)
-                    rand_choice = np.random.choice(inds[0].shape[0], sampling, replace=False)
-                    inds = (inds[0][rand_choice], inds[1][rand_choice], inds[2][rand_choice])
-                    self.array = np.zeros_like(workspace.orientation)
-                    self.array[inds[0], inds[1], inds[2]] = workspace.orientation[inds[0], inds[1], inds[2]]
-                else:
-                    self.array = workspace.orientation
+                self.array = workspace.orientation
 
             elif self.filter_type == "warp":
+                self.scale_factor *= self.voxel_length
                 self.array = workspace.matrix
                 self.orientation = workspace.orientation
-                # self.scale_factor *= self.voxel_length
             else:
                 self.array = workspace.matrix
 
@@ -364,9 +372,10 @@ class Renderer:
             self.grid = pv.ImageData()
             self.grid.origin = self.origin
         elif self.filter_type == "warp":
-            x = np.linspace(0, self.orientation.shape[0] - 1, self.orientation.shape[0])
-            y = np.linspace(0, self.orientation.shape[1] - 1, self.orientation.shape[1])
-            z = np.linspace(0, self.orientation.shape[2] - 1, self.orientation.shape[2])
+            # a point per voxel center, at origin + index * voxel_length (the frame of render_contour)
+            x = self.origin[0] + self.voxel_length * np.arange(self.orientation.shape[0])
+            y = self.origin[1] + self.voxel_length * np.arange(self.orientation.shape[1])
+            z = self.origin[2] + self.voxel_length * np.arange(self.orientation.shape[2])
             x, y, z = np.meshgrid(x, y, z, indexing='ij')
             self.grid = pv.StructuredGrid(x, y, z)
 
@@ -402,7 +411,7 @@ class Renderer:
 
         elif self.filter_type == "contour":
             tri_mesh = generate_isosurface(self.array, self.cutoff, flag_gaussian=True)
-            tri_mesh.verts += self.origin
+            tri_mesh.verts = tri_mesh.verts * self.voxel_length + self.origin
             tri_mesh.create_mesh()
             self.filter = tri_mesh.mesh
 
@@ -411,8 +420,16 @@ class Renderer:
             self.grid.spacing = (self.voxel_length, self.voxel_length, self.voxel_length)
             self.grid["scalars"] = np.linalg.norm(self.array, axis=3).ravel(order='F')
             self.grid["vectors"] = self.array.reshape(-1, 3, order='F')
-            import pyvista as pv  # lazily import pyvista to solve Dragonfly's crash
-            self.filter = self.grid.glyph(orient="vectors", scale="scalars", factor=self.scale_factor, geom=pv.Arrow())
+            grid = self.grid
+            if self.sampling is not None:  # arrows only at a random sample of the voxels with a nonzero vector
+                cells = np.flatnonzero(self.grid["scalars"])
+                if cells.size == 0:
+                    raise Exception("sampling found no voxel with a nonzero vector to draw")
+                if cells.size > self.sampling:
+                    cells = np.random.choice(cells, self.sampling, replace=False)
+                grid = self.grid.extract_cells(cells)
+            import pyvista as pv
+            self.filter = grid.glyph(orient="vectors", scale="scalars", factor=self.scale_factor, geom=pv.Arrow())
 
         elif self.filter_type == "warp":
             tmp = np.zeros((self.orientation[:, :, :, 0].size, 3), dtype=float)

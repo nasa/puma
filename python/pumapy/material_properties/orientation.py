@@ -10,21 +10,25 @@ import sys
 import numpy as np
 from scipy.ndimage import gaussian_filter, distance_transform_edt
 from pumapy.utilities.generic_checks import check_ws_cutoff
+from pumapy.utilities.workspace import Workspace
 
 
 def compute_angular_differences(matrix, orientation1, orientation2, cutoff):
-    """ Compute angular difference between two orientation ndarrays
+    """ Compute the angular difference between two orientation fields, folded to [0, 90] degrees since a vector
+        and its opposite give the same orientation (vectors are normalized internally; zero vectors count as 90
+        degrees)
 
-        :param matrix: domain matrix
-        :type matrix: np.ndarray
-        :param orientation1: orientation as (x, y, z, 3)
-        :type orientation1: np.ndarray
-        :param orientation2: orientation as (x, y, z, 3)
-        :type orientation2: np.ndarray
-        :param cutoff: to binarize domain
+        :param matrix: domain matrix (X, Y, Z)
+        :type matrix: numpy.ndarray
+        :param orientation1: orientation field (X, Y, Z, 3)
+        :type orientation1: numpy.ndarray
+        :param orientation2: orientation field (X, Y, Z, 3)
+        :type orientation2: numpy.ndarray
+        :param cutoff: grayscale range of the voxels to compare (it must select at least one voxel)
         :type cutoff: (int, int)
-        :return: angle_errors in degrees, mean, std
-        :rtype: (np.ndarray, float, float)
+        :return: the angle differences in degrees (X, Y, Z), 0 outside the cutoff, with their mean and standard
+            deviation over the cutoff voxels
+        :rtype: (numpy.ndarray, float, float)
     """
 
     if not isinstance(matrix, np.ndarray) or not isinstance(orientation1, np.ndarray) or not isinstance(orientation2, np.ndarray):
@@ -37,8 +41,15 @@ def compute_angular_differences(matrix, orientation1, orientation2, cutoff):
         raise Exception("Incorrect dimensions in input ndarrays.")
 
     mask = np.logical_and(matrix >= cutoff[0], matrix <= cutoff[1])
+    if not mask.any():
+        raise Exception("No voxel of matrix is in the cutoff range.")
     unit_vectors_1 = orientation1[mask]
     unit_vectors_2 = orientation2[mask]
+
+    norms_1 = np.linalg.norm(unit_vectors_1, axis=1)
+    norms_2 = np.linalg.norm(unit_vectors_2, axis=1)
+    unit_vectors_1 = unit_vectors_1 / np.where(norms_1 > 0, norms_1, 1)[:, np.newaxis]
+    unit_vectors_2 = unit_vectors_2 / np.where(norms_2 > 0, norms_2, 1)[:, np.newaxis]
 
     radians_diff = np.einsum('ij,ij->i', unit_vectors_1, unit_vectors_2)
     diff = np.zeros((unit_vectors_1.shape[0], 2), dtype=float)
@@ -53,22 +64,25 @@ def compute_angular_differences(matrix, orientation1, orientation2, cutoff):
 
 
 def compute_orientation_st(ws, cutoff, sigma=0.7, rho=1.4, edt=False):
-    """ Compute orientation of the material by the structure tensor algorithm
+    """ Compute orientation of the material by the structure tensor algorithm. Sets ws.orientation to unit
+        vectors along the local fiber axis inside the cutoff range and to zero vectors elsewhere.
 
         :param ws: domain
         :type ws: pumapy.Workspace
         :param cutoff: which grayscales to consider
         :type cutoff: (int, int)
-        :param sigma: kernel size parameter for Gaussian derivatives (should be lower than rho)
+        :param sigma: kernel size parameter for Gaussian derivatives (at least 0.125, should be lower than rho)
         :type sigma: float
-        :param rho: kernel size parameter for Gaussian filter of derivatives of grayscales (should be higher than sigma)
+        :param rho: kernel size parameter for Gaussian filter of derivatives of grayscales (at least 0.125, should be
+            higher than sigma)
         :type rho: float
         :param edt: indicating if we need to apply Euclidean Distance Transform before computing ST
         :type edt: bool
-        :return: True if successful, False otherwise.
+        :return: True (errors raise)
         :rtype: bool
 
         :Example:
+
         >>> import pumapy as puma
         >>> import pyvista as pv
         >>> ws = puma.import_3Dtiff(puma.path_to_example_file("100_fiberform.tif"), 1.3e-6)  # import example file
@@ -96,7 +110,10 @@ def compute_orientation_st(ws, cutoff, sigma=0.7, rho=1.4, edt=False):
 
 class OrientationST:
     def __init__(self, ws, sigma, rho, cutoff, edt):
+        if not isinstance(ws, Workspace):
+            raise Exception("Need to pass pumapy.Workspace.")
         self.ws = ws.copy()
+        self.ws.log = ws.log
         self.ws_in = ws
 
         self.sigma = sigma
@@ -113,7 +130,8 @@ class OrientationST:
         return True
 
     def __compute_structuretensor(self):
-        self.ws.matrix = self.ws.matrix.astype(int)
+        # gaussian_filter outputs in the input dtype: integer input truncates the derivatives
+        self.ws.matrix = self.ws.matrix.astype(float)
         self.mask = np.logical_and(self.ws.matrix >= self.cutoff[0], self.ws.matrix <= self.cutoff[1])
 
         sys.stdout.write("First gradient computation ... ")
@@ -125,8 +143,8 @@ class OrientationST:
             Vy = gaussian_filter(distance, self.sigma, order=[0, 1, 0], mode='nearest')
             Vz = gaussian_filter(distance, self.sigma, order=[0, 0, 1], mode='nearest')
         else:
-            self.st = np.empty((self.ws.matrix.shape[0], self.ws.matrix.shape[1], self.ws.matrix.shape[2], 3, 3), dtype=int)
-            tmp = np.empty(self.ws.matrix.shape, dtype=int)
+            self.st = np.empty((self.ws.matrix.shape[0], self.ws.matrix.shape[1], self.ws.matrix.shape[2], 3, 3), dtype=float)
+            tmp = np.empty(self.ws.matrix.shape, dtype=float)
             Vx = gaussian_filter(self.ws.matrix, self.sigma, order=[1, 0, 0], mode='nearest')
             Vy = gaussian_filter(self.ws.matrix, self.sigma, order=[0, 1, 0], mode='nearest')
             Vz = gaussian_filter(self.ws.matrix, self.sigma, order=[0, 0, 1], mode='nearest')
@@ -171,3 +189,8 @@ class OrientationST:
 
     def error_check(self):
         check_ws_cutoff(self.ws, self.cutoff)
+        # both Gaussian kernels have radius int(4 s + 0.5), zero below 0.125
+        if not (np.isfinite(self.sigma) and self.sigma >= 0.125):
+            raise Exception("Invalid sigma. Must be finite and >= 0.125")
+        if not (np.isfinite(self.rho) and self.rho >= 0.125):
+            raise Exception("Invalid rho. Must be finite and >= 0.125")

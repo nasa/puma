@@ -22,11 +22,11 @@ namespace puma {
  */
 bool generateRandomSpheres(puma::Workspace *sphereWS, RandomSpheresInput input);
 
-/*! Generates random fibers based upon the given input and stores into the segmented workspace. After generation, void is contained in
- *      segmented value 0 and material is contained in segmented value 1
- \param sphereWS the output workspace
+/*! Generates random spheres based upon the given input and stores into the segmented workspace. After generation, void is contained in
+ *      segmented value 0 and material is contained in segmented value val
+ \param mat the output workspace
  \param input the RandomSpheresInput details for the generation
- \param val the value to assign to the fibers
+ \param val the value to assign to the spheres
  \return true if successful, false if it failing
  */
 bool generateRandomSpheres(puma::Workspace *mat, RandomSpheresInput input, short val);

@@ -1,5 +1,6 @@
 #include "import_bin.h"
 
+#include <cmath>
 #include <utility>
 
 
@@ -30,6 +31,26 @@ bool puma::import_bin(puma::MatVec3<double> *matrix, std::string fileName, int n
     return importer.import();
 }
 
+
+
+// The dimensions stored after the values: positive whole numbers whose product is the number of values
+static bool binaryDimensions(double x, double y, double z, unsigned long values, long *X, long *Y, long *Z) {
+    double d[3] = {x, y, z};
+    long n[3];
+    for (int i = 0; i < 3; i++) {
+        if (!(d[i] >= 1 && d[i] <= (double)values && d[i] == std::floor(d[i]))) {
+            return false;
+        }
+        n[i] = (long)d[i];
+    }
+    if (values % n[0] != 0 || (values / n[0]) % n[1] != 0 || values / n[0] / n[1] != (unsigned long)n[2]) {
+        return false;
+    }
+    *X = n[0];
+    *Y = n[1];
+    *Z = n[2];
+    return true;
+}
 
 
 template<class T> Import_bin<T>::Import_bin(puma::Matrix<T> *matrix, const std::string& fileName, int numThreads) {
@@ -72,55 +93,37 @@ template<class T> bool Import_bin<T>::import() {
 
 template<class T> bool Import_bin<T>::importHelper() {
 
-    FILE *pfile;
-    int n = fileName.length();
-    char fileName_char_array[n + 1];
-    strcpy(fileName_char_array, fileName.c_str());
-    pfile = fopen(fileName_char_array,"rb");
-
-    if (pfile!=nullptr) {
-
-        // obtain number of elements
-        unsigned long count, lSize;
-        fseek (pfile , 0 , SEEK_END);
-
-        lSize = ftell (pfile);
-        count = lSize/sizeof(T);
-        rewind (pfile);
-
-        // copy the file into the temporary vector:
-        T *tempVec;
-        tempVec = (T*) malloc (sizeof(char)*lSize);
-
-        size_t result = fread (tempVec, sizeof(T), count, pfile);
-
-        if (result == count) {
-
-            int X = (int)tempVec[count-3];
-            int Y = (int)tempVec[count-2];
-            int Z = (int)tempVec[count-1];
-            matrix->resize(X,Y,Z);
-
-            omp_set_num_threads(numThreads);
-#pragma omp parallel for
-            for(int k=0;k<Z;k++) {
-                for(int j=0;j<Y;j++) {
-                    for(int i=0;i<X;i++) {
-                        matrix->at(i,j,k) = tempVec[X*Y*k+X*j+i];
-                    }
-                }
-            }
-
-            fclose (pfile);
-            free(tempVec);
-
-        } else {
-            std::cerr << "Could not read file" << std::endl;
-            return false;
-        }
-    } else {
+    FILE *pfile = fopen(fileName.c_str(),"rb");
+    if (pfile == nullptr) {
         std::cerr << "Could not open file" << std::endl;
         return false;
+    }
+
+    // obtain number of elements: the file must hold whole elements
+    long lSize = fseek (pfile , 0 , SEEK_END) == 0 ? ftell (pfile) : -1;
+    rewind (pfile);
+    unsigned long count = lSize > 0 && lSize % sizeof(T) == 0 ? (unsigned long)lSize / sizeof(T) : 0;
+
+    // copy the file into the temporary vector:
+    std::vector<T> tempVec(count);
+    bool read = fread (tempVec.data(), sizeof(T), count, pfile) == count;
+    fclose (pfile);
+
+    long X, Y, Z;
+    if (!read || count < 3 || !binaryDimensions((double)tempVec[count-3], (double)tempVec[count-2], (double)tempVec[count-1], count-3, &X, &Y, &Z)) {
+        std::cerr << "Invalid binary file (byte count or dimensions): " << fileName << std::endl;
+        return false;
+    }
+    matrix->resize(X,Y,Z);
+
+    omp_set_num_threads(numThreads);
+#pragma omp parallel for
+    for(long k=0;k<Z;k++) {
+        for(long j=0;j<Y;j++) {
+            for(long i=0;i<X;i++) {
+                matrix->at(i,j,k) = tempVec[X*Y*k+X*j+i];
+            }
+        }
     }
 
     return true;
@@ -174,7 +177,7 @@ bool Import_bin_MatrixVec3::import() {
     std::string errorMessage;
     if( !errorCheck(&errorMessage) ) { //Error Check Failed
 
-        std::cout << "Error in Exportbin: " << errorMessage << std::endl;
+        std::cout << "Error in importbin: " << errorMessage << std::endl;
         return false;
     }
 
@@ -197,58 +200,40 @@ bool Import_bin_MatrixVec3::import() {
 
 bool Import_bin_MatrixVec3::importHelper() {
 
-    FILE *pfile;
-    int n = fileName.length();
-    char fileName_char_array[n + 1];
-    strcpy(fileName_char_array, fileName.c_str());
-    pfile = fopen(fileName_char_array,"rb");
-
-    if (pfile!=nullptr) {
-
-        // obtain number of elements
-        unsigned long count, lSize;
-        fseek (pfile , 0 , SEEK_END);
-
-        lSize = ftell (pfile);
-        count = lSize/sizeof(double);
-        rewind (pfile);
-
-        // copy the file into the temporary vector:
-        double *tempVec;
-        tempVec = (double*) malloc (sizeof(char)*lSize);
-
-        size_t result = fread (tempVec, sizeof(double), count, pfile);
-
-        if (result == count) {
-
-            int X = (int)tempVec[count-3];
-            int Y = (int)tempVec[count-2];
-            int Z = (int)tempVec[count-1];
-            int startIndex = X*Y*Z;
-            matrix->resize(X,Y,Z);
-
-            omp_set_num_threads(numThreads);
-#pragma omp parallel for
-            for(int k=0;k<Z;k++) {
-                for(int j=0;j<Y;j++) {
-                    for(int i=0;i<X;i++) {
-                        matrix->at(i,j,k).x = tempVec[X*Y*k+X*j+i];
-                        matrix->at(i,j,k).y = tempVec[startIndex + X*Y*k+X*j+i];
-                        matrix->at(i,j,k).z = tempVec[2*startIndex + X*Y*k+X*j+i];
-                    }
-                }
-            }
-
-            fclose (pfile);
-            free(tempVec);
-
-        } else {
-            std::cerr << "Could not read file" << std::endl;
-            return false;
-        }
-    } else {
+    FILE *pfile = fopen(fileName.c_str(),"rb");
+    if (pfile == nullptr) {
         std::cerr << "Could not open file" << std::endl;
         return false;
+    }
+
+    // obtain number of elements: the file must hold whole elements
+    long lSize = fseek (pfile , 0 , SEEK_END) == 0 ? ftell (pfile) : -1;
+    rewind (pfile);
+    unsigned long count = lSize > 0 && lSize % sizeof(double) == 0 ? (unsigned long)lSize / sizeof(double) : 0;
+
+    // copy the file into the temporary vector:
+    std::vector<double> tempVec(count);
+    bool read = fread (tempVec.data(), sizeof(double), count, pfile) == count;
+    fclose (pfile);
+
+    long X, Y, Z;
+    if (!read || count < 3 || (count-3) % 3 != 0 || !binaryDimensions(tempVec[count-3], tempVec[count-2], tempVec[count-1], (count-3)/3, &X, &Y, &Z)) {
+        std::cerr << "Invalid binary file (byte count or dimensions): " << fileName << std::endl;
+        return false;
+    }
+    long startIndex = X*Y*Z;
+    matrix->resize(X,Y,Z);
+
+    omp_set_num_threads(numThreads);
+#pragma omp parallel for
+    for(long k=0;k<Z;k++) {
+        for(long j=0;j<Y;j++) {
+            for(long i=0;i<X;i++) {
+                matrix->at(i,j,k).x = tempVec[X*Y*k+X*j+i];
+                matrix->at(i,j,k).y = tempVec[startIndex + X*Y*k+X*j+i];
+                matrix->at(i,j,k).z = tempVec[2*startIndex + X*Y*k+X*j+i];
+            }
+        }
     }
 
     return true;

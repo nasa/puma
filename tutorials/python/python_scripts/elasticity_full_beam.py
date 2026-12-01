@@ -1,4 +1,3 @@
-import numpy as np
 import pumapy as puma
 import os
 
@@ -34,18 +33,18 @@ ws[:, :, [0, -1]] = 0
 puma.render_volume(ws, cutoff=(0, 255), solid_color=(255,255,255), style='edges', notebook=notebook)
 
 elast_map = puma.experimental.ElasticityMap()
-elast_map.add_isotropic_material((0, 0), 1e-5, 0.3)
+elast_map.add_isotropic_material((0, 0), 1e-5, 0.3)  # N.B. air has to be assigned a very low Young modulus, not exactly zero
 elast_map.add_isotropic_material((1, 1), 200, 0.3)
 
 bc = puma.experimental.ElasticityBC(ws)
-bc.xfaces[0, :, :, 0] = 0  # dirichlet displacement to zero on the x -ve face
+bc.xfaces[0, :, :, 0] = 0  # dirichlet displacement to zero on the -x face
 bc.xfaces[0, :, :, 1] = 0
 bc.xfaces[0, :, :, 2] = 0
-bc.xfaces[1, :, :, 0] = 0   # dirichlet x and z displacements to zero on x +ve face
-bc.xfaces[1, :, :, 1] = -1  # dirichlet y displacement of -1 on x +ve face
+bc.xfaces[1, :, :, 0] = 0   # dirichlet x and z displacements to zero on the +x face
+bc.xfaces[1, :, :, 1] = -1  # dirichlet y displacement of -1 on the +x face
 bc.xfaces[1, :, :, 2] = 0
 
-u, s, t = puma.experimental.compute_stress_analysis(ws, elast_map, bc, side_bc='s', solver_type="bicgstab")
+u, s, t = puma.experimental.compute_stress_analysis(ws, elast_map, bc, side_bc='s')
 puma.experimental.warp_elasticity_fields(ws[:, 1:-1, 1:-1], u[:, 1:-1, 1:-1], s[:, 1:-1, 1:-1], t[:, 1:-1, 1:-1], 20, show_original=0., show_edges=False, xy_view=True, notebook=notebook)
 
 puma.experimental.export_elasticity_fields_vti(os.path.join(export_path, export_name), ws, u, s, t)

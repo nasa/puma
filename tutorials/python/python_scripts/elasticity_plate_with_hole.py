@@ -35,13 +35,11 @@ ws[:, :, [0, -1]] = 0
 mask = np.ones((X, Y, Z), dtype=bool)
 mask[X//2, Y//2] = 0
 from scipy import ndimage as nd
-distance_mask = nd.morphology.distance_transform_edt(mask)
-max_distance = np.max(distance_mask)
-distance_mask_display = (distance_mask*255./max_distance).astype(dtype=np.uint8)
+distance_mask = nd.distance_transform_edt(mask)
 in_range = distance_mask <= 35  # this sets how big is the hole with a threshold
 ws[in_range] = 0
 
-puma.render_volume(ws.matrix[:, :, 1:2])
+puma.render_volume(ws.matrix[:, :, 1:2], notebook=notebook)
 
 # setting material
 elast_map = puma.experimental.ElasticityMap()
@@ -57,7 +55,7 @@ bc.xfaces[1, :, :, 0] = 1
 bc.xfaces[1, :, :, 1] = 0
 bc.xfaces[1, :, :, 2] = 0
 
-u, s, t = puma.experimental.compute_stress_analysis(ws, elast_map, bc, side_bc='s', solver_type="bicgstab")
+u, s, t = puma.experimental.compute_stress_analysis(ws, elast_map, bc, side_bc='s')
 
 u[ws.matrix == 0] = 0  # set air to zero
 puma.experimental.warp_elasticity_fields(ws[:, 1:-1, 1:2], u[:, 1:-1, 1:2], s[:, 1:-1, 1:2], t[:, 1:-1, 1:2], 5, show_original=0., show_edges=False, xy_view=True, rm_id=0, notebook=notebook)

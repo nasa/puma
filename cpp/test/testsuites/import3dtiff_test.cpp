@@ -27,6 +27,7 @@ public:
         tests.push_back(test17);
         tests.push_back(test18);
         tests.push_back(test19);
+        tests.push_back(test_rejectedLayouts);
 
     }
 
@@ -743,6 +744,53 @@ public:
 
         if(!assertEquals((double)0.6888,(double)(1-puma::compute_VolumeFraction(&grayWS,puma::Cutoff(90,255))), &result)) {
             return result;
+        }
+
+        return result;
+    }
+
+
+    // writes 4-row 8-bit pages of the given widths
+    static void writeTestTiff(const std::string& fileName, const std::vector<int>& widths, int samplesPerPixel) {
+        TIFF *tif = TIFFOpen(fileName.c_str(), "w");
+        for(int width : widths) {
+            std::vector<uint8_t> row(width * samplesPerPixel, 1);
+            TIFFSetField(tif, TIFFTAG_IMAGEWIDTH, width);
+            TIFFSetField(tif, TIFFTAG_IMAGELENGTH, 4);
+            TIFFSetField(tif, TIFFTAG_SAMPLESPERPIXEL, samplesPerPixel);
+            TIFFSetField(tif, TIFFTAG_BITSPERSAMPLE, 8);
+            TIFFSetField(tif, TIFFTAG_PHOTOMETRIC, PHOTOMETRIC_MINISBLACK);
+            TIFFSetField(tif, TIFFTAG_PLANARCONFIG, PLANARCONFIG_CONTIG);
+            if(samplesPerPixel == 2) {
+                uint16_t extra = EXTRASAMPLE_UNASSALPHA;
+                TIFFSetField(tif, TIFFTAG_EXTRASAMPLES, 1, &extra);
+            }
+            for(int y=0;y<4;y++) { TIFFWriteScanline(tif, row.data(), y, 0); }
+            TIFFWriteDirectory(tif);
+        }
+        TIFFClose(tif);
+    }
+
+    static TestResult test_rejectedLayouts() {
+
+        std::string suiteName = "Import3DTiff_Test";
+        std::string testDescription = "gray+alpha pages and pages of different widths are rejected by both importers";
+        TestResult result(suiteName, __FUNCTION__, testDescription);
+
+        std::string grayAlpha = puma::PString::get_puma_directory()+"cpp/test/out/tiff/import_3DTiff_grayAlpha.tif";
+        std::string widths = puma::PString::get_puma_directory()+"cpp/test/out/tiff/import_3DTiff_widths.tif";
+        writeTestTiff(grayAlpha, {6, 6}, 2);
+        writeTestTiff(widths, {6, 20}, 1);
+
+        for(const std::string& fileName : {grayAlpha, widths}) {
+            puma::Workspace ws(1e-6,false);
+            puma::Matrix<short> matrix;
+            if(!assertEquals(false, puma::import_3DTiff(&ws,fileName,0), &result)) {
+                return result;
+            }
+            if(!assertEquals(false, puma::import_3DTiff(&matrix,fileName,0), &result)) {
+                return result;
+            }
         }
 
         return result;

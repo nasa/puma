@@ -38,7 +38,7 @@ int main (int argc, char **argv){
     matCond[9] = 10;
 
 // Running simulation
-    puma::Vec3<double> k = puma::compute_FVThermalConductivity(&segWS, &T, matCond,"periodic","bicgstab",'x',1e-3,10000,true);
+    puma::Vec3<double> k = puma::compute_FVThermalConductivity(&segWS, &T, matCond,"periodic","bicgstab",'x',1e-4,10000,true);
 
     cout << endl << "Conductivity: " << endl;
     cout << "kxx " << k.x << " kxy " << k.y << " kxz " << k.z << endl;

@@ -1,24 +1,37 @@
 #!/bin/bash
+# Installs pumapy into the "puma" conda environment, creating it if needed.
+# Supported: macOS and Linux, x86_64 and arm64/aarch64.
 cd "${0%/*}" || exit 1    # run from this directory
 set -e  # exit when any command fails
+set -o pipefail  # a failed download in a pipeline also stops the script
 eval "$(conda shell.bash hook)"
 
-# creating puma conda env if it doesn't exist
-if [ ! -d "$(conda info --base)/envs/puma" ]; then
+# platform name of the micromamba download
+case "$(uname -s)/$(uname -m)" in
+    Darwin/arm64)  MICROMAMBA_PLATFORM="osx-arm64";;
+    Darwin/x86_64) MICROMAMBA_PLATFORM="osx-64";;
+    Linux/aarch64) MICROMAMBA_PLATFORM="linux-aarch64";;
+    Linux/x86_64)  MICROMAMBA_PLATFORM="linux-64";;
+    *) echo "Unsupported system $(uname -s)/$(uname -m): PuMA can be installed on macOS and Linux, x86_64 or arm64/aarch64."; exit 1;;
+esac
 
+# create the puma env in the conda base's envs directory, where "conda activate puma" finds it
+PUMA_PREFIX="$(conda info --base)/envs/puma"
+if [ ! -d "$PUMA_PREFIX" ]; then
     echo "Creating puma conda environment."
-    
-    if [ "$(uname)" == "Darwin" ]; then
-        curl -Ls https://micro.mamba.pm/api/micromamba/osx-64/latest | tar -xvj bin/micromamba
-    elif [ "$(expr substr $(uname -s) 1 5)" == "Linux" ]; then
-        curl -Ls https://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xvj bin/micromamba
-    else
-        echo "Unrecongnized Operating System, PuMA cannot be installed."
+    if ! [ -x "$(command -v curl)" ]; then
+        echo "curl is required to download micromamba, please install it first."
         exit 1
     fi
-
-    mv bin/micromamba .
-    ./micromamba create -n puma python numpy>=1.23 scikit-image scipy=1.11 matplotlib pyvista fftw eigen openmp cmake qt swig pip cython scikit-umfpack jupyterlab ipyvtklink ipympl -c conda-forge -y
+    curl -fsSL "https://micro.mamba.pm/api/micromamba/$MICROMAMBA_PLATFORM/latest" | tar -xvj bin/micromamba
+    mv bin/micromamba . && rmdir bin
+    # python 3.12: newest version with a Qt 5 stack (needed by the GUI) on all supported platforms
+    # macOS: libcxx from 23.1.5 can lack symbols that VTK's jsoncpp 1.9.5 needs
+    PLATFORM_SPECS=()
+    if [ "$(uname)" == "Darwin" ]; then
+        PLATFORM_SPECS=("libcxx<23.1.5")
+    fi
+    ./micromamba create -p "$PUMA_PREFIX" python=3.12 "numpy>=1.23" scikit-image "scipy>=1.14" matplotlib "pyvista>=0.40,<0.47" fftw eigen llvm-openmp cmake "qt>=5.15.4" swig pip cython scikit-umfpack jupyterlab ipympl trame trame-vtk trame-vuetify jupyter-server-proxy nest-asyncio "${PLATFORM_SPECS[@]}" -c conda-forge -y
 fi
 
 # this env activation only lasts inside bash script

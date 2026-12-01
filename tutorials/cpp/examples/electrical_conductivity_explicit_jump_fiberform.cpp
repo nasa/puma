@@ -13,8 +13,6 @@ int main (int argc, char **argv){
     // Importing 3D tiff
     puma::import_3DTiff(&ws,puma::path_to_example_file("100_fiberform.tif"));
 
-    puma::export_STL(&ws, puma::Cutoff(90,255), false, "/Users/josephferguson/Desktop/teststl.stl");
-
     // Segmenting workspace by thresholding
     ws.setMaterialID(&ws,puma::Cutoff(0,89),0);
     ws.setMaterialID(&ws,puma::Cutoff(90,255),1);

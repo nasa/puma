@@ -1,4 +1,3 @@
-import numpy as np
 import pumapy as puma
 import os
 
@@ -17,8 +16,9 @@ if not os.path.exists(export_path):
 # These functions rely on a stress analysis solver that uses the finite volume Multi-Point Stress Approximation (MPSA) method.
 
 # ### MPSA Elasticity
-# #### Example: harmonic averaging, in series along x with free sides
-# We now run a block of material split into two phases with different properties.
+# #### Example: harmonic averaging, two materials in series along x
+# We consider two equal-thickness layers of different materials, stacked along x. Repeated periodically, they form a
+# laminate whose effective C11 is the harmonic average of the two phases' C11.
 
 export_name = 'halfmat'
 X = 20
@@ -26,28 +26,32 @@ Y = 22
 Z = 22
 ws = puma.Workspace.from_shape_value((X, Y, Z), 1)
 ws[int(X / 2):] = 2
-ws[:, [0, -1]] = 0  # air voxels
-ws[:, :, [0, -1]] = 0
 
 puma.render_volume(ws, solid_color=(255,255,255), notebook=notebook, style='edges', cmap='jet')
 
 # We can assign the elasticity of the two materials and compute the resulting overall elasticity of the two phases combined as follows:
 elast_map = puma.experimental.ElasticityMap()
-elast_map.add_isotropic_material((0, 0), 1e-5, 0.3)  # N.B. air has to be assigned a very low Young modulus, not exactly zero
 elast_map.add_isotropic_material((1, 1), 200, 0.3)
 elast_map.add_isotropic_material((2, 2), 400, 0.1)
 
 #  In this example, we use the compute_elasticity function, which is useful specifically to compute the homogenized
-#  (or effective) elasticity of a multi-phase material. This function imposes a unit displacement along the direction
-#  specified by holding the last slice of voxels in place with dirichlet boundary conditions. The side boundary conditions
-#  can be set as either 'p'eriodic or 's'ymmetric.
+#  (or effective) elasticity of a multi-phase material. It loads the domain with a unit displacement drop across it in
+#  the specified direction. With side_bc='p' (periodic, the default) it computes the effective response of the periodic
+#  cell, while with side_bc='s' (symmetric) it computes the response of the sample between two displaced faces, with
+#  symmetric side faces. method='fv' selects MPSA; method='fe' selects the finite element solver, which supports only
+#  side_bc='p' and needs far less memory, so prefer it for large domains. To study the deformation of a specimen under
+#  prescribed boundary displacements, use compute_stress_analysis, as in the beam and plate examples.
 
-C, u, s, t = puma.experimental.compute_elasticity(ws, elast_map, direction='x', side_bc='p', solver_type="direct")
+C, u, s, t = puma.experimental.compute_elasticity(ws, elast_map, direction='x', side_bc='p', solver_type="direct", method='fv')
+
+# C11 is each phase's uniaxial-strain modulus E (1 - nu) / ((1 + nu) (1 - 2 nu)), not its Young's modulus; the two
+# layers have equal thickness
+c11_phases = [E * (1 - nu) / ((1 + nu) * (1 - 2 * nu)) for E, nu in ((200, 0.3), (400, 0.1))]
+print("C11:", C[0], "harmonic average of the phases' C11:", 2 / (1 / c11_phases[0] + 1 / c11_phases[1]))
 
 # Now we can visualize the displacement and stress fields as:
 
-puma.experimental.warp_elasticity_fields(ws[:, 1:-1, 1:-1], u[:, 1:-1, 1:-1], s[:, 1:-1, 1:-1], t[:, 1:-1, 1:-1], 20, show_original=0.,
-                            show_edges=False, notebook=notebook)
+puma.experimental.warp_elasticity_fields(ws, u, s, t, 20, show_original=0., show_edges=False, notebook=notebook)
 
 # Finally, we can export all of this data (domain, displacement, direct stress, shear stress) in a single .vti file as: 
 

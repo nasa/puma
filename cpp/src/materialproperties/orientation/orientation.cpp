@@ -5,6 +5,8 @@
 // error is between 0 - 90 degrees
 // Set error to 100 if NaN inside dirs is found
 // Set error to 200 if NaN inside tangents is found
+// Set error to 300 if a dirs vector is not a unit vector (magnitude outside 0.9999 - 1.0001)
+// Set error to 400 if a tangents vector is not a unit vector
 // Note that these voxels are not considered when computing the Mean angular difference and Standard Deviation (SD)
 std::pair <double, double> puma::compute_orientationComparison(Workspace *ws, puma::MatVec3<double> *dirs, puma::MatVec3<double> *tangents, puma::Matrix<double> *error, puma::Cutoff cutoff, int numThreads){
 
@@ -17,10 +19,6 @@ std::pair <double, double> puma::compute_orientationComparison(Workspace *ws, pu
     }
     if(!(ws->X() == tangents->X() && ws->Y() == tangents->Y() && ws->Z() == tangents->Z())) {
         std::cout << "Orientation Comparison Error: Dimensions of Workspace and first directions provided (dirs) don't correspond." << std::endl;
-        return std::pair <double, double>{-1.,-1.};
-    }
-    if(!(ws->X() == tangents->X() && ws->Y() == tangents->Y() && ws->Z() == tangents->Z())) {
-        std::cout << "Orientation Comparison Error: No solid voxels" << std::endl;
         return std::pair <double, double>{-1.,-1.};
     }
     if(cutoff.first < -0.5 || cutoff.second > 32767 || cutoff.first > cutoff.second){  // maximum signed short value 32767
@@ -43,15 +41,15 @@ std::pair <double, double> puma::compute_orientationComparison(Workspace *ws, pu
                         error->at(i,j,k) = 100.;
                     } else if(tangents->at(i,j,k).x!=tangents->at(i,j,k).x || tangents->at(i,j,k).y!=tangents->at(i,j,k).y || tangents->at(i,j,k).z!=tangents->at(i,j,k).z){  // checking if any tangent is NaN
                         error->at(i,j,k) = 200.;
-                    } else if(dirs->at(i,j,k).magnitude() > 1.0001 || dirs->at(i,j,k).magnitude() < 0.9999){  // checking if any tangent is NaN
+                    } else if(dirs->at(i,j,k).magnitude() > 1.0001 || dirs->at(i,j,k).magnitude() < 0.9999){  // checking if any Dir is not a unit vector
                         error->at(i,j,k) = 300.;
-                    } else if(tangents->at(i,j,k).magnitude() > 1.0001 || tangents->at(i,j,k).magnitude() < 0.9999){  // checking if any tangent is NaN
+                    } else if(tangents->at(i,j,k).magnitude() > 1.0001 || tangents->at(i,j,k).magnitude() < 0.9999){  // checking if any tangent is not a unit vector
                         error->at(i,j,k) = 400.;
                     } else {  // if no NaN, then compute the error (smaller angle between unit vectors, computed by calculating the vectors scalar product)
-                        double theta = acos(dirs->at(i,j,k).x * tangents->at(i,j,k).x + dirs->at(i,j,k).y * tangents->at(i,j,k).y + dirs->at(i,j,k).z * tangents->at(i,j,k).z) * (180./M_PI);
-                        double phi = acos(dirs->at(i,j,k).x * (-tangents->at(i,j,k).x) + dirs->at(i,j,k).y * (-tangents->at(i,j,k).y) + dirs->at(i,j,k).z * (-tangents->at(i,j,k).z)) * (180./M_PI);
-                        if(theta>phi){ error->at(i,j,k) = phi; }
-                        else { error->at(i,j,k) = theta; }
+                        // normalize: the magnitude checks allow lengths slightly off 1
+                        puma::Vec3<double> &a = dirs->at(i,j,k), &b = tangents->at(i,j,k);
+                        double cosine = std::fabs(a.dot(b) / (a.magnitude() * b.magnitude()));
+                        error->at(i,j,k) = acos(std::min(cosine, 1.)) * (180./M_PI);
                     }
                 }
             }
@@ -110,8 +108,9 @@ std::pair <double, double> puma::compute_orientationComparison(Workspace *ws, pu
             }
         }
         MeanSD.second = sqrt(MeanSD.second/(double)solidCount); // Computing Standard Deviation (SD)
-
-        std::cout << "Mean: " << MeanSD.first << " SD: " << MeanSD.second << std::endl;
+    } else {
+        std::cout << "Orientation Comparison Error: No voxel to compare" << std::endl;
+        return std::pair <double, double>{-1.,-1.};
     }
 
     return MeanSD;

@@ -46,6 +46,7 @@ bool Export_STL::execute() {
     }
 
     if(!success) {
+        std::cout << std::endl << "Error in Export STL: Unable to write stl file: " << fileName << std::endl;
         return false;
     }
 

@@ -15,6 +15,7 @@ puma::TortuosityReturn puma::compute_particle_cuberille_Tortuosity(puma::Workspa
     }
 
     puma::Workspace segWS(grayWS->shape(), grayWS->log);
+    segWS.voxelLength = grayWS->voxelLength;
     segWS.setPrinter(grayWS->printer);
 
     segWS.setMaterialID(grayWS,cutoff,1);
@@ -34,7 +35,7 @@ TortuosityParticles::TortuosityParticles(puma::Workspace *segWS, int voidValue, 
     this->meanFreePath=meanFreePath;
     this->meanVelocity=meanVelocity;
     this->numThreads=numThreads;
-    this->randomSeed=randomSeed*10000+1;
+    this->randomSeed=randomSeed;
     this->totalLength=totalLength;
 
     X = (int)segWS->X();
@@ -132,25 +133,13 @@ void TortuosityParticles::computeDiffusionCoefficient() {
 }
 
 void TortuosityParticles::computeDiffusivity(){
-    double minX=1e10;
-    double maxX=-1e10;
-    for(auto & walker : walkers){
-        if(!walker.skip){
-            if(walker.xPos<minX) minX=walker.xPos;
-            if(walker.xPos>maxX) maxX=walker.xPos;
-        }
-    }
-
-    segWS->printer->print(puma::StringBuilder() << "minX: " << minX << "    maxX: " << maxX);
-    segWS->printer->print(puma::StringBuilder() << "Walker count: " << walkerCount << " out of " << walkers.size());
-
     meanFreePath*=segWS->voxelLength;
     Dp=meanVelocity*((meanFreePath* returnVals.meanInterceptLength)/(meanFreePath+ returnVals.meanInterceptLength))/3.0;
     if(c_temp==0){Dp=meanVelocity*meanFreePath/3.0;}//in the case that there are no wall collisions at all (usually empty box)
 
     porosity = puma::compute_VolumeFraction(segWS,voidValue,numThreads);
 
-    //Deff now contains De/Dp used for the calculation of the tortuosity
+    //diffusivity now contains De/Dp used for the calculation of the tortuosity
     returnVals.diffusivity.x=returnVals.diffusionCoefficient.x*porosity/Dp;
     returnVals.diffusivity.y=returnVals.diffusionCoefficient.y*porosity/Dp;
     returnVals.diffusivity.z=returnVals.diffusionCoefficient.z*porosity/Dp;
@@ -161,7 +150,7 @@ void TortuosityParticles::executeRandomWalks() {
         omp_set_num_threads(numThreads);
 #pragma omp parallel for
         for(int i=0;i<numParticles;i++){//executing random walks
-            randomWalk(i,(double)(t+1)/100.0*totalLength);//executing a random walk for 1/10th of the total length.
+            randomWalk(i,(double)(t+1)/100.0*totalLength);//continuing each walk up to (t+1)/100 of the total length.
         }
 
         walkerCount=0;
@@ -211,7 +200,7 @@ void TortuosityParticles::executeRandomWalks() {
 void TortuosityParticles::computeTotalLength(){
     if(std::abs(totalLength)<1){
         totalLength=std::max(segWS->X(), segWS->Y());
-        totalLength=100*std::max(totalLength,(double)segWS->Z()); //setting totalDistance to 1x the longest parameter
+        totalLength=100*std::max(totalLength,(double)segWS->Z()); //setting totalLength to 100x the longest dimension
     }
 }
 
@@ -252,10 +241,12 @@ void TortuosityParticles::computeMeanInterceptLength() {
 
 bool TortuosityParticles::generateWalkers(){
     walkers.resize(numParticles);
+    // the engine takes a 32-bit seed: unsigned arithmetic wraps where int would overflow
+    const uint32_t seed = (uint32_t)randomSeed*10000u + 1u;
     omp_set_num_threads(numThreads);
 #pragma omp parallel for
     for(int i=0;i<(int)walkers.size();i++){
-        walkers[i].engine.seed((i+1)*randomSeed);
+        walkers[i].engine.seed((uint32_t)(i+1)*seed);
 
         double val = -1;
         while(val != voidValue){ //making sure that the walker is placed within the voids
@@ -599,9 +590,9 @@ std::vector<double> TortuosityParticles::nextEdgeIntersection(int i){
     if(walkers[i].zDir>0){nZ = walkers[i].zVox+1;} else{nZ = walkers[i].zVox;}
 
     //Step 2: Settng tX, tY, and tZ to be the time to reach the next interface in each direction
-    tX = (nX-walkers[i].xPos)/walkers[i].xDir;//time to get to x wall
-    tY = (nY-walkers[i].yPos)/walkers[i].yDir;//time to get to y wall
-    tZ = (nZ-walkers[i].zPos)/walkers[i].zDir;//time to get to z wall
+    tX = walkers[i].xDir != 0 ? (nX-walkers[i].xPos)/walkers[i].xDir : INFINITY;//time to get to x wall
+    tY = walkers[i].yDir != 0 ? (nY-walkers[i].yPos)/walkers[i].yDir : INFINITY;//time to get to y wall
+    tZ = walkers[i].zDir != 0 ? (nZ-walkers[i].zPos)/walkers[i].zDir : INFINITY;//time to get to z wall
 
     //Step 3: Setting the next position of the walker based on the nearest interface
     if(tX<=tY&&tX<=tZ){//if the x wall is the closest
@@ -701,26 +692,50 @@ bool TortuosityParticles::errorCheck(std::string *errorMessage) {
         return false;
     }
 
+    if(X < 2 || Y < 2 || Z < 2) {
+        *errorMessage = "Invalid dimensions. Must be >=2 in each direction to place the walkers";
+        return false;
+    }
+
+    if(!std::isfinite(segWS->voxelLength) || segWS->voxelLength <= 0) {
+        *errorMessage = "Invalid Voxel Length. Must be finite and > 0";
+        return false;
+    }
+
+    // walkers start in void voxels, the last layer in each direction excluded
+    bool startVoxel = false;
+    for(int i=0;i<X-1 && !startVoxel;i++){
+        for(int j=0;j<Y-1 && !startVoxel;j++){
+            for(int k=0;k<Z-1 && !startVoxel;k++){
+                startVoxel = segWS->operator()(i,j,k) == voidValue;
+            }
+        }
+    }
+    if(!startVoxel) {
+        *errorMessage = "No void voxel to start the walkers in";
+        return false;
+    }
+
     if(numParticles < 1 || numParticles > 1e9) {
         *errorMessage = "Invalid Number of Particles. Should be between 1 and 1e9 (Usually 100,000 - 1,000,000) ";
         return false;
     }
 
-    if(meanFreePath < 0) {
-        *errorMessage = "Invalid Mean Free Path. Must be > 0 ";
+    if(!std::isfinite(meanFreePath) || meanFreePath <= 0) {
+        *errorMessage = "Invalid Mean Free Path. Must be finite and > 0";
         return false;
     }
 
-    if(meanVelocity < 0) {
-        *errorMessage = "Invalid Mean Velocity. Must be > 0 ";
+    if(!std::isfinite(meanVelocity) || meanVelocity <= 0) {
+        *errorMessage = "Invalid Mean Velocity. Must be finite and > 0";
         return false;
     }
-    if(totalLength < 0) {
-        *errorMessage = "Invalid Total Length. Must be > 0 ";
+    if(!std::isfinite(totalLength) || totalLength < 0) {
+        *errorMessage = "Invalid Total Length. Must be finite and >= 0";
         return false;
     }
-    if(randomSeed < 0 || randomSeed > UINT32_MAX) {
-        *errorMessage = "Invalid Mean Velocity. Must be > 0 and below UINT32_MAX";
+    if(randomSeed < 0) {
+        *errorMessage = "Invalid Random Seed. Must be >= 0";
         return false;
     }
 

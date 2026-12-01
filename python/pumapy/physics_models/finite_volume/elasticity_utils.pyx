@@ -2,11 +2,12 @@ import numpy as np
 cimport numpy as np
 
 np.import_array()
-DTYPE = np.int32
-ctypedef np.int32_t DTYPE_t 
 
 
-def index_at_p_pad(int index, int size):
+ctypedef int (*index_fn)(int, int) noexcept nogil
+
+
+cdef inline int index_at_p_pad(int index, int size) noexcept nogil:
     if index == 0:
         return size - 1
     elif index == size:
@@ -14,7 +15,7 @@ def index_at_p_pad(int index, int size):
     return index
 
 
-def index_at_s_pad(index, size):
+cdef inline int index_at_s_pad(int index, int size) noexcept nogil:
     if index == 0:
         return 1
     elif index == size:
@@ -22,10 +23,11 @@ def index_at_s_pad(index, size):
     return index
 
 
-def pad_domain_cy(signed short [:,:,:] ws_pad, double [:,:,:,:] orient_pad, unsigned short need_to_orient, int len_x, int len_y, int len_z, str side_bc):
+def pad_domain_cy(int [:,:,:] ws_pad, double [:,:,:,:] orient_pad, unsigned short need_to_orient, int len_x, int len_y, int len_z, str side_bc):
 
     cdef int i, j, k
 
+    cdef index_fn index_at_pad
     if side_bc == 'p':
         index_at_pad = index_at_p_pad
     else:
@@ -56,28 +58,28 @@ def pad_domain_cy(signed short [:,:,:] ws_pad, double [:,:,:,:] orient_pad, unsi
                                                              index_at_pad(j, len_y + 1),
                                                              index_at_pad(k, len_z + 1)]
                             if i == 0 or i == len_x + 1:
-                                orient_pad[i, j, k, 0] -= orient_pad[i, j, k, 0]
-                            elif j == 0 or j == len_y + 1:
-                                orient_pad[i, j, k, 1] -= orient_pad[i, j, k, 1]
-                            else:
-                                orient_pad[i, j, k, 2] -= orient_pad[i, j, k, 2]
+                                orient_pad[i, j, k, 0] = -orient_pad[i, j, k, 0]
+                            if j == 0 or j == len_y + 1:
+                                orient_pad[i, j, k, 1] = -orient_pad[i, j, k, 1]
+                            if k == 0 or k == len_z + 1:
+                                orient_pad[i, j, k, 2] = -orient_pad[i, j, k, 2]
 
 
 def assign_prescribed_bc_cy(np.ndarray not_dir_x, np.ndarray not_dir_y, np.ndarray not_dir_z, np.ndarray Dd,
                          np.ndarray dirichlet_bc_xfaces, np.ndarray dirichlet_bc_yfaces, np.ndarray dirichlet_bc_zfaces,
                          int len_x, int len_y, int len_z, int i_iv):
-    cdef int j_iv, k_iv, k2, k2_v, j2, j2_v, i2, i2_v, i_cv, counter_not_dir
+    cdef int j_iv, k_iv, j_cv, k_cv, k2_v, j2_v, i2_v, i_cv, counter_not_dir
 
     for j_iv in range(len_y + 1):
         for k_iv in range(len_z + 1):
 
             # gather IV properties cell by cell
             counter_not_dir = 0
-            for k2, k2_v in enumerate([-1, 0]):
+            for k2_v in (-1, 0):
                 k_cv = k_iv + k2_v
-                for j2, j2_v in enumerate([-1, 0]):
+                for j2_v in (-1, 0):
                     j_cv = j_iv + j2_v
-                    for i2, i2_v in enumerate([-1, 0]):
+                    for i2_v in (-1, 0):
                         i_cv = i_iv + i2_v
 
                         if i_cv == -1:
@@ -187,7 +189,7 @@ def assign_prescribed_bc_cy(np.ndarray not_dir_x, np.ndarray not_dir_y, np.ndarr
         Dd[[5, 8, 11]] = Dd[2]
 
 
-def index_at_p(int index, int size):
+cdef inline int index_at_p(int index, int size) noexcept nogil:
     if index == -1:
         return size - 1
     elif index == size:
@@ -195,7 +197,7 @@ def index_at_p(int index, int size):
     return index
 
 
-def index_at_s(index, size):
+cdef inline int index_at_s(int index, int size) noexcept nogil:
     if index == -1:
         return 0
     elif index == size:
@@ -203,12 +205,14 @@ def index_at_s(index, size):
     return index
 
 
-def create_Ab_indices_cy(np.ndarray I_A, np.ndarray J_A, np.ndarray I_b, int counter_A, int counter_b,
-                      int i_cv, int len_x, int len_y, int len_z, int len_xyz, str side_bc):
+def create_Ab_indices_cy(np.ndarray I_A, np.ndarray J_A, np.ndarray I_b, long long counter_A, long long counter_b,
+                      int i_cv, int len_x, int len_y, int len_z, long long len_xyz, str side_bc):
 
-    cdef int j_cv, k_cv, i2, j2, k2, i_bc, j_bc, k_bc, counter, global_i
-    cdef np.ndarray global_js = np.zeros(27, dtype=DTYPE)
+    cdef int j_cv, k_cv, i2, j2, k2, i_bc, j_bc, k_bc, counter
+    cdef long long global_i
+    cdef np.ndarray global_js = np.zeros(27, dtype=np.int64)
 
+    cdef index_fn index_at
     if side_bc == 'p':
         index_at = index_at_p
     else:
@@ -224,15 +228,15 @@ def create_Ab_indices_cy(np.ndarray I_A, np.ndarray J_A, np.ndarray I_b, int cou
                     j_bc = index_at(j_cv + j2, len_y)
                     for i2 in range(-1, 2):
                         i_bc = index_at(i_cv + i2, len_x)
-                        global_js[counter] = len_x * (len_y * k_bc + j_bc) + i_bc
+                        global_js[counter] = <long long> len_x * (<long long> len_y * k_bc + j_bc) + i_bc
                         counter += 1
 
             # row of A matrix corresponding to divergence equation inside P cv
-            global_i = len_x * (len_y * k_cv + j_cv) + i_cv
+            global_i = <long long> len_x * (<long long> len_y * k_cv + j_cv) + i_cv
 
             # Append indices to assemble sparse A matrix
             # column of A corresponding to surrounding nodes (SW S SE W P E NW N NE) interacting with P cv
-            for d, dim in enumerate([0, len_xyz, 2 * len_xyz]):
+            for dim in (0, len_xyz, 2 * len_xyz):
                 I_A[counter_A:counter_A + 81] = dim + global_i
                 I_b[counter_b] = dim + global_i
                 J_A[counter_A:counter_A + 81] = np.hstack((global_js, len_xyz + global_js, 2 * len_xyz + global_js))
@@ -240,12 +244,13 @@ def create_Ab_indices_cy(np.ndarray I_A, np.ndarray J_A, np.ndarray I_b, int cou
                 counter_b += 1
 
 
-def create_u_ivs_cy(double [:,:,:,:] u, double [:] uf, int i_cv, int len_x, int len_y, int len_z, int len_xyz, str side_bc,
+def create_u_ivs_cy(double [:,:,:,:] u, double [:] uf, int i_cv, int len_x, int len_y, int len_z, long long len_xyz, str side_bc,
                     np.ndarray u_sw, np.ndarray u_se, np.ndarray u_nw, np.ndarray u_ne,
                     np.ndarray u_tsw, np.ndarray u_tse, np.ndarray u_tnw, np.ndarray u_tne):
 
     cdef int j_cv, k_cv, i2, j2, k2, i_bc, j_bc, k_bc, dim, counter
 
+    cdef index_fn index_at
     if side_bc == 'p':
         index_at = index_at_p
     else:

@@ -1,4 +1,4 @@
-from pumapy.utilities.isosurface import generate_isosurface, TriMesh
+from pumapy.utilities.isosurface import generate_isosurface
 from pumapy.utilities.generic_checks import check_ws_cutoff
 from skimage import measure
 
@@ -12,10 +12,12 @@ def compute_surface_area(workspace, cutoff, flag_gaussian=False):
         :type cutoff: (int, int)
         :param flag_gaussian: apply Gaussian filter before generating surface
         :type flag_gaussian: bool
-        :return: area, specific_area
+        :return: area in physical units (voxel_length^2) and specific area, i.e. the area divided by the volume
+            (len_x - 1) (len_y - 1) (len_z - 1) voxel_length^3 spanned by the voxel centers
         :rtype: (float, float)
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws = puma.import_3Dtiff(puma.path_to_example_file("200_fiberform.tif"), 1.3e-6) # import workspace
         Importing ...
@@ -37,7 +39,7 @@ class SurfaceArea:
         self.workspace = workspace
         self.cutoff = cutoff
         self.flag_gaussian = flag_gaussian
-        self.mesh = TriMesh()
+        self.mesh = None
         self.area = -1.
         self.specific_area = -1.
 
@@ -64,3 +66,4 @@ class SurfaceArea:
         self.workspace.log.log_section("Finished Surface Area Calculation")
         self.workspace.log.log_line("Surface Area: " + str(self.area))
         self.workspace.log.log_line("Specific Surface Area: " + str(self.specific_area))
+        self.workspace.log.write_log()

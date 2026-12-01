@@ -14,6 +14,7 @@
 
 namespace puma {
 
+    //! every field is -1 if the input is invalid or a solve fails
     typedef struct
     {
         puma::Vec3<double> tortuosity;

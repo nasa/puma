@@ -192,7 +192,7 @@ bool SurfaceArea::errorCheck(std::string *errorMessage) {
     }
 
     if(cutoff.second > 32767) {
-        *errorMessage = "value > 32767. Must be <= 255";
+        *errorMessage = "High cutoff >= 32767. Must be < 32767";
         return false;
     }
 

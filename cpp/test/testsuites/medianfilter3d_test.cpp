@@ -17,6 +17,7 @@ public:
         tests.push_back(test6);
         tests.push_back(test7);
         tests.push_back(test8);
+        tests.push_back(test9);
     }
 
 
@@ -214,7 +215,7 @@ public:
         expected.matrix(1,0,0) = 12;
         expected.matrix(2,0,0) = 10;
         expected.matrix(3,0,0) = 14;
-        expected.matrix(4,0,0) = 17;
+        expected.matrix(4,0,0) = 18;
         expected.matrix(0,1,0) = 12;
         expected.matrix(1,1,0) = 7;
         expected.matrix(2,1,0) = 7;
@@ -225,13 +226,13 @@ public:
         expected.matrix(2,2,0) = 8;
         expected.matrix(3,2,0) = 8;
         expected.matrix(4,2,0) = 12;
-        expected.matrix(0,3,0) = 17;
+        expected.matrix(0,3,0) = 18;
         expected.matrix(1,3,0) = 9;
         expected.matrix(2,3,0) = 9;
         expected.matrix(3,3,0) = 9;
         expected.matrix(4,3,0) = 16;
-        expected.matrix(0,4,0) = 23;
-        expected.matrix(1,4,0) = 17;
+        expected.matrix(0,4,0) = 24;
+        expected.matrix(1,4,0) = 18;
         expected.matrix(2,4,0) = 12;
         expected.matrix(3,4,0) = 16;
         expected.matrix(4,4,0) = 20;
@@ -298,17 +299,17 @@ public:
         expected.matrix(4,0,0) = 7;
         expected.matrix(0,1,0) = 9;
         expected.matrix(1,1,0) = 10;
-        expected.matrix(2,1,0) = 11;
+        expected.matrix(2,1,0) = 12;
         expected.matrix(3,1,0) = 10;
-        expected.matrix(4,1,0) = 9;
+        expected.matrix(4,1,0) = 10;
         expected.matrix(0,2,0) = 10;
-        expected.matrix(1,2,0) = 11;
+        expected.matrix(1,2,0) = 12;
         expected.matrix(2,2,0) = 13;
-        expected.matrix(3,2,0) = 11;
+        expected.matrix(3,2,0) = 12;
         expected.matrix(4,2,0) = 11;
-        expected.matrix(0,3,0) = 9;
+        expected.matrix(0,3,0) = 10;
         expected.matrix(1,3,0) = 10;
-        expected.matrix(2,3,0) = 11;
+        expected.matrix(2,3,0) = 12;
         expected.matrix(3,3,0) = 10;
         expected.matrix(4,3,0) = 10;
         expected.matrix(0,4,0) = 9;
@@ -328,6 +329,37 @@ public:
 
         //comparing the expected result with the actual result
         if(!myAssertEquals(&expected,&actual,&result)) {
+            return result;
+        }
+
+        return result;
+    }
+
+
+    static TestResult test9() {
+
+        std::string suiteName = "MedianFilter3D_Test";
+        std::string testName = "MedianFilter3D_Test: size=33^3, window_radius=16";
+        std::string testDescription = "Windows of more than 32767 values: the centre window is the whole domain";
+        TestResult result(suiteName, testName, 9, testDescription);
+
+        puma::Workspace grayWS(33,33,33,1e-6,false);
+        for(long i=0;i<33;i++) {
+            for(long j=0;j<33;j++) {
+                for(long k=0;k<33;k++) {
+                    grayWS.matrix(i,j,k) = (i*7 + j*11 + k*13) % 256;
+                }
+            }
+        }
+
+        bool success = puma::filter_Median3D(&grayWS,16);
+
+        if(!assertEquals(true,success,&result)) {
+            return result;
+        }
+
+        //the median of all the values
+        if(!assertEquals(128,(int)grayWS.matrix(16,16,16),&result)) {
             return result;
         }
 

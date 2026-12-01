@@ -59,7 +59,7 @@ FV_Diffusion::FV_Diffusion(puma::Matrix<double> *T, puma::Matrix<double> *kMat,
         delPrinter = false;
     } else {
         delPrinter = true;
-        printer = new puma::Printer();
+        this->printer = new puma::Printer();
     }
 
 }
@@ -88,11 +88,12 @@ puma::Vec3<double> FV_Diffusion::compute_DiffusionCoefficient()
     addLinearProfile();
 
     puma::Vec3<double> fluxes = A.computeFluxes(T, dir);
-    puma::Vec3<double> length(X, Y, Z);
+    // every component responds to the unit drop across the loaded axis
+    double length = (dir == 'x' || dir == 'X') ? X : ((dir == 'y' || dir == 'Y') ? Y : Z);
 
-    diffusionCoefficient.x = fluxes.x * length.x;
-    diffusionCoefficient.y = fluxes.y * length.y;
-    diffusionCoefficient.z = fluxes.z * length.z;
+    diffusionCoefficient.x = fluxes.x * length;
+    diffusionCoefficient.y = fluxes.y * length;
+    diffusionCoefficient.z = fluxes.z * length;
 
     return diffusionCoefficient;
 }
@@ -231,8 +232,11 @@ bool FV_Diffusion::setInitialConditions() {
 
 
 bool FV_Diffusion::runIterativeSolver(FV_AMatrix *A) {
+    // the residual scales with the conductivities: normalize the stopping criterion by the largest one
+    double kMax = kMat->max();
+    double tol = kMax > 0 ? solverTol * kMax : solverTol;
     if (solverType.compare("bicgstab") == 0 || solverType.compare("BiCGSTAB") == 0 || solverType.compare("Bicgstab") == 0){
-        IterativeSolver::BiCGSTAB(A,T,&b,solverTol,solverMaxIt,print, printer, numThreads);
+        return IterativeSolver::BiCGSTAB(A,T,&b,tol,solverMaxIt,print, printer, numThreads);
     }
     else if (solverType.compare("conjugategradient") == 0 || solverType.compare("ConjugateGradient") == 0 ||
              solverType.compare("Conjugategradient") == 0 || solverType.compare("conjugateGradient") == 0 ||
@@ -241,10 +245,11 @@ bool FV_Diffusion::runIterativeSolver(FV_AMatrix *A) {
              solverType.compare("conjugate_gradient") == 0 || solverType.compare("Conjugate_Gradient") == 0 ||
              solverType.compare("Conjugate_gradient") == 0 || solverType.compare("conjugate_Gradient") == 0 ||
              solverType.compare("cg") == 0) {
-        IterativeSolver::ConjugateGradient_Jacobian(A,T,&b,solverTol,solverMaxIt,print,printer, numThreads);
+        return IterativeSolver::ConjugateGradient_Jacobian(A,T,&b,tol,solverMaxIt,print,printer, numThreads);
     }
 
-    return true;
+    printer->print("Finite Volume Diffusion Error: Invalid Iterative Solver" );
+    return false;
 }
 
 bool FV_Diffusion::addLinearProfile() {

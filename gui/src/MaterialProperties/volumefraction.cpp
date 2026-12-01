@@ -33,6 +33,7 @@ void VolumeFraction::on_calculateButton_clicked()
         box.setWindowTitle("Error");
         box.setText("Invalid Low Boundary Input. Please put an integer value");
         box.exec();
+        return;
 
     }
 
@@ -43,6 +44,7 @@ void VolumeFraction::on_calculateButton_clicked()
         box.setWindowTitle("Error");
         box.setText("Invalid High Boundary Input. Please put an integer value");
         box.exec();
+        return;
 
     }
 

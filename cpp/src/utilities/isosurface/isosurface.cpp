@@ -127,8 +127,15 @@ bool IsoSurface::compute() {
             mc.run( isoVal ) ;
         }
 
-    } else {
-        return IsoSurfaceHelper::MarchingCubes(triangles,&newMatrix,isoVal, closedEdges,numThreads);
+    } else if(!IsoSurfaceHelper::MarchingCubes(triangles,&newMatrix,isoVal, closedEdges,numThreads)) {
+        return false;
+    }
+
+    // undo the one-voxel offset of the closed-edge padding
+    if(closedEdges) {
+        for(auto &triangle : *triangles) {
+            triangle = triangle - puma::Vec3<float>(1, 1, 1);
+        }
     }
 
     return true;

@@ -59,11 +59,6 @@ template<class T> bool Export_vtk_Matrix<T>::execute() {
         return false;
     }
 
-    std::string check = ".vtk";
-    if(strcmp(fileName.substr(fileName.length()-4, fileName.length()).c_str(), check.c_str())!=0){
-        fileName += check;
-    }
-
     std::string errorMessage;
     if( !errorCheck(&errorMessage) ) { //Error Check Failed
         std::cout << "Error in Export_vtk: " << errorMessage << std::endl;
@@ -94,7 +89,7 @@ template<class T> bool Export_vtk_Matrix<T>::exportHelper() {
     int n = fileName.length();
     char fileName_char_array[n + 1];
     strcpy(fileName_char_array, (fileName).c_str());
-    file = fopen(fileName_char_array,"w");
+    file = fopen(fileName_char_array,"wb");
     if (file != nullptr) {
         strcpy(s, "# vtk DataFile Version 3.0\n"); fwrite(s, sizeof(char), strlen(s), file);
         strcpy(s, "VTK from PuMA\n"); fwrite(s, sizeof(char), strlen(s), file);
@@ -218,6 +213,10 @@ template<class T> bool Export_vtk_Matrix<T>::errorCheck(std::string *errorMessag
         return false;
     }
 
+    if( !puma::PString::ends_with(fileName,".vtk") ) {
+        fileName.append(".vtk");
+    }
+
     if(!(fileType == 'a' || fileType == 'b')) {
         *errorMessage = "Invalid fileType";
         return false;
@@ -258,11 +257,6 @@ bool Export_vtk_MatVec3::execute() {
         return false;
     }
 
-    std::string check = ".vtk";
-    if(strcmp(fileName.substr(fileName.length()-4, fileName.length()).c_str(), check.c_str())!=0){
-        fileName += check;
-    }
-
     std::string errorMessage;
     if( !errorCheck(&errorMessage) ) { //Error Check Failed
         std::cout << "Error in Export_vtk: " << errorMessage << std::endl;
@@ -293,7 +287,7 @@ bool Export_vtk_MatVec3::exportHelper() {
     int n = fileName.length();
     char fileName_char_array[n + 1];
     strcpy(fileName_char_array, (fileName).c_str());
-    file = fopen(fileName_char_array,"w");
+    file = fopen(fileName_char_array,"wb");
     if (file != nullptr) {
         strcpy(s, "# vtk DataFile Version 3.0\n"); fwrite(s, sizeof(char), strlen(s), file);
         strcpy(s, "VTK from PuMA\n"); fwrite(s, sizeof(char), strlen(s), file);
@@ -421,6 +415,10 @@ bool Export_vtk_MatVec3::errorCheck(std::string *errorMessage) {
         return false;
     }
 
+    if( !puma::PString::ends_with(fileName,".vtk") ) {
+        fileName.append(".vtk");
+    }
+
     if(!(fileType == 'a' || fileType == 'b')) {
         *errorMessage = "Invalid fileType";
         return false;
@@ -462,11 +460,6 @@ bool Export_vtk_Workspace::execute() {
         return false;
     }
 
-    std::string check = ".vtk";
-    if(strcmp(fileName.substr(fileName.length()-4, fileName.length()).c_str(), check.c_str())!=0){
-        fileName += check;
-    }
-
     std::string errorMessage;
     if( !errorCheck(&errorMessage) ) { //Error Check Failed
 
@@ -498,7 +491,7 @@ bool Export_vtk_Workspace::exportHelper() {
     int n = fileName.length();
     char fileName_char_array[n + 1];
     strcpy(fileName_char_array, (fileName).c_str());
-    file = fopen(fileName_char_array,"w");
+    file = fopen(fileName_char_array,"wb");
     if (file != nullptr) {
         strcpy(s, "# vtk DataFile Version 3.0\n"); fwrite(s, sizeof(char), strlen(s), file);
         strcpy(s, "VTK from PuMA\n"); fwrite(s, sizeof(char), strlen(s), file);
@@ -616,6 +609,10 @@ bool Export_vtk_Workspace::errorCheck(std::string *errorMessage) {
         return false;
     }
 
+    if( !puma::PString::ends_with(fileName,".vtk") ) {
+        fileName.append(".vtk");
+    }
+
     if(!(fileType == 'a' || fileType == 'b')) {
         *errorMessage = "Invalid fileType";
         return false;
@@ -637,8 +634,6 @@ bool Export_vtk_Workspace::logInput() {
     work->log->appendLogItem(work->matrix.Y());
     work->log->appendLogItem(", ");
     work->log->appendLogItem(work->matrix.Z());
-    work->log->newLine();
-    work->log->appendLogItem("Header: ");
     work->log->newLine();
     work->log->writeLog();
     return true;

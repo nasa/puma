@@ -28,7 +28,26 @@ void Threshold::setViewer(Viewer *view) {
 }
 
 
+// Threshold controls accept nonempty workspaces with gray values in 0..255.
+bool Threshold::checkWorkspace() {
+    if(view->workspace->size() == 0) {
+        return false;
+    }
+    if(view->workspace->min() < 0 || view->workspace->max() > 255) {
+        view->error("Threshold requires gray values between 0 and 255.");
+        return false;
+    }
+    return true;
+}
+
 void Threshold::histogram(){
+
+    ui->pushButton->setEnabled(false);
+    ui->grayPlot->clearGraphs();
+    if(!checkWorkspace()) {
+        return;
+    }
+    ui->pushButton->setEnabled(true);
 
     QVector<double> x(256), y(256);
 
@@ -126,7 +145,12 @@ void Threshold::on_Boundary1_Edit_textChanged(const QString &arg1)
 {
 
 
-    Boundary1 = arg1.toInt();
+    bool valid;
+    int boundary = arg1.toInt(&valid);
+    if(!valid) {
+        return;
+    }
+    Boundary1 = boundary;
 
     if(Boundary1 > 255) {
         Boundary1 = 255;
@@ -153,7 +177,12 @@ finds updates the tiff
 ///////////////////////////////////////////////////////////*/
 void Threshold::on_Boundary2_Edit_textChanged(const QString &arg1)
 {
-    Boundary2 = arg1.toInt();
+    bool valid;
+    int boundary = arg1.toInt(&valid);
+    if(!valid) {
+        return;
+    }
+    Boundary2 = boundary;
 
     if(Boundary2 > 255) {
         Boundary2 = 255;
@@ -207,7 +236,12 @@ void Threshold::updateTiff() {
 
 void Threshold::on_valueEdit_textChanged(const QString &arg1)
 {
-    value = arg1.toInt();
+    bool valid;
+    int replacement = arg1.toInt(&valid);
+    if(!valid) {
+        return;
+    }
+    value = replacement;
 
     if(value > 255) {
         value = 255;
@@ -224,6 +258,22 @@ void Threshold::on_valueEdit_textChanged(const QString &arg1)
 
 void Threshold::on_pushButton_clicked()
 {
+    bool lowValid, highValid, valueValid;
+    int low = ui->Boundary1_Edit->text().toInt(&lowValid);
+    int high = ui->Boundary2_Edit->text().toInt(&highValid);
+    int replacement = ui->valueEdit->text().toInt(&valueValid);
+    if(!lowValid || !highValid || !valueValid || low < 0 || low > 255 ||
+       high < 0 || high > 255 || replacement < 0 || replacement > 255) {
+        view->error("Threshold boundaries and replacement must be integers between 0 and 255.");
+        return;
+    }
+    if(!checkWorkspace()) {
+        return;
+    }
+    Boundary1 = low;
+    Boundary2 = high;
+    value = replacement;
+
 #pragma omp parallel for
     for(int i=0;i<(*view->workspace).X();i++) {
         for(int j=0;j<(*view->workspace).Y();j++) {

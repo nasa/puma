@@ -1,7 +1,6 @@
 import numpy as np
 import pumapy as puma
 import pyvista as pv
-import os
 
 # The objective of this notebook is to familiarize new users with the main datastructures that stand at the basis of the
 # PuMA project, and outline the functions to compute material properties (please refer to these papers
@@ -9,9 +8,6 @@ import os
 # [2](https://www.sciencedirect.com/science/article/pii/S235271102100090X)) for more details on the software).
 
 notebook = False  # when running locally, actually open pyvista window
-export_path = "out"  # CHANGE THIS PATH
-if not os.path.exists(export_path):
-    os.makedirs(export_path)
 
 # ## Tutorial
 # 
@@ -19,7 +15,7 @@ if not os.path.exists(export_path):
 # microstructure and constituent properties. In this example, we compute the thermal conductivity of FiberForm, a
 # carbon fiber based material.
 # 
-# Note: The sample size used in this example is very small, well below the size needed for a representative volume of the sample. 
+# Note: The sample is much smaller than a representative volume of the material.
 
 # ### Isotropic conductivity
 
@@ -27,10 +23,10 @@ if not os.path.exists(export_path):
 # material used, the void phase is contained in grayscale range [0,89] and the solid phase is contained in the grayscale
 # range of [90,255]. This range varies for each tomography sample.
 # 
-# The outputs of the thermal conductivity simulation are the effective thermal conductivity tensor, the steady state
-# temperature profile, and the steady state heat flux. Note that we are solving this problem using an iterative solver
-# (Scipy's conjugate gradient) and a matrix-free approach, in which we don't statically allocate any large sparse matrix,
-# but instead we compute the residual dynamically.
+# Each solve returns (keff, T, q): one column of the effective conductivity tensor, the temperature field with shape
+# (X, Y, Z), and the flux field with shape (X, Y, Z, 3). The flux convention is q = +K grad(T); physical heat flux is
+# -q. By default, this solver uses conjugate gradient with a matrix-free operator, which applies matrix-vector
+# products without assembling the sparse system matrix.
 
 # Import an example tomography file of size 200^3 and voxel length 1.3e-6
 ws_fiberform = puma.import_3Dtiff(puma.path_to_example_file("200_fiberform.tif"), 1.3e-6)
@@ -50,19 +46,32 @@ cond_map.add_material((90, 255), 12)
 
 # Important simulation inputs: 
 #.  1. workspace - the computational domain for the simulation, containing your material microstructure
-#.  2. cond_map - the conductivity values for each material phase. To use the isotropic solver, it has to be of type: IsotropicConductivityMap
-#.  3. direction - the simulation direction, 'x','y','z', or '' for prescribed_bc
-#.  4. side_bc - boundary condition in the non-simulation direction. Can be 'p' - periodic, 's' - symmetric
-#.  5. tolerance - accuracy of the numerical solver, defaults to 1e-5. 
-#.  6. maxiter - maximum number of iterations, defaults to 10,000
-#.  7. solver_type - the iterative solver used. Can be 'bicgstab', 'cg', 'gmres', or 'direct'. Defaults to 'bicgstab'
-#.  8. matrix_free - whether to use the slower but lighter matrix-free approach (only available for the isotropic solver when solver_type!="direct"), or instantiating the big sparse A matrix
-#.  9. method - whether to use finite volume ("fv") or finite element ("fe") solver
-#.  10. prescribed_bc - has to be of type IsotropicConductivityBC, and it provides a more flexible way of specifying dirichlet BC, which can be imposed on any voxel of the domain
+#.  2. cond_map - an IsotropicConductivityMap assigning a conductivity to every voxel
+#.  3. direction - the simulation direction, 'x', 'y' or 'z', or 'all' to run the three in turn
+#.  4. side_bc - 'p' (default) solves a periodic cell; 's' holds the two loaded faces at 0 and 1 with insulated sides.
+#.     These are different problems and generally give different results on heterogeneous samples
+#.  5. tolerance - relative tolerance of the iterative solver, defaults to 1e-5
+#.  6. maxiter - iteration limit passed to the iterative solver, defaults to 10,000
+#.  7. solver_type - the linear solver used. Can be 'cg' (default), 'bicgstab', 'gmres', or 'direct'
+#.  8. matrix_free - apply the operator without assembling the matrix (True, default), or assemble it (False).
+#.     This option applies to iterative isotropic FV and FE solves
+#.  9. method - 'fv' selects isotropic FV for this map; 'fv-mpfa' selects MPFA; 'fe' selects FE
+#. 10. output_fields - return the temperature and flux fields (True, default), or None in their place (False)
 
-k_eff_x, T_x, q_x = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'x', 's', tolerance=1e-4, solver_type='cg', matrix_free=True, method='fv')
-k_eff_y, T_y, q_y = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'y', 's', tolerance=1e-4, solver_type='cg', matrix_free=True, method='fv')
-k_eff_z, T_z, q_z = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'z', 's', tolerance=1e-4, solver_type='cg', matrix_free=True, method='fv')
+# Before solving, every solver prints an estimate of the extra memory it needs. The same estimate can be computed in
+# advance with puma.estimate_max_memory, which returns it in bytes, e.g. to check whether a larger domain fits:
+
+puma.estimate_max_memory('isotropic_conductivity', (500, 500, 500), solver_type='cg')
+
+# Here we solve the plate problem (side_bc='s'):
+k_eff_x, T_x, q_x = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'x', 's', tolerance=1e-4, method='fv')
+k_eff_y, T_y, q_y = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'y', 's', tolerance=1e-4, method='fv')
+k_eff_z, T_z, q_z = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'z', 's', tolerance=1e-4, method='fv')
+
+print("Effective thermal conductivity tensor:")
+print("[", k_eff_x[0], k_eff_y[0], k_eff_z[0], "]")
+print("[", k_eff_x[1], k_eff_y[1], k_eff_z[1], "]")
+print("[", k_eff_x[2], k_eff_y[2], k_eff_z[2], "]")
 
 # Visualize both the temperature field and the fibers
 p = pv.Plotter(notebook=notebook)
@@ -74,8 +83,36 @@ p.show()
 # Visualizing the flux magnitude: 
 puma.render_volume(np.linalg.norm(q_x, axis=3), notebook=notebook, cmap='jet')
 
+# ### Prescribed temperatures
+#
+# Instead of a simulation direction, temperatures can be prescribed on any set of voxels with an
+# IsotropicConductivityBC, passed to compute_thermal_analysis. Its dirichlet array has the shape of the domain: each
+# voxel holds its prescribed temperature, or np.inf (the default) if the solver has to compute it. All domain faces
+# are insulated under side_bc='s' or periodic under side_bc='p'. The periodic seam connects opposite boundary voxels
+# even when their temperatures are prescribed. The plate problem above uses side_bc='s', with the first x layer held
+# at 0 and the last at 1. Here a square heater in the first x layer is held at 1, and the last layer at 0:
+
+bc = puma.IsotropicConductivityBC(ws_fiberform)
+bc.dirichlet[0, 30:70, 30:70] = 1  # a heater covering 16% of the -x face is held at 1
+bc.dirichlet[-1] = 0  # the +x face is held at 0
+T_bc, q_bc = puma.compute_thermal_analysis(ws_fiberform, cond_map, bc, 's', tolerance=1e-4)
+
+# compute_thermal_analysis returns only the temperature and flux fields: prescribed temperatures do not, in general,
+# define an effective material conductivity. We compare the total x flux through the middle slice with the plate
+# problem; the absolute value accounts for reversed loading. About a third of the voxels under this heater are carbon
+# fibers, which spread heat sideways. The heater passes about 79% of the plate problem's heat despite covering 16% of
+# the face. The same square on the opposite face covers only air and passes about 5%, so contact with the fibers
+# matters, not just heater area.
+
+print("Heat flow with the heater, relative to the plate problem:", abs(q_bc[50, :, :, 0].sum() / q_x[50, :, :, 0].sum()))
+
+# Visualizing the temperature field:
+puma.render_volume(T_bc, solid_color=None, notebook=notebook, cmap='jet')
+
 # Below is an example of a thermal conductivity simulation, but now performed on a segmented image in order to show an
-# alternative option.
+# alternative option. Segmenting with the same threshold gives every voxel the same conductivity as above, but this
+# time we compute the effective conductivity of the periodic cell (side_bc='p'): the differences from the tensor above
+# come from the boundary conditions.
 
 # Segments the image. All values >= 90 are set to 1, and all values <90 are set to 0.
 ws_fiberform.binarize(90)
@@ -88,20 +125,16 @@ cond_map.add_material((0, 0), 0.0257)
 cond_map.add_material((1, 1), 12)
 # Note that the grayscale ranges have changed relative to the last example, since this image is already segmented
 
-# The thermal conductivity calculation needs to be run for each of the three simulation directions. 
-# For each simulation, a temperature gradient is forced in the simulation direction, and converged to steady state
-k_eff_x, T_x, q_x = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'x', 'p', tolerance=1e-4, solver_type='cg')
-k_eff_y, T_y, q_y = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'y', 'p', tolerance=1e-4, solver_type='cg')
-k_eff_z, T_z, q_z = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'z', 'p', tolerance=1e-4, solver_type='cg')
+# Instead of one call per simulation direction, direction='all' runs the three simulations in turn. It returns the
+# whole tensor and tuples of the temperature and flux fields of the x, y and z simulations
+k_eff, T, q = puma.compute_thermal_conductivity(ws_fiberform, cond_map, 'all', 'p', tolerance=1e-4, method='fv')
 
 print("Effective thermal conductivity tensor:")
-print("[", k_eff_x[0], k_eff_y[0], k_eff_z[0], "]")
-print("[", k_eff_x[1], k_eff_y[1], k_eff_z[1], "]")
-print("[", k_eff_x[2], k_eff_y[2], k_eff_z[2], "]")
+print(k_eff)
 
-# Visualizing the temperature field: 
-puma.render_volume(T_y, solid_color=None, notebook=notebook, cmap='jet')
+# Visualizing the temperature field of the y simulation:
+puma.render_volume(T[1], solid_color=None, notebook=notebook, cmap='jet')
 
 
-# Visualizing the flux magnitude: 
-puma.render_volume(np.linalg.norm(q_y, axis=3), notebook=notebook, cmap='jet')
+# Visualizing the flux magnitude:
+puma.render_volume(np.linalg.norm(q[1], axis=3), notebook=notebook, cmap='jet')

@@ -22,8 +22,9 @@ if [ $PY_VERSION_M -le 7 ]; then
     PY_VERSION_M="${PY_VERSION}m"
 fi
 
-# compilation options
+# compilation options; TexGen declares CMake 2.4, which CMake 4 configures only with a policy minimum of 3.5
 cmake -D BUILD_PYTHON_INTERFACE=ON \
+      -D CMAKE_POLICY_VERSION_MINIMUM=3.5 \
       -D CMAKE_INSTALL_PREFIX="$CONDA_PREFIX" \
       -D PYTHON_INCLUDE_DIR="$CONDA_PREFIX"/include/python3.$PY_VERSION_M \
       -D PYTHON_LIBRARY="$CONDA_PREFIX"/lib/libpython3.$PY_VERSION_M.$EXT \

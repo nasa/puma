@@ -111,7 +111,7 @@ bool StraightCircleFiber::doesFiberIntersect(puma::Workspace *work, short id) {
     int kMin=getZMin();
     int kMax=getZMax();
 
-#pragma omp parallel for
+#pragma omp parallel for reduction(||:intersected)
     for(int i=iMin;i<iMax;i++){
         for(int j=jMin;j<jMax;j++){
             for(int k=kMin;k<kMax;k++){
@@ -166,50 +166,54 @@ bool StraightCircleFiber::addHollowFiberToDomain(puma::Workspace *work, puma::Ma
     int kMin=getZMin();
     int kMax=getZMax();
 
+    // stamp in slabs at most the domain wide: a wider box wraps onto itself and threads would share voxels
+    for(int iStart=iMin;iStart<iMax;iStart+=work->X()){
+        int iEnd=std::min(iStart+(int)work->X(),iMax);
 #pragma omp parallel for
-    for(int i=iMin;i<iMax;i++){
-        for(int j=jMin;j<jMax;j++){
-            for(int k=kMin;k<kMax;k++){
+        for(int i=iStart;i<iEnd;i++){
+            for(int j=jMin;j<jMax;j++){
+                for(int k=kMin;k<kMax;k++){
 
-                //periodic boundary conditions on cylinders
-                int i2=i;
-                int j2=j;
-                int k2=k;
+                    //periodic boundary conditions on cylinders
+                    int i2=i;
+                    int j2=j;
+                    int k2=k;
 
-                while(i2<0||j2<0||k2<0||i2>=work->X()||j2>=work->Y()||k2>=work->Z()){
-                    if(i2<0) i2=i2+(work->X());
-                    if(j2<0) j2=j2+(work->Y());
-                    if(k2<0) k2=k2+(work->Z());
-                    if(i2>=work->X()) i2=i2-(work->X());
-                    if(j2>=work->Y()) j2=j2-(work->Y());
-                    if(k2>=work->Z()) k2=k2-(work->Z());
-                }
+                    while(i2<0||j2<0||k2<0||i2>=work->X()||j2>=work->Y()||k2>=work->Z()){
+                        if(i2<0) i2=i2+(work->X());
+                        if(j2<0) j2=j2+(work->Y());
+                        if(k2<0) k2=k2+(work->Z());
+                        if(i2>=work->X()) i2=i2-(work->X());
+                        if(j2>=work->Y()) j2=j2-(work->Y());
+                        if(k2>=work->Z()) k2=k2-(work->Z());
+                    }
 
-                double deltaG = 127.0 / radius;
-                puma::Vec3<double> voxelPoint(i,j,k);
-                double gray = deltaG*pointSegment(voxelPoint,startPos,endPos);
-                if(gray> 32767) gray=255;
+                    double deltaG = 127.0 / radius;
+                    puma::Vec3<double> voxelPoint(i,j,k);
+                    double gray = deltaG*pointSegment(voxelPoint,startPos,endPos);
+                    if(gray> 32767) gray=255;
 
 
 
-                if(id==-1) {
-                    if(gray < work->matrix(i2,j2,k2)){ // only modify the value at (i2,j2,k2) if the new value is higher than the previous value that was stored there
-                        work->matrix(i2,j2,k2)=(short)gray;
-                        if(dirMatrix) {
-                            dirMatrix->at(i2,j2,k2) = puma::Vec3<double>(0,0,0);
+                    if(id==-1) {
+                        if(gray < work->matrix(i2,j2,k2)){ // only modify the value at (i2,j2,k2) if the new value is lower than the previous value that was stored there
+                            work->matrix(i2,j2,k2)=(short)gray;
+                            if(dirMatrix) {
+                                dirMatrix->at(i2,j2,k2) = puma::Vec3<double>(0,0,0);
+                            }
                         }
                     }
-                }
-                else {
-                    if(gray < 128){ // only modify the value at (i2,j2,k2) if the new value is higher than the previous value that was stored there
-                        work->matrix(i2,j2,k2) = 0;
-                        if(dirMatrix) {
-                            dirMatrix->at(i2,j2,k2) = puma::Vec3<double>(0,0,0);
+                    else {
+                        if(gray < 128){
+                            work->matrix(i2,j2,k2) = 0;
+                            if(dirMatrix) {
+                                dirMatrix->at(i2,j2,k2) = puma::Vec3<double>(0,0,0);
+                            }
                         }
                     }
+
+
                 }
-
-
             }
         }
     }
@@ -228,59 +232,63 @@ bool StraightCircleFiber::addFiberToDomain(puma::Workspace *work, puma::MatVec3<
     int kMin=getZMin();
     int kMax=getZMax();
 
+    // stamp in slabs at most the domain wide: a wider box wraps onto itself and threads would share voxels
+    for(int iStart=iMin;iStart<iMax;iStart+=work->X()){
+        int iEnd=std::min(iStart+(int)work->X(),iMax);
 #pragma omp parallel for
-    for(int i=iMin;i<iMax;i++){
-        for(int j=jMin;j<jMax;j++){
-            for(int k=kMin;k<kMax;k++){
+        for(int i=iStart;i<iEnd;i++){
+            for(int j=jMin;j<jMax;j++){
+                for(int k=kMin;k<kMax;k++){
 
-                //periodic boundary conditions on cylinders
-                int i2=i;
-                int j2=j;
-                int k2=k;
+                    //periodic boundary conditions on cylinders
+                    int i2=i;
+                    int j2=j;
+                    int k2=k;
 
-                while(i2<0||j2<0||k2<0||i2>=work->X()||j2>=work->Y()||k2>=work->Z()){
-                    if(i2<0) i2=i2+(work->X());
-                    if(j2<0) j2=j2+(work->Y());
-                    if(k2<0) k2=k2+(work->Z());
-                    if(i2>=work->X()) i2=i2-(work->X());
-                    if(j2>=work->Y()) j2=j2-(work->Y());
-                    if(k2>=work->Z()) k2=k2-(work->Z());
-                }
+                    while(i2<0||j2<0||k2<0||i2>=work->X()||j2>=work->Y()||k2>=work->Z()){
+                        if(i2<0) i2=i2+(work->X());
+                        if(j2<0) j2=j2+(work->Y());
+                        if(k2<0) k2=k2+(work->Z());
+                        if(i2>=work->X()) i2=i2-(work->X());
+                        if(j2>=work->Y()) j2=j2-(work->Y());
+                        if(k2>=work->Z()) k2=k2-(work->Z());
+                    }
 
-                short gray = getGrayValue(i,j,k);
-
-
+                    short gray = getGrayValue(i,j,k);
 
 
-                if( id == -1) {
-                    if(gray > work->matrix(i2,j2,k2)){ // only modify the value at (i2,j2,k2) if the new value is higher than the previous value that was stored there
-                        work->matrix(i2,j2,k2)=(short)gray;
-                        if(dirMatrix && gray >= 128) {
-                            // If fibers intersecting, double the magnitude to signal this for anisotropic material properties computation.
-                            if(dirMatrix->at(i2, j2, k2).magnitude() > 0) {
-                                dirMatrix->at(i2, j2, k2) = dirMatrix->at(i2, j2, k2).norm();
-                                dirMatrix->at(i2, j2, k2) = puma::Vec3<double>(2*dirMatrix->at(i2, j2, k2).x,2*dirMatrix->at(i2, j2, k2).y,2*dirMatrix->at(i2, j2, k2).z);
-                            } else {
-                                dirMatrix->at(i2, j2, k2) = (this->endPos - this->startPos).norm();
+
+
+                    if( id == -1) {
+                        if(gray > work->matrix(i2,j2,k2)){ // only modify the value at (i2,j2,k2) if the new value is higher than the previous value that was stored there
+                            work->matrix(i2,j2,k2)=(short)gray;
+                            if(dirMatrix && gray >= 128) {
+                                // If fibers intersecting, double the magnitude to signal this for anisotropic material properties computation.
+                                if(dirMatrix->at(i2, j2, k2).magnitude() > 0) {
+                                    dirMatrix->at(i2, j2, k2) = dirMatrix->at(i2, j2, k2).norm();
+                                    dirMatrix->at(i2, j2, k2) = puma::Vec3<double>(2*dirMatrix->at(i2, j2, k2).x,2*dirMatrix->at(i2, j2, k2).y,2*dirMatrix->at(i2, j2, k2).z);
+                                } else {
+                                    dirMatrix->at(i2, j2, k2) = (this->endPos - this->startPos).norm();
+                                }
                             }
                         }
                     }
-                }
-                else {
-                    if(gray >= 128){ // only modify the value at (i2,j2,k2) if the new value is higher than the previous value that was stored there
-                        work->matrix(i2,j2,k2) = id ;
-                        if(dirMatrix) {
-                            // If fibers intersecting, double the magnitude to signal this for anisotropic material properties computation.
-                            if(dirMatrix->at(i2, j2, k2).magnitude() > 0) {
-                                dirMatrix->at(i2, j2, k2) = dirMatrix->at(i2, j2, k2).norm();
-                                dirMatrix->at(i2, j2, k2) = puma::Vec3<double>(2*dirMatrix->at(i2, j2, k2).x,2*dirMatrix->at(i2, j2, k2).y,2*dirMatrix->at(i2, j2, k2).z);
-                            } else {
-                                dirMatrix->at(i2, j2, k2) = (this->endPos - this->startPos).norm();
+                    else {
+                        if(gray >= 128){
+                            work->matrix(i2,j2,k2) = id ;
+                            if(dirMatrix) {
+                                // If fibers intersecting, double the magnitude to signal this for anisotropic material properties computation.
+                                if(dirMatrix->at(i2, j2, k2).magnitude() > 0) {
+                                    dirMatrix->at(i2, j2, k2) = dirMatrix->at(i2, j2, k2).norm();
+                                    dirMatrix->at(i2, j2, k2) = puma::Vec3<double>(2*dirMatrix->at(i2, j2, k2).x,2*dirMatrix->at(i2, j2, k2).y,2*dirMatrix->at(i2, j2, k2).z);
+                                } else {
+                                    dirMatrix->at(i2, j2, k2) = (this->endPos - this->startPos).norm();
+                                }
                             }
                         }
                     }
-                }
 
+                }
             }
         }
     }
@@ -353,7 +361,7 @@ double StraightCircleFiber::getAverageValue(puma::Workspace *work) {
     double sum = 0;
     double count = 0;
 
-#pragma omp parallel for
+#pragma omp parallel for reduction(+:sum,count)
     for(int i=iMin;i<iMax;i++){
         for(int j=jMin;j<jMax;j++){
             for(int k=kMin;k<kMax;k++){

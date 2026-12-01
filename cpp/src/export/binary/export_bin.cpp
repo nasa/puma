@@ -73,11 +73,7 @@ template<class T> bool Export_bin<T>::execute() {
 
 template<class T> bool Export_bin<T>::exportHelper() {
 
-    FILE *file;
-    int n = fileName.length();
-    char fileName_char_array[n + 1];
-    strcpy(fileName_char_array, (fileName+".puma").c_str());
-    file = fopen(fileName_char_array,"w");
+    FILE *file = fopen((fileName+".puma").c_str(),"wb");
 
     if (file != NULL) {
         for (long k=0; k<matrix->Z(); k++) {
@@ -180,11 +176,7 @@ bool Export_bin_MatrixVec3::execute() {
 
 bool Export_bin_MatrixVec3::exportHelper() {
 
-    FILE *file;
-    int n = fileName.length();
-    char fileName_char_array[n + 1];
-    strcpy(fileName_char_array, (fileName+".puma").c_str());
-    file = fopen(fileName_char_array,"w");
+    FILE *file = fopen((fileName+".puma").c_str(),"wb");
 
     if (file != NULL) {
         for (long k=0; k<matrix->Z(); k++) {

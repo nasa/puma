@@ -8,7 +8,7 @@ import sys
 def generate_random_spheres(shape, diameter, porosity, allow_intersect=True, segmented=True):
     """ Generation of random spheres domains
 
-        :param shape: shape of 3D domain (x,y,z)
+        :param shape: shape of 3D domain (X, Y, Z)
         :type shape: (int, int, int)
         :param diameter: diameter of the random spheres in voxels
         :type diameter: float
@@ -20,9 +20,10 @@ def generate_random_spheres(shape, diameter, porosity, allow_intersect=True, seg
             with grayscales 0-255 with threshold=128 for the input diameter
         :type segmented: bool
         :return: random spheres domain
-        :rtype: Workspace
+        :rtype: pumapy.Workspace
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws_generated = puma.generate_random_spheres(shape=(100,100,100), diameter=10, porosity=0.8, allow_intersect=True, segmented=True)
         Approximately ... spheres to be generated...
@@ -48,22 +49,24 @@ class GeneratorSpheres:
         self._allow_intersect = allow_intersect
         self._segmented = segmented
 
-        self._size_padded = (self._size[0]+4*diameter, self._size[1]+4*diameter, self._size[2]+4*diameter)
-        self._start = 2 * diameter
-        self._endX = size[0] + self._start
-        self._endY = size[1] + self._start
-        self._endZ = size[2] + self._start
-
         self._placed_sphere_list = [(-1e6, -1e6, -1e6)]
 
         # size of the created sphere block
         self._spheresize = int(self._diameter+4)
         if self._spheresize % 2 == 0:
-            self._size_m = self._spheresize / 2
-            self._size_p = self._spheresize / 2
+            self._size_m = self._spheresize // 2
+            self._size_p = self._spheresize // 2
         else:
-            self._size_m = int(self._spheresize / 2.)+1
-            self._size_p = int(self._spheresize / 2.)
+            self._size_m = self._spheresize // 2 + 1
+            self._size_p = self._spheresize // 2
+
+        # integer sampling margin covering both the center reach and the stamp reach
+        self._sampling_margin = max(int(np.ceil(self._diameter)), self._size_m)
+        self._start = 2 * self._sampling_margin
+        self._size_padded = (self._size[0] + 2*self._start, self._size[1] + 2*self._start, self._size[2] + 2*self._start)
+        self._endX = size[0] + self._start
+        self._endY = size[1] + self._start
+        self._endZ = size[2] + self._start
 
     def generate(self):
         self._workspace.resize_new_matrix(self._size_padded)
@@ -91,9 +94,12 @@ class GeneratorSpheres:
         sphere_count = 1
 
         while current_porosity > self._porosity:
-            x = np.random.randint(self._size[0] + 2 * self._diameter) + self._diameter
-            y = np.random.randint(self._size[1] + 2 * self._diameter) + self._diameter
-            z = np.random.randint(self._size[2] + 2 * self._diameter) + self._diameter
+            if self._segmented and sphere_count > np.iinfo(np.uint16).max:
+                raise Exception("Segmented spheres are labeled as uint16 (at most 65535 spheres) and this domain "
+                                "needs more: increase the diameter or use segmented=False.")
+            x = np.random.randint(self._size[0] + 2 * self._sampling_margin) + self._sampling_margin
+            y = np.random.randint(self._size[1] + 2 * self._sampling_margin) + self._sampling_margin
+            z = np.random.randint(self._size[2] + 2 * self._sampling_margin) + self._sampling_margin
             xm = int(x - self._size_m)
             xp = int(x + self._size_p)
             ym = int(y - self._size_m)
@@ -136,8 +142,7 @@ class GeneratorSpheres:
                 if self._segmented:
                     mask = self._workspace.matrix[self._start:self._endX, self._start:self._endY, self._start:self._endZ] == 0
                 else:
-                    mask = ((self._workspace.matrix[self._start:self._endX, self._start:self._endY, self._start:self._endZ] >= 0) *
-                            self._workspace.matrix[self._start:self._endX, self._start:self._endY, self._start:self._endZ] <= 127)
+                    mask = self._workspace.matrix[self._start:self._endX, self._start:self._endY, self._start:self._endZ] <= 127
                 current_porosity = np.sum(mask) / float(self._size[0] * self._size[1] * self._size[2])
 
                 current_volume = self._size[0] * self._size[1] * self._size[2] * (1 - current_porosity)

@@ -39,7 +39,7 @@ int main (int argc, char **argv){
     matCond[9] = {10,10,10,0,0,0};
 
     // Running simulation
-    puma::Vec3<double> k = puma::compute_FVanisotropicThermalConductivity(&segWS, &T, &q, matCond, "mpfa", "symmetric","bicgstab",'x',1e-3,10000,true);
+    puma::Vec3<double> k = puma::compute_FVanisotropicThermalConductivity(&segWS, &T, &q, matCond, "mpfa", "symmetric","bicgstab",'x',1e-4,10000,true);
 
     cout << endl << "Conductivity: " << endl;
     cout << "kxx " << k.x << " kxy " << k.y << " kxz " << k.z << endl;

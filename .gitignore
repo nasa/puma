@@ -7,21 +7,8 @@ logs
 out
 build
 install/bin
-install/include
 install/micromamba
-install/lib
-install/.condarc
-install/miniconda
-install/miniconda.sh
-
-# CMakeLists of files
-cpp/test/CMakeLists.txt
-cpp/src/CMakeLists.txt
-CMakeLists.txt.user
-
-# conda environment
-!.readthedocs.yml
-!doc/sphinx_env.yml
+install/miniforge.sh
 
 # For PuMA development with different IDEs (CLion, qtcreator)
 .idea
@@ -32,6 +19,7 @@ release/*
 .DS_Store
 .creator
 .creator.*
+CMakeLists.txt.user
 .config
 .files
 .includes
@@ -51,8 +39,6 @@ main.py
 # pumapy
 install/TexGen/bin
 python/pumapy/generation/weave_3mdcp
-_trial_temp*
-tutorial/out
 
 # GUI
 .qmake.stash
@@ -65,7 +51,6 @@ doc/source/cpp_api/
 doc/source/doxyoutput/
 doc/source/python_api/
 doc/source/python_tutorials/
-doc/source/files/
 
 # don't include .c files generated from .pyx by cython
 *.so

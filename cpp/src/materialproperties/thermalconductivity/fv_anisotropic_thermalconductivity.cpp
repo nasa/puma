@@ -6,6 +6,7 @@ puma::Vec3<double> puma::compute_FVanisotropicThermalConductivity(Workspace *gra
                                                                   std::string method, std::string sideBC, std::string solverType, char dir, double solverTol,
                                                                   int solverMaxIt, bool print, int numThreads) {
     Workspace segWS(grayWS->getShape(), grayWS->log);
+    segWS.voxelLength = grayWS->voxelLength;
     puma::MatCond condPairs;
     int matId = 0;
     int lowCutOff = 0;
@@ -36,6 +37,10 @@ puma::Vec3<double> puma::compute_FVanisotropicThermalConductivity(Workspace *gra
         lowCutOff = it.first+1;
         matId++;
     }
+    if (grayWS->min() < 0 || grayWS->max() >= lowCutOff) {
+        std::cout << "Finite Volume Thermal Conductivity Error: MatCond does not cover every gray value" << std::endl;
+        return puma::Vec3<double>(-1,-1,-1);
+    }
 
     puma::MatVec3<double> direction(1,1,1,puma::Vec3<double>(0.,0.,0.));
     puma::Matrix<double> prescribedBC(1,1,1);
@@ -49,6 +54,7 @@ puma::Vec3<double> puma::compute_FVanisotropicThermalConductivity(Workspace *gra
                                                                   std::string method, std::string sideBC, puma::Matrix<double> *prescribedBC, std::string solverType, char dir, double solverTol,
                                                                   int solverMaxIt, bool print, int numThreads) {
     Workspace segWS(grayWS->getShape(), grayWS->log);
+    segWS.voxelLength = grayWS->voxelLength;
     puma::MatCond condPairs;
     int matId = 0;
     int lowCutOff = 0;
@@ -78,6 +84,10 @@ puma::Vec3<double> puma::compute_FVanisotropicThermalConductivity(Workspace *gra
         condPairs[matId] = it.second;
         lowCutOff = it.first+1;
         matId++;
+    }
+    if (grayWS->min() < 0 || grayWS->max() >= lowCutOff) {
+        std::cout << "Finite Volume Thermal Conductivity Error: MatCond does not cover every gray value" << std::endl;
+        return puma::Vec3<double>(-1,-1,-1);
     }
 
     puma::MatVec3<double> direction(1,1,1,puma::Vec3<double>(0.,0.,0.));
@@ -97,6 +107,7 @@ puma::Vec3<double> puma::compute_FVanisotropicThermalConductivity(Workspace *gra
     }
 
     Workspace segWS(grayWS->getShape(), grayWS->log);
+    segWS.voxelLength = grayWS->voxelLength;
     std::map<int, std::vector<double>> condPairs;
     int matId = 0;
     int lowCutOff = 0;
@@ -131,6 +142,10 @@ puma::Vec3<double> puma::compute_FVanisotropicThermalConductivity(Workspace *gra
         condPairs[matId] = it.second;
         lowCutOff = it.first+1;
         matId++;
+    }
+    if (grayWS->min() < 0 || grayWS->max() >= lowCutOff) {
+        std::cout << "Finite Volume Thermal Conductivity Error: MatCond does not cover every gray value" << std::endl;
+        return puma::Vec3<double>(-1,-1,-1);
     }
 
     puma::Matrix<double> prescribedBC(1,1,1);
@@ -150,6 +165,7 @@ puma::Vec3<double> puma::compute_FVanisotropicThermalConductivity(Workspace *gra
     }
 
     Workspace segWS(grayWS->getShape(), grayWS->log);
+    segWS.voxelLength = grayWS->voxelLength;
     std::map<int, std::vector<double>> condPairs;
     int matId = 0;
     int lowCutOff = 0;
@@ -184,6 +200,10 @@ puma::Vec3<double> puma::compute_FVanisotropicThermalConductivity(Workspace *gra
         condPairs[matId] = it.second;
         lowCutOff = it.first+1;
         matId++;
+    }
+    if (grayWS->min() < 0 || grayWS->max() >= lowCutOff) {
+        std::cout << "Finite Volume Thermal Conductivity Error: MatCond does not cover every gray value" << std::endl;
+        return puma::Vec3<double>(-1,-1,-1);
     }
 
     FV_anisotropic_ThermalConductivity cond(&segWS,T,q,condPairs,direction,std::move(method),std::move(sideBC),prescribedBC,std::move(solverType),dir,solverTol,solverMaxIt,print,numThreads);
@@ -250,18 +270,11 @@ bool FV_anisotropic_ThermalConductivity::logInput() {
     for (auto & it : matCond) {
         logger->appendLogItem("Material ");
         logger->appendLogItem(it.first);
-        logger->appendLogItem(" Conductivity: ");
-        logger->appendLogItem(it.second[0]);
-        logger->appendLogItem(" ");
-        logger->appendLogItem(it.second[1]);
-        logger->appendLogItem(" ");
-        logger->appendLogItem(it.second[2]);
-        logger->appendLogItem(" ");
-        logger->appendLogItem(it.second[3]);
-        logger->appendLogItem(" ");
-        logger->appendLogItem(it.second[4]);
-        logger->appendLogItem(" ");
-        logger->appendLogItem(it.second[5]);
+        logger->appendLogItem(" Conductivity:");
+        for (double k : it.second) {
+            logger->appendLogItem(" ");
+            logger->appendLogItem(k);
+        }
         logger->newLine();
     }
     logger->writeLog();
@@ -297,6 +310,10 @@ bool FV_anisotropic_ThermalConductivity::errorCheck(std::string *errorMessage) {
     }
     else if (segWS->X() < 3 || segWS->Y() < 3 || segWS->Z() < 3) {
         *errorMessage = "Domain for anisotropic calculation must be at least 3 voxels in each direction";
+        return false;
+    }
+    else if (!std::isfinite(segWS->voxelLength) || segWS->voxelLength <= 0) {
+        *errorMessage = "Voxel length must be finite and positive";
         return false;
     }
 
@@ -346,7 +363,7 @@ bool FV_anisotropic_ThermalConductivity::errorCheck(std::string *errorMessage) {
         return false;
     }
 
-    // Boundary conditions check
+    // Method check
     if (method == "mpfa" || method == "MPFA" || method == "m") {
         method = "m";
     }
@@ -363,15 +380,16 @@ bool FV_anisotropic_ThermalConductivity::errorCheck(std::string *errorMessage) {
     }
 
     // Checking that, for all the places where we have 2 entries in matCond
-    // we have a valid direction matrix with magnitude==1, necessary for the tensor rotation
+    // we have a valid direction matrix with magnitude 1, or 2 where fibers intersect
     bool check = true;
     omp_set_num_threads(numThreads);
-#pragma omp parallel for
+#pragma omp parallel for reduction(&&:check)
     for (long i=0; i<segWS->X(); i++) {
         for (long j = 0; j < segWS->Y(); j++) {
             for (long k = 0; k < segWS->Z(); k++) {
                 if(matCond[segWS->at(i, j, k)].size() == 2) {
-                    if(direction->at(i, j, k).magnitude() < 0.9){
+                    double magnitude = direction->at(i, j, k).magnitude();
+                    if(!(magnitude >= 0.9 && magnitude <= 1.1) && !(magnitude >= 1.8 && magnitude <= 2.2)){
                         check = false;
                     }
                 }
@@ -379,7 +397,7 @@ bool FV_anisotropic_ThermalConductivity::errorCheck(std::string *errorMessage) {
         }
     }
     if(!check){
-        *errorMessage = "Missing parts of the orientation field";
+        *errorMessage = "Orientation field needs magnitude 1, or 2 where fibers intersect";
         return false;
     }
 

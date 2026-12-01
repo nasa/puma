@@ -60,7 +60,7 @@ bool Generate_RandomSpheres::generate() {
 }
 
 
-//approximates the number of fibers that need to be built in order to reach the desired porosity level
+//approximates the number of spheres that need to be built in order to reach the desired porosity level
 //takes the current porosity as an import. If the domain is currently empty, porosity should be 1
 double Generate_RandomSpheres::approximateNumSpheres(double porosity) {
     double volume = input.xSize*input.ySize*input.zSize;
@@ -78,17 +78,17 @@ double Generate_RandomSpheres::approximateNumSpheres(double porosity) {
 
 bool Generate_RandomSpheres::fibersGenerationHelper() {
 
-    // decides what percent of the numFibersLeft are generated before:
+    // decides what percent of the numSpheresLeft are generated before:
     // 1. computing the porosity again
-    // 2. reApproximating the number of fibers left
+    // 2. reApproximating the number of spheres left
     //
-    // if radius variation == 0, then you make 90.9% of numFibersLeft
-    // if radius variation is 50% of avgRadius, then you make 62.5% of numFibersLeft
+    // if radius variation == 0, then you make 90.9% of numSpheresLeft
+    // if radius variation is 50% of avgRadius, then you make 62.5% of numSpheresLeft
     double divisionParameter=1.1+input.dRadius/input.avgRadius;
 
     double porosity=1; //local(this iteration, not local in space) porosity value
 
-    //approximate number of fibers needed to reach the porosity. Assuming no intersection
+    //approximate number of spheres needed to reach the porosity. Assuming no intersection
     double numSpheresLeft= approximateNumSpheres(porosity);
     if(input.print) { std::cout << "Approximate number of spheres to be generated: " << numSpheresLeft << std::endl; }
 
@@ -96,12 +96,12 @@ bool Generate_RandomSpheres::fibersGenerationHelper() {
 
     int iteration=0;//total iterations
 
-    int numSpheresGenerated=0; // number of fibers that have been generated
+    int numSpheresGenerated=0; // number of spheres that have been generated
     int localSpheresGenerated=0;
 
     sphere = new Sphere();
 
-    int countSinceSphere=0;//number of attempts since last successful generated fiber (only applies if fibers aren't allowed to intersect)
+    int countSinceSphere=0;//number of attempts since last successful generated sphere (only applies if spheres aren't allowed to intersect)
 
     engine.seed(input.randomSeed);    //telling the random number generator where to start in the random number table (called the seed)
 
@@ -117,11 +117,11 @@ bool Generate_RandomSpheres::fibersGenerationHelper() {
         // generating random parameters (with defined parameter space) for a new sphere
         sphere->randomParameters(input,&engine);
 
-        if(!input.intersect){ //if the user specified that fibers should not intersect
-            bool intersected = sphere->doesSphereIntersect(sphereWS); //check to see if the fiber intersects with an existing fiber
+        if(!input.intersect){ //if the user specified that spheres should not intersect
+            bool intersected = sphere->doesSphereIntersect(sphereWS); //check to see if the sphere intersects with an existing sphere
 
-            if(!intersected){ // if the fibers did not intersect
-                sphere->addSphereToDomain(sphereWS); //add the test fiber to the domain
+            if(!intersected){ // if the spheres did not intersect
+                sphere->addSphereToDomain(sphereWS); //add the test sphere to the domain
                 iteration++;
                 numSpheresGenerated++;
                 localSpheresGenerated++;
@@ -135,7 +135,7 @@ bool Generate_RandomSpheres::fibersGenerationHelper() {
                 }
 
             } else {
-                countSinceSphere++; //counting the number of times that a fiber tried to generate but intersected
+                countSinceSphere++; //counting the number of times that a sphere tried to generate but intersected
             }
 
         }else{
@@ -156,8 +156,6 @@ bool Generate_RandomSpheres::fibersGenerationHelper() {
             porosity = puma::compute_VolumeFraction(sphereWS,puma::Cutoff(0,127));
             numSpheresLeft=approximateNumSpheres(porosity);
             localSpheresGenerated = 0;
-            std::cout << "spheres left: " << numSpheresLeft << std::endl;
-            std::cout << "Porosity: " << porosity << std::endl;
         }
     }
     if(input.print) { std::cout << "  ---  Porosity: " << porosity << std::endl; }

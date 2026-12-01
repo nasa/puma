@@ -715,7 +715,7 @@ public:
             }
         }
         else {
-            if(1-fabs(valExpected.x/valActual.x)<1e-6 && 1-fabs(valExpected.y/valActual.y)<1e-6 && 1-fabs(valExpected.z/valActual.z)<1e-6 && 1-fabs(valExpected.v/valActual.v)<1e-6) {
+            if(fabs(1-valExpected.x/valActual.x)<1e-6 && fabs(1-valExpected.y/valActual.y)<1e-6 && fabs(1-valExpected.z/valActual.z)<1e-6 && fabs(1-valExpected.v/valActual.v)<1e-6) {
                 result->failed=0;
             }
             else {
@@ -751,7 +751,7 @@ public:
             }
         }
         else {
-            if(1-fabs(valExpected.x/valActual.x)<1e-8 && 1-fabs(valExpected.y/valActual.y)<1e-8 && 1-fabs(valExpected.z/valActual.z)<1e-8 && 1-fabs(valExpected.v/valActual.v)<1e-8) {
+            if(fabs(1-valExpected.x/valActual.x)<1e-8 && fabs(1-valExpected.y/valActual.y)<1e-8 && fabs(1-valExpected.z/valActual.z)<1e-8 && fabs(1-valExpected.v/valActual.v)<1e-8) {
                 result->failed=0;
             }
             else {

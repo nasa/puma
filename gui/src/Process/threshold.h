@@ -50,6 +50,7 @@ private:
     bool ignoreSlider;
 
     void updateTiff();
+    bool checkWorkspace();
 
 
 };

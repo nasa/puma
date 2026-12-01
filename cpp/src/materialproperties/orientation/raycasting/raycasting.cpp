@@ -1,7 +1,7 @@
 #include "raycasting.h"
 
 
-////// PARTICLE METHOD //////
+////// RAY CASTING METHOD //////
 
 // Functions to find longest direction for EVERY solid voxel
 
@@ -193,25 +193,6 @@ void RayCasting::assignWalkersDirection(){
 
     }
 
-    std::vector<int> maxAngle(sphericalWalkers[0].size(),0);
-
-#pragma omp parallel for
-    for(unsigned int i=0;i<sphericalWalkers[0].size();i++) {
-        for(unsigned int j=0;j<sphericalWalkers[0].size();j++) {
-            double theta = acos(sphericalWalkers[0][i].dir.x * sphericalWalkers[0][j].dir.x + sphericalWalkers[0][i].dir.y * sphericalWalkers[0][j].dir.y + sphericalWalkers[0][i].dir.z * sphericalWalkers[0][j].dir.z) * (180./M_PI);
-            double phi = acos(sphericalWalkers[0][i].dir.x * (-sphericalWalkers[0][j].dir.x) + sphericalWalkers[0][i].dir.y * (-sphericalWalkers[0][j].dir.y) + sphericalWalkers[0][i].dir.z * (-sphericalWalkers[0][j].dir.z)) * (180./M_PI);
-
-            double error = 0;
-
-            if(theta>phi){ error = phi; }
-            else { error = theta; }
-
-            if(error > 80) {
-                maxAngle[i]++;
-            }
-
-        }
-    }
     if(print) { std::cout << "Directions for spherical walkers set." << std::endl; }
 }
 
@@ -489,7 +470,7 @@ double RayCasting::grayAt(const puma::Vec3<int>& vox){
 bool RayCasting::logInput() {
     puma::Logger *logger = segWS->log;
 
-    logger->appendLogSection("Compute Orientation using Structure Tensor");
+    logger->appendLogSection("Compute Orientation using Ray Casting");
     logger->appendLogLine(" -- Inputs:");
     logger->appendLogItem("interior Size: ");
 
@@ -504,7 +485,7 @@ bool RayCasting::logInput() {
     logger->appendLogItem("Ray angle separation: ");
     logger->appendLogItem("Initial angle: ");
     logger->appendLogItem(initAccuracy);
-    logger->appendLogItem("Refinement angle: ");
+    logger->appendLogItem(", Refinement angle: ");
     logger->appendLogItem(degreeAccuracy);
     logger->newLine();
     logger->writeLog();

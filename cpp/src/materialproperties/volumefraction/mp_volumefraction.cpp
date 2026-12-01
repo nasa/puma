@@ -88,12 +88,12 @@ bool MP_VolumeFraction::errorCheck(std::string *errorMessage) {
     }
 
     if(cutoff.first > cutoff.second) {
-        *errorMessage = "lowpuma::Cutoff > highpuma::Cutoff. lowpuma::Cutoff must be less than highpuma::Cutoff";
+        *errorMessage = "Low cutoff > high cutoff. Must be <= high cutoff";
         return false;
     }
 
     if(cutoff.second > 32767) {
-        *errorMessage = "highpuma::Cutoff > 32767. Must be <= 32767";
+        *errorMessage = "High cutoff >= 32767. Must be < 32767";
         return false;
     }
 

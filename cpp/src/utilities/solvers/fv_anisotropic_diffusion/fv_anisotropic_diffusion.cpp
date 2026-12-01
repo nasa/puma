@@ -1,5 +1,7 @@
 #include "fv_anisotropic_diffusion.h"
 
+#include <algorithm>
+
 
 bool FV_anisotropic_Diffusion::computeKMatrix(puma::Workspace *segWS, std::map<int, std::vector<double>> matCond, puma::Matrix< std::vector<double> > *kMat,
                                               puma::MatVec3<double> *direction, bool print, int numThreads) {
@@ -9,8 +11,6 @@ bool FV_anisotropic_Diffusion::computeKMatrix(puma::Workspace *segWS, std::map<i
         omp_set_num_threads(numThreads);
 #pragma omp parallel for
         for (long i=0; i<kMat->X(); i++) {
-            double phi = NAN, theta = NAN;
-            Eigen::MatrixXd Ry_k_rot(3,3), Rz_kinit(3,3), R(3,3), R_inv(3,3);
             for (long j=0; j<kMat->Y(); j++) {
                 for (long k=0; k < kMat->Z(); k++) {
 
@@ -29,33 +29,17 @@ bool FV_anisotropic_Diffusion::computeKMatrix(puma::Workspace *segWS, std::map<i
                         // If non intersecting fibers
                         if (direction->at(i, j, k).magnitude() < 1.5) {
 
-                            // Tensor rotation
-                            phi = atan2(direction->at(i, j, k).y, direction->at(i, j, k).x);
-                            theta = asin(direction->at(i, j, k).z);
+                            // K = kr I + (ka - kr) d d^T, d the normalized direction
+                            puma::Vec3<double> d = direction->at(i, j, k).norm();
+                            double ka = matCond[(*segWS)(i, j, k)][0];
+                            double kr = matCond[(*segWS)(i, j, k)][1];
 
-                            Rz_kinit << cos(phi), -sin(phi), 0,
-                                    sin(phi), cos(phi), 0,
-                                    0, 0, 1;
-                            Ry_k_rot << cos(theta), 0, sin(theta),
-                                    0, 1, 0,
-                                    -sin(theta), 0, cos(theta);
-
-                            R = Rz_kinit * Ry_k_rot;
-
-                            R_inv = R.inverse();
-
-                            Rz_kinit << matCond[(*segWS)(i, j, k)][0], 0, 0,
-                                    0, matCond[(*segWS)(i, j, k)][1], 0,
-                                    0, 0, matCond[(*segWS)(i, j, k)][1];
-
-                            Ry_k_rot = R * Rz_kinit * R_inv;
-
-                            kMat->at(i, j, k)[0] = Ry_k_rot(0); // kxx
-                            kMat->at(i, j, k)[1] = Ry_k_rot(4); // kyy
-                            kMat->at(i, j, k)[2] = Ry_k_rot(8); // kzz
-                            kMat->at(i, j, k)[3] = Ry_k_rot(1); // kxy
-                            kMat->at(i, j, k)[4] = Ry_k_rot(2); // kxz
-                            kMat->at(i, j, k)[5] = Ry_k_rot(5); // kyz
+                            kMat->at(i, j, k)[0] = kr + (ka - kr) * d.x * d.x; // kxx
+                            kMat->at(i, j, k)[1] = kr + (ka - kr) * d.y * d.y; // kyy
+                            kMat->at(i, j, k)[2] = kr + (ka - kr) * d.z * d.z; // kzz
+                            kMat->at(i, j, k)[3] = (ka - kr) * d.x * d.y; // kxy
+                            kMat->at(i, j, k)[4] = (ka - kr) * d.x * d.z; // kxz
+                            kMat->at(i, j, k)[5] = (ka - kr) * d.y * d.z; // kyz
                         }
 
                             // fiber intersections are flagged with dir.magnitude = 2
@@ -114,7 +98,7 @@ puma::Vec3<double> FV_anisotropic_Diffusion::compute_DiffusionCoefficient()
     initializeLinearProfile();
     computeEMatrix();
 
-    FV_anisotropic_AMatrix A(&E_Matrix,&flux_Matrix,startend,sideBC,numThreads); // boundaries
+    FV_anisotropic_AMatrix A(&E_Matrix,&flux_Matrix,startend,sideBC,numThreads);
     if(!runIterativeSolver(&A)) {
         return puma::Vec3<double>(-1,-1,-1);
     }
@@ -137,7 +121,7 @@ puma::Vec3<double> FV_anisotropic_Diffusion::compute_DiffusionCoefficient()
  *      that the residual isn't computed for the first and last plane (because they have fixed
  *      temperatures). A linear temperature profile is initialized, with 0 at 0 and 1 at the end of the dimension
  * Inputs: None
- * Outputs: Initial temperature field and residual indices are set.length
+ * Outputs: Initial temperature field and residual indices are set.
  */
 bool FV_anisotropic_Diffusion::initializeLinearProfile() {
 
@@ -275,6 +259,21 @@ bool FV_anisotropic_Diffusion::computeEMatrix() {
                     kl[i2+30] = (*kMat).at(indexAt(i,X),indexAt(j-1,Y),indexAt(k,Z))[i2];     // Cell TE
                     kl[i2+36] = (*kMat).at(indexAt(i-1,X),indexAt(j,Y),indexAt(k,Z))[i2];     // Cell TN
                     kl[i2+42] = (*kMat).at(indexAt(i,X),indexAt(j,Y),indexAt(k,Z))[i2];       // Cell TNE
+                }
+
+                // Symmetric sides: ghost cells hold the mirror image of their boundary cell's tensor
+                if (sideBC == "s") {
+                    const long ci[8] = {i-1, i, i-1, i, i-1, i, i-1, i};
+                    const long cj[8] = {j-1, j-1, j, j, j-1, j-1, j, j};
+                    const long ck[8] = {k-1, k-1, k-1, k-1, k, k, k, k};
+                    for (int c=0;c<8;c++) {
+                        bool gx = ci[c] < 0 || ci[c] >= X;
+                        bool gy = cj[c] < 0 || cj[c] >= Y;
+                        bool gz = ck[c] < 0 || ck[c] >= Z;
+                        if (gx != gy) { kl[6*c+3] = -kl[6*c+3]; } // kxy
+                        if (gx != gz) { kl[6*c+4] = -kl[6*c+4]; } // kxz
+                        if (gy != gz) { kl[6*c+5] = -kl[6*c+5]; } // kyz
+                    }
                 }
 
                 // Carrying out: A*C^(-1)*D + B
@@ -430,14 +429,23 @@ bool FV_anisotropic_Diffusion::computeEMatrix() {
 
 
 bool FV_anisotropic_Diffusion::runIterativeSolver(FV_anisotropic_AMatrix *A) {
+    // the residual scales with the conductivities: normalize the stopping criterion by the largest entry
+    double kMax = 0;
+    for (long i = 0; i < kMat->size(); i++) {
+        for (double k : (*kMat)(i)) {
+            kMax = std::max(kMax, std::fabs(k));
+        }
+    }
+    double tol = kMax > 0 ? solverTol * kMax : solverTol;
     if (solverType == "bicgstab"){
-        IterativeSolver::BiCGSTAB(A,T,solverTol,solverMaxIt,print,numThreads);
+        return IterativeSolver::BiCGSTAB(A,T,tol,solverMaxIt,print,numThreads);
     }
     else if (solverType == "cg") {
-        IterativeSolver::ConjugateGradient(A,T,solverTol,solverMaxIt,print,numThreads);
+        return IterativeSolver::ConjugateGradient(A,T,tol,solverMaxIt,print,numThreads);
     }
 
-    return true;
+    std::cout << "Finite Volume Anisotropic Diffusion Error: Invalid Iterative Solver" << std::endl;
+    return false;
 }
 
 
@@ -541,10 +549,10 @@ bool FV_anisotropic_Diffusion::computeLengthFluxes(puma::Vec3<double> *fluxes, p
 
 
 /*
- * Description: Applies the correct boundary condition (periodic or symmetric) on the imported indices and returns the matrix index.
+ * Description: Applies the side boundary condition (periodic or symmetric) to an index along one axis.
  *      This function should be split into two functions, so that the if isn't being called every time, which isn't optimal.
- * Inputs: i,j,k - indices for the 3D matrix
- * Outputs: Matrix index for the imposed boundary conditions
+ * Inputs: index - index along the axis, from -1 to size; size - number of cells along the axis
+ * Outputs: the index inside the domain for the imposed boundary condition
  */
 long FV_anisotropic_Diffusion::indexAt(long index, long size) {
 

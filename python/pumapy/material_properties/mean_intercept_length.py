@@ -10,10 +10,12 @@ def compute_mean_intercept_length(workspace, void_cutoff):
         :type workspace: pumapy.Workspace
         :param void_cutoff: specify the void or gaseous phase of the domain
         :type void_cutoff: (int, int)
-        :return: mean intercept length in x,y,z
+        :return: mean intercept length in x,y,z, in physical units (voxel_length); when void voxels exist, inf
+            along a direction with no void-to-solid transition (a fully solid domain returns (0, 0, 0))
         :rtype: (float, float, float)
 
         :Example:
+
         >>> import pumapy as puma
         >>> ws = puma.import_3Dtiff(puma.path_to_example_file("200_fiberform.tif"), 1.3e-6)
         Importing ...

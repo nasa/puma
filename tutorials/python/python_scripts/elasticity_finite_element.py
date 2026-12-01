@@ -1,6 +1,5 @@
 import numpy as np
 import pumapy as puma
-import os
 
 # The objective of this notebook is to familiarize new users with the main datastructures that stand at the basis of the
 # PuMA project, and outline the functions to compute material properties (please refer to these papers
@@ -8,22 +7,19 @@ import os
 # [2](https://www.sciencedirect.com/science/article/pii/S235271102100090X)) for more details on the software).
 
 notebook = False  # when running locally, actually open pyvista window
-export_path = "out"  # CHANGE THIS PATH
-if not os.path.exists(export_path):
-    os.makedirs(export_path)
 
 # ### Finite Element Elasticity
 # 
-# An extra method to compute the elasticity was recently added, which leverages a Finite Element solver based on a Q1-Q1
-# Element-by-element implementation. To learn more about this method, please refer to the permeability tutorial.
-# In order to use it, a user can simply run similar options as above, adding a flag specifying that the method to be
-# used is 'fe'. Some details on the solver:
-# 
-# - Only periodic boundary conditions are currently available, so the side_bc flag is ignored
-# - A matrix-free solution approach, which is slightly slower but very memory efficient, can be run when no local orientation
-# is present (i.e. when the local phases are isotropic)
-# - The ligher and faster 'minres' iterative solver can be used since the matrices that are assembled are symmetric
-# - The simulation imposes a residual strain on the whole domain, rather than a unitary displacement gradient on the boundaries
+# Select method='fe' to use the finite element solver, based on trilinear Q1 elements with an element-by-element
+# implementation (the permeability tutorial explains the element-by-element approach). Some details on the solver:
+#
+# - Only periodic boundary conditions are available: side_bc must be 'p' (the default), any other value raises an error
+# - Like the MPSA solver with side_bc='p', it computes the effective response of the periodic cell, loaded by a unit
+#   displacement drop across the domain in the requested direction
+# - Its matrix-free operator (default) handles both isotropic and oriented materials and needs far less memory than
+#   MPSA, so prefer method='fe' for large domains (an estimated 26 GB at 300^3, against 233 GB for MPSA);
+#   matrix_free=False assembles the sparse matrix instead, at a much higher memory cost
+# - The default solver is 'cg'.
 
 dim = 50
 ws = puma.generate_cylinder_square_array(dim, 0.44)
@@ -34,20 +30,24 @@ mat_elast = puma.experimental.ElasticityMap()
 mat_elast.add_isotropic_material((0, 0), 68.3, 0.3)
 mat_elast.add_isotropic_material((1, 1), 379.3, 0.1)
 
-solver = "minres"
+# one call per loading direction, each returning one column of C (the FiberForm example below solves the six in one
+# call with direction='all')
 C = np.zeros((6, 6))
-C[:, 0], u, s, t = puma.experimental.compute_elasticity(ws, mat_elast, direction='x',  solver_type=solver, method='fe')
-C[:, 1], u, s, t = puma.experimental.compute_elasticity(ws, mat_elast, direction='y',  solver_type=solver, method='fe')
-C[:, 2], u, s, t = puma.experimental.compute_elasticity(ws, mat_elast, direction='z',  solver_type=solver, method='fe')
-C[:, 3], u, s, t = puma.experimental.compute_elasticity(ws, mat_elast, direction='yz', solver_type=solver, method='fe')
-C[:, 4], u, s, t = puma.experimental.compute_elasticity(ws, mat_elast, direction='xz', solver_type=solver, method='fe')
-C[:, 5], u, s, t = puma.experimental.compute_elasticity(ws, mat_elast, direction='xy', solver_type=solver, method='fe')
+C[:, 0], u, s, t = puma.experimental.compute_elasticity(ws, mat_elast, direction='x',  method='fe')
+C[:, 1], u, s, t = puma.experimental.compute_elasticity(ws, mat_elast, direction='y',  method='fe')
+C[:, 2], u, s, t = puma.experimental.compute_elasticity(ws, mat_elast, direction='z',  method='fe')
+C[:, 3], u, s, t = puma.experimental.compute_elasticity(ws, mat_elast, direction='yz', method='fe')
+C[:, 4], u, s, t = puma.experimental.compute_elasticity(ws, mat_elast, direction='xz', method='fe')
+C[:, 5], u, s, t = puma.experimental.compute_elasticity(ws, mat_elast, direction='xy', method='fe')
 
 print(C)
+# the shear diagonal of C (C44, C55, C66) holds 2G, twice the engineering shear modulus (halve these three entries to
+# compare with codes that store G); get_E_nu_from_elasticity takes C as it is, and prints the engineering constants
 coeffs = puma.experimental.get_E_nu_from_elasticity(C)
 
 # #### Example: FiberForm elasticity
-# Now let's compute the elasticity of FiberForm
+# Now let's compute the elasticity of FiberForm. This is a long-running example: the strong contrast between the fibers
+# and the air needs many cg iterations, so the six solves below take about a quarter of an hour on a single core.
 
 ws = puma.import_3Dtiff(puma.path_to_example_file("200_fiberform.tif"), 1.3e-6)  # import example file
 
@@ -60,8 +60,8 @@ puma.compute_orientation_st(ws, cutoff=(90, 255), sigma=0.7, rho=1.4)
 # threshold it to binary, 0=void 1=fibers
 ws.binarize_range((90, 255))
 
-# remove floating voxels, unconnected in a specific direction, since they would create singularities
-ws = puma.experimental.remove_rbms(ws, 0, 'x')
+# remove floating components, the fibers not spanning the periodic cell along any axis
+ws = puma.experimental.remove_floating_components(ws, 0, 'any', method='fe')
 
 # visualize it
 puma.render_volume(ws, cutoff=(1, ws.max()), cmap='jet', style='edges', notebook=notebook)
@@ -71,16 +71,14 @@ mat_elast = puma.experimental.ElasticityMap()
 mat_elast.add_isotropic_material((0, 0), 1e-5, 0)
 mat_elast.add_material_to_orient((1, 1), 10, 8, 0.3, 0.3, 5)
 
-C = np.zeros((6, 6))
-C[:, 0], u, s, t = puma.experimental.compute_elasticity(ws, mat_elast, direction='x', solver_type='minres', method='fe')
-u[ws.matrix == 0] = 0  # set air to zero, i.e. no displacement
-puma.experimental.warp_elasticity_fields(ws, u, s, t, scale_factor=1, notebook=notebook)
+# long-running: about a quarter of an hour for the six directions on a single core. One call with direction='all'
+# solves them in turn, and returns the whole tensor and tuples of the six directions' fields, in Voigt order
+C, u, s, t = puma.experimental.compute_elasticity(ws, mat_elast, direction='all', method='fe')
 
-C[:, 1], u, s, t = puma.experimental.compute_elasticity(ws, mat_elast, direction='y', solver_type='minres', method='fe')
-C[:, 2], u, s, t = puma.experimental.compute_elasticity(ws, mat_elast, direction='z', solver_type='minres', method='fe')
-C[:, 3], u, s, t = puma.experimental.compute_elasticity(ws, mat_elast, direction='yz', solver_type='minres', method='fe')
-C[:, 4], u, s, t = puma.experimental.compute_elasticity(ws, mat_elast, direction='xz', solver_type='minres', method='fe')
-C[:, 5], u, s, t = puma.experimental.compute_elasticity(ws, mat_elast, direction='xy', solver_type='minres', method='fe')
+# the fields of the x direction
+u_x = u[0]
+u_x[ws.matrix == 0] = 0  # set air to zero, i.e. no displacement
+puma.experimental.warp_elasticity_fields(ws, u_x, s[0], t[0], scale_factor=1, notebook=notebook)
 
 print(C)
 coeffs = puma.experimental.get_E_nu_from_elasticity(C)

@@ -1,4 +1,5 @@
 #include "export_3DTiff_Workspace.h"
+#include "export_3DTiff.h"
 
 
 Export_3DTiff_Workspace::Export_3DTiff_Workspace(puma::Workspace *work, std::string fileName, bool normalized) {
@@ -12,13 +13,6 @@ Export_3DTiff_Workspace::Export_3DTiff_Workspace(puma::Workspace *work, std::str
     else {
         empty = false;
     }
-
-    numberOfPages = work->matrix.Z();
-    width = work->matrix.X();
-    height = work->matrix.Y();
-
-    min = work->matrix.min();
-    max = work->matrix.max();
 }
 
 
@@ -37,9 +31,8 @@ bool Export_3DTiff_Workspace::execute() {
     }
 
     std::cout << "Outputting tiff file: " << fileName << " ... " << std::flush;
-    bool success = exportHelper();
-
-    if(!success) {
+    if( !puma::write3DTiff(&work->matrix, fileName, normalized, &errorMessage) ) {
+        std::cout << std::endl << "Error in Export3D_Tiff: " << errorMessage << std::endl;
         return false;
     }
 
@@ -52,70 +45,6 @@ bool Export_3DTiff_Workspace::execute() {
 
     return true;
 }
-
-bool Export_3DTiff_Workspace::exportHelper() {
-
-    range = 255;
-
-    const int samplesPerPixel = 1;
-    const int bitsPerSample = 8;
-
-    std::vector<uint8_t> svec(width);
-
-    TIFF *output_image;
-
-    if((output_image = TIFFOpen(fileName.c_str(), "w")) == NULL){
-        std::cerr << "Unable to write tif file: " << "image.tiff" << std::endl;
-        return false;
-    }
-
-    for (int page = 0; page < numberOfPages; page++) {
-
-        TIFFSetField(output_image,TIFFTAG_IMAGEWIDTH, width);
-        TIFFSetField(output_image,TIFFTAG_SAMPLESPERPIXEL, samplesPerPixel);
-        TIFFSetField(output_image,TIFFTAG_BITSPERSAMPLE, bitsPerSample);
-        TIFFSetField(output_image,TIFFTAG_ORIENTATION, (int)ORIENTATION_TOPLEFT);
-        TIFFSetField(output_image,TIFFTAG_PLANARCONFIG, PLANARCONFIG_CONTIG);
-
-        TIFFSetField(output_image,TIFFTAG_ROWSPERSTRIP, height / samplesPerPixel);
-        TIFFSetField(output_image,TIFFTAG_XRESOLUTION, 100.0);
-        TIFFSetField(output_image,TIFFTAG_YRESOLUTION, 100.0);
-        TIFFSetField(output_image,TIFFTAG_RESOLUTIONUNIT, RESUNIT_INCH);
-
-        // specify that it's a page within the multipage file
-        TIFFSetField(output_image,TIFFTAG_SUBFILETYPE, FILETYPE_PAGE);
-        // specify the page number
-        TIFFSetField(output_image,TIFFTAG_PAGENUMBER, page, numberOfPages);
-
-        if(normalized) {
-            for (int y = 0; y < height; y++) {
-                for(int i=0;i<width;i++) {
-                    svec[i] = (uint8_t)((range*(work->matrix(i,y,page)-min)/(max-min)));
-                }
-                if (TIFFWriteScanline(output_image,&svec[0], y, 0)==-1) {
-                    std::cout << "Complete or error" << std::endl;
-                }
-            }
-        }
-        else {
-            for (int y = 0; y < height; y++) {
-                for(int i=0;i<width;i++) {
-                    svec[i] = (uint8_t)work->matrix(i,y,page);
-                }
-                if (TIFFWriteScanline(output_image,&svec[0], y, 0)==-1) {
-                    std::cout << "Complete or error" << std::endl;
-                }
-            }
-        }
-
-        TIFFWriteDirectory(output_image);
-    }
-
-
-    return true;
-
-}
-
 
 bool Export_3DTiff_Workspace::errorCheck(std::string *errorMessage) {
     if(empty) {
@@ -142,6 +71,7 @@ bool Export_3DTiff_Workspace::logInput() {
     work->log->appendLogLine(" -- Inputs:");
     work->log->appendLogItem("File Name: ");
     work->log->appendLogItem(fileName);
+    work->log->newLine();
     work->log->appendLogItem("Domain Size: ");
     work->log->appendLogItem(work->matrix.X());
     work->log->appendLogItem(", ");

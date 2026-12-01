@@ -125,8 +125,6 @@ int main (int argc, char **argv){
         // import3dtiff
         cout << endl << "Importing a grayscale workspace of FiberForm and printing a subset of it:" << endl;
 
-        std::cout << "-" << puma::path_to_example_file("200_fiberform.tif") << "-" << std::endl;
-        
         puma::Workspace grayWS(1e-6, false); // no need to specify the size since the import function takes care of it
         puma::import_3DTiff(&grayWS, puma::path_to_example_file("200_fiberform.tif"),0); // note that .tif is required
 
@@ -146,9 +144,9 @@ int main (int argc, char **argv){
     
     else if(example == "importbin") {
         // importbin
-        cout << endl << "Importing a puma matrix to a binary file:"<< endl;
+        cout << endl << "Importing a puma matrix from a binary file:"<< endl;
 
-        // *** Note: Run first ExportBin_Example to generate the data imported in this example ***
+        // *** Note: run the exportbin example first to generate the data imported in this example ***
 
         puma::Matrix<int> mat(10,10,10, 0);
         mat.set(0,-1, 4,4, 4,4, 150); // -1 specifies until the end of domain
@@ -159,7 +157,7 @@ int main (int argc, char **argv){
         mat.printRange(0,-1, 0,-1, 4,5);
 
 
-        cout<< endl << "Importing a workspace to a binary file:"<< endl;
+        cout<< endl << "Importing a workspace from a binary file:"<< endl;
 
         puma::Workspace grayWS(10,10,10,1e-6, false);
         grayWS.matrix.set(0,-1, 4,4, 4,4, 255);

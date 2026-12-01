@@ -1,6 +1,4 @@
-import numpy as np
 import pumapy as puma
-import os
 
 # The objective of this notebook is to familiarize new users with the main datastructures that stand at the basis of the
 # PuMA project, and outline the functions to compute material properties (please refer to these papers
@@ -8,9 +6,6 @@ import os
 # [2](https://www.sciencedirect.com/science/article/pii/S235271102100090X)) for more details on the software).
 
 notebook = False  # when running locally, actually open pyvista window
-export_path = "out"  # CHANGE THIS PATH
-if not os.path.exists(export_path):
-    os.makedirs(export_path)
 
 # ## Tutorial: Generating Fiber Structures
 # In this part of the tutorial we demonstrate how to generate a microstructure of random intersecting fibers
@@ -27,25 +22,31 @@ radius = 8  # radius of the fibers to be generated, in voxels
 nFibers = None  # Can specify either the number of fibers or the porosity
 porosity = 0.8  # porosity of the overall structure
 length = 200 # Length of the fibers to be generated
-max_iter = 3  # optional (default=3), iterations to refine the porosity
-allow_intersect = True  # optional (default=True), allow intersection betweem the fibers: if equal to False, the function runs considerably more slowly because    
-                        # randomly proposed fibers are rejected if they intersect any other fiber - use with relatively high porosity for reasonable runtimes 
+max_iter = 5  # optional (default=5, at least 3), the number of batches the first fiber estimate is spread over
+allow_intersect = True  # optional (default=True), allow intersection between the fibers: if equal to False, the function runs considerably more slowly because
+                        # randomly proposed fibers are rejected if they intersect any other fiber - use with relatively high porosity for reasonable runtimes
 segmented = True  # assign unique IDs to each fiber (if set to False, range will be from 0-255)
 
-ws_fibers_isotropic = puma.generate_random_fibers_isotropic(size, radius, nFibers, porosity, length, allow_intersect=allow_intersect, segmented=segmented)
+puma.set_random_seed(1)  # optional: calling it with the same seed before a generator gives the same structure again
+ws_fibers_isotropic = puma.generate_random_fibers_isotropic(size, radius, nFibers, porosity, length, max_iter=max_iter,
+                                                            allow_intersect=allow_intersect, segmented=segmented)
 
 
-direction = 'z' # Direction orthogonal to the fibers. For example, 'z' means fibers are oriented in the XY plane. 
-variation = 0  # Variability for the angle, relative to the XY plane. Should be between 0 and 90.  
+direction = 'z' # Direction orthogonal to the fibers. For example, 'z' means fibers are oriented in the XY plane.
+variation = 0  # Variability for the angle, relative to the XY plane. Should be between 0 and 90.
 
 ws_fibers_trans_iso = puma.generate_random_fibers_transverseisotropic(size, radius, nFibers, porosity, direction, variation, length,
-                                                                      allow_intersect=allow_intersect, segmented=segmented)
+                                                                      max_iter=max_iter, allow_intersect=allow_intersect,
+                                                                      segmented=segmented)
 
-direction = 'z' # Direction of the 1D fibers. 
-ws_fibers_1D = puma.generate_random_fibers_1D(size, radius, nFibers, porosity, direction, length, allow_intersect=allow_intersect, segmented=segmented)
+direction = 'z' # Direction of the 1D fibers.
+ws_fibers_1D = puma.generate_random_fibers_1D(size, radius, nFibers, porosity, direction, length, max_iter=max_iter,
+                                              allow_intersect=allow_intersect, segmented=segmented)
 
-# The material is now stored in the puma workspace, ws_fibers. By default, the grayscale value of 0 is assigned to the
-# void space and a grayscale value of 1 is assigned to the material.
+# The materials are now stored in the puma workspaces. Since segmented=True, the void space has a value of 0 and each
+# fiber its own ID, from 1 to the number of fibers (with segmented=False, the domain holds grayscales instead, with the
+# void in [0,127] and the material in [128,255]). The generators also store each fiber's direction in the
+# workspace orientation.
 # 
 # Next we will visualize the domain: 
 

@@ -1,7 +1,5 @@
-import numpy as np
 import pumapy as puma
 import pyvista as pv
-import os
 
 # The objective of this notebook is to familiarize new users with the main datastructures that stand at the basis of the
 # PuMA project, and outline the functions to compute material properties (please refer to these papers
@@ -9,16 +7,14 @@ import os
 # [2](https://www.sciencedirect.com/science/article/pii/S235271102100090X)) for more details on the software).
 
 notebook = False  # when running locally, actually open pyvista window
-export_path = "out"  # CHANGE THIS PATH
-if not os.path.exists(export_path):
-    os.makedirs(export_path)
 
 # ## Tutorial
 # 
 # In this tutorial we demonstrate the use of the 3D Visualization capabilities in pumapy. The 3D visualization is based
 # on a coupling with Pyvista. Visualization can be performed on either raw tomography samples (each material phase is
 # composed of a range of grayscale values) or segmented images (each material phase is a single grayscale value). Pumapy
-# can currently produce volume, contour and orientation renderings. Examples of each visualization are shown below.
+# can currently produce volume, contour and orientation renderings. Volume and contour examples are shown below, and
+# the orientation tutorial shows orientation renderings.
 
 # Next we must either import or generate a material to visualize. Computational domains are stored in the workspace class.
 # Below we show an example of both importing and computationally generating a material:
@@ -41,8 +37,8 @@ ws_imported = puma.import_3Dtiff(puma.path_to_example_file("200_fiberform.tif"),
 # imported tomography sample is 90, such that [90,255] is material and [0,89] is the air/void. These values will be different
 # for each tomography image.
 # 
-# First, we will generate both volume and contour renderings of the two materials without segmentation. Since we are
-# running the rendering from a jupyter notebook, we need to specify it.
+# First, we will generate both volume and contour renderings of the two materials without segmentation. The notebook
+# flag selects whether the renderings are displayed inside a jupyter notebook or in a separate window.
 
 # Generating contour (i.e. isosurface) rendering of the computationally generated material
 # The grayscale range of the material to be rendered is specified as (128,255) and is inclusive
@@ -66,7 +62,7 @@ ws_generated.set_material_id((128, 255),1)
 # The above could also be achieved as: ws_generated.binarize_range((128, 255))
 
 # Now on the tomography, we can binarize it using a single threshold as:
-ws_imported.binarize(89)  # everything above 89 will be set 1, below to 0
+ws_imported.binarize(90)  # everything from 90 up will be set to 1, below to 0
 
 # Now we will generate contour and volume renderings of the segmented files. Note that the grayscale values have changed.
 

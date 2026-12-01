@@ -17,14 +17,6 @@
 #include <fcntl.h>
 
 
-namespace std {
-  template <typename T>
-  inline T clamp (T val, T lo, T hi)
-  {
-    return std::max(lo,std::min(val,hi));
-  }
-}
-
 namespace Glx {
   inline double r2d(double r) {return r*57.29577951308232087679815481411;}
   inline double d2r(double d) {return d*0.01745329251994329576923690768;}

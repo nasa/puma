@@ -20,7 +20,7 @@ int main (int argc, char **argv){
      *
      */
     
-    // generaterandomspheres: non-intersecting large spheres
+    // generaterandomspheres: intersecting large spheres
     cout << endl << "Creating a 400^3 domain with intersecting spheres:"<< endl;
 
     puma::Timer t;

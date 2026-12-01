@@ -27,7 +27,7 @@ bool export_bin(Workspace *work, const std::string& fileName);
 
 /** @brief Exports a puma::Matrix<double> to a binary file (with extension .puma)
  *
- *  @param matrix Pointer to a puma::Workspace to be exported,
+ *  @param matrix Pointer to a puma::Matrix to be exported,
  *  @param fileName std::string containing the location and filename for export, Ex: /home/jsmith/Desktop/myMatrix.puma
  *  @return bool True if output was successful, False if an error occured.
  */
@@ -35,7 +35,7 @@ bool export_bin(Matrix<double> *matrix, const std::string& fileName);
 
 /** @brief Exports a puma::Matrix<float> to a binary file (with extension .puma)
  *
- *  @param matrix Pointer to a puma::Workspace to be exported,
+ *  @param matrix Pointer to a puma::Matrix to be exported,
  *  @param fileName std::string containing the location and filename for export, Ex: /home/jsmith/Desktop/myMatrix.puma
  *  @return bool True if output was successful, False if an error occured.
  */
@@ -43,7 +43,7 @@ bool export_bin(Matrix<float> *matrix, const std::string& fileName);
 
 /** @brief Exports a puma::Matrix<short> to a binary file (with extension .puma)
  *
- *  @param matrix Pointer to a puma::Workspace to be exported,
+ *  @param matrix Pointer to a puma::Matrix to be exported,
  *  @param fileName std::string containing the location and filename for export, Ex: /home/jsmith/Desktop/myMatrix.puma
  *  @return bool True if output was successful, False if an error occured.
  */
@@ -51,7 +51,7 @@ bool export_bin(Matrix<short> *matrix, const std::string& fileName);
 
 /** @brief Exports a puma::Matrix<int> to a binary file (with extension .puma)
  *
- *  @param matrix Pointer to a puma::Workspace to be exported,
+ *  @param matrix Pointer to a puma::Matrix to be exported,
  *  @param fileName std::string containing the location and filename for export, Ex: /home/jsmith/Desktop/myMatrix.puma
  *  @return bool True if output was successful, False if an error occured.
  */
@@ -59,7 +59,7 @@ bool export_bin(Matrix<int> *matrix, const std::string& fileName);
 
 /** @brief Exports a puma::Matrix<long> to a binary file (with extension .puma)
  *
- *  @param matrix Pointer to a puma::Workspace to be exported,
+ *  @param matrix Pointer to a puma::Matrix to be exported,
  *  @param fileName std::string containing the location and filename for export, Ex: /home/jsmith/Desktop/myMatrix.puma
  *  @return bool True if output was successful, False if an error occured.
  */
@@ -68,7 +68,7 @@ bool export_bin(Matrix<long> *matrix, const std::string& fileName);
 
 /** @brief Exports a puma::MatVec3<double> to a binary file (with extension .puma). This data structure looks confusing, but it's simply a 3D matrix with a 3D vector at each location. Example: Velocity vector in (x,y,z) at all locations in 3D Matrix
  *
- *  @param matrix Pointer to a puma::Workspace to be exported,
+ *  @param matrix Pointer to a puma::MatVec3 to be exported,
  *  @param fileName std::string containing the location and filename for export, Ex: /home/jsmith/Desktop/myMatrix.puma
  *  @return bool True if output was successful, False if an error occured.
  */

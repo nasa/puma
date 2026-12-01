@@ -3,59 +3,97 @@ import numpy as np
 
 
 class IsotropicConductivityBC:
+    """ Store prescribed voxel-center temperatures or potentials for the isotropic FV solver
+
+        :param workspace: domain
+        :type workspace: pumapy.Workspace
+
+        :var dirichlet: values to hold fixed, shape (X, Y, Z); initialized to np.inf for unset voxels
+        :vartype dirichlet: numpy.ndarray
+
+        Pass as prescribed_bc to compute_thermal_analysis or compute_electrical_analysis, with an
+        IsotropicConductivityMap. Values can be set on any voxel, including interior voxels. Set at least one finite
+        value; unset values remain unknowns. The domain faces are insulated under side_bc='s' or periodic under
+        side_bc='p', including across the seam between prescribed boundary voxels.
+
+        MPFA uses AnisotropicConductivityBC instead. FE takes no prescribed values.
+
+        :Example:
+
+        >>> import pumapy as puma
+        >>> ws = puma.Workspace.from_shape_value((10, 10, 10), 1)
+        >>> bc = puma.IsotropicConductivityBC(ws)
+        >>> bc.dirichlet[0] = 0  # cold -x face
+        >>> bc.dirichlet[-1] = 1  # hot +x face
+    """
     def __init__(self, workspace):
-        """ Conductivity prescribed dirichlet boundary conditions class.
-
-            N.B. IsotropicConductivityBC and AnisotropicConductivityBC classes have a different way of providing
-            dirichlet BC due to the underlying numerical method:
-            IsotropicConductivityBC are enforced in the voxel centers, whereas AnisotropicConductivityBC and ElasticityBC
-            (based on the MPFA and MPSA methods), apply the dirichlet bc on the voxel sides.
-
-            :param workspace: domain
-            :type workspace: Workspace
-
-            :var dirichlet: of size (X, Y, Z), it describes voxels to keep fixed to a certain temperature
-            :vartype dirichlet: np.ndarray
-        """
-        self.dirichlet = np.full((workspace.len_x(), workspace.len_y(), workspace.len_z()), np.Inf, dtype=float)
+        self.dirichlet = np.full((workspace.len_x(), workspace.len_y(), workspace.len_z()), np.inf, dtype=float)
 
     def show_dirichlet(self):
+        """ Print the prescribed temperatures """
         Workspace.show_matrix(self.dirichlet)
 
 
 class AnisotropicConductivityBC:
+    """ Store prescribed boundary-face temperatures or potentials for the MPFA solver
+
+        :param workspace: domain
+        :type workspace: pumapy.Workspace
+
+        :var xfaces: values on the -x and +x faces, shape (2, Y+1, Z+1); initialized to np.nan for unset vertices
+        :vartype xfaces: numpy.ndarray
+        :var yfaces: values on the -y and +y faces, shape (2, X+1, Z+1); initialized to np.nan
+        :vartype yfaces: numpy.ndarray
+        :var zfaces: values on the -z and +z faces, shape (2, X+1, Y+1); initialized to np.nan
+        :vartype zfaces: numpy.ndarray
+
+        Pass as prescribed_bc to compute_thermal_analysis or compute_electrical_analysis, which then solve with
+        MPFA (either map type). Values are sampled on face-vertex grids and interpolated to the solver's sub-face
+        continuity points. Set at least one finite value. Unset vertices retain zero normal flux under side_bc='s'
+        or periodic wrap under side_bc='p'. FE takes no prescribed values.
+
+        :Example:
+
+        >>> import pumapy as puma
+        >>> ws = puma.Workspace.from_shape_value((10, 10, 10), 1)
+        >>> bc = puma.AnisotropicConductivityBC(ws)
+        >>> bc.xfaces[0] = 0  # cold -x face
+        >>> bc.xfaces[1] = 1  # hot +x face
+    """
     def __init__(self, workspace):
-        """ Conductivity prescribed dirichlet boundary conditions class.
-
-            :param workspace: domain
-            :type workspace: Workspace
-
-            :var xfaces: of size (2, Y, Z), it describes the temperature to impose on the X faces (-ve and +ve), initialized as np.NAN
-            :vartype xfaces: np.ndarray
-            :var yfaces: of size (2, X, Z), it describes the temperature to impose on the Y faces (-ve and +ve), initialized as np.NAN
-            :vartype yfaces: np.ndarray
-            :var zfaces: of size (2, X, Y), it describes the temperature to impose on the Z faces (-ve and +ve), initialized as np.NAN
-            :vartype zfaces: np.ndarray
-        """
-        self.xfaces = np.full((2, workspace.matrix.shape[1] + 1, workspace.matrix.shape[2] + 1), np.NAN, dtype=float)
-        self.yfaces = np.full((2, workspace.matrix.shape[0] + 1, workspace.matrix.shape[2] + 1), np.NAN, dtype=float)
-        self.zfaces = np.full((2, workspace.matrix.shape[0] + 1, workspace.matrix.shape[1] + 1), np.NAN, dtype=float)
+        self.xfaces = np.full((2, workspace.matrix.shape[1] + 1, workspace.matrix.shape[2] + 1), np.nan, dtype=float)
+        self.yfaces = np.full((2, workspace.matrix.shape[0] + 1, workspace.matrix.shape[2] + 1), np.nan, dtype=float)
+        self.zfaces = np.full((2, workspace.matrix.shape[0] + 1, workspace.matrix.shape[1] + 1), np.nan, dtype=float)
 
 
 class ElasticityBC:
+    """ Prescribed (Dirichlet) displacements for compute_stress_analysis (MPSA solver). Values are sampled on
+        the boundary-face vertex grids per displacement component; unset components (np.nan) keep the side_bc
+        closure (mirrored across the face under 's', leaving the normal displacement free unlike a roller;
+        wrapped to the opposite face under 'p'; neither is a traction-free surface), and at least one component
+        must be set. Prescribing too few components leaves rigid-body modes unconstrained (a singular system);
+        one fully prescribed face removes them.
+
+        :param workspace: domain
+        :type workspace: pumapy.Workspace
+
+        :var xfaces: of size (2, Y+1, Z+1, 3), the (ux, uy, uz) displacements on the -x and +x faces,
+            initialized as np.nan
+        :vartype xfaces: numpy.ndarray
+        :var yfaces: of size (2, X+1, Z+1, 3), the displacements on the -y and +y faces, initialized as np.nan
+        :vartype yfaces: numpy.ndarray
+        :var zfaces: of size (2, X+1, Y+1, 3), the displacements on the -z and +z faces, initialized as np.nan
+        :vartype zfaces: numpy.ndarray
+
+        :Example:
+
+        >>> import pumapy as puma
+        >>> ws = puma.Workspace.from_shape_value((10, 10, 10), 1)
+        >>> bc = puma.experimental.ElasticityBC(ws)
+        >>> bc.xfaces[0] = 0  # clamp the -x face
+        >>> bc.xfaces[1, :, :, 0] = 0.1  # pull the +x face along x
+    """
     def __init__(self, workspace):
-        """ Elasticity prescribed dirichlet boundary conditions class.
-
-            :param workspace: domain
-            :type workspace: Workspace
-
-            :var xfaces: of size (2, Y, Z, 3), it describes the displacements to impose on the X faces (-ve and +ve), initialized as np.NAN
-            :vartype xfaces: np.ndarray
-            :var yfaces: of size (2, X, Z, 3), it describes the displacements to impose on the Y faces (-ve and +ve), initialized as np.NAN
-            :vartype yfaces: np.ndarray
-            :var zfaces: of size (2, X, Y, 3), it describes the displacements to impose on the Z faces (-ve and +ve), initialized as np.NAN
-            :vartype zfaces: np.ndarray
-        """
-        self.xfaces = np.full((2, workspace.matrix.shape[1] + 1, workspace.matrix.shape[2] + 1, 3), np.NAN, dtype=float)
-        self.yfaces = np.full((2, workspace.matrix.shape[0] + 1, workspace.matrix.shape[2] + 1, 3), np.NAN, dtype=float)
-        self.zfaces = np.full((2, workspace.matrix.shape[0] + 1, workspace.matrix.shape[1] + 1, 3), np.NAN, dtype=float)
+        self.xfaces = np.full((2, workspace.matrix.shape[1] + 1, workspace.matrix.shape[2] + 1, 3), np.nan, dtype=float)
+        self.yfaces = np.full((2, workspace.matrix.shape[0] + 1, workspace.matrix.shape[2] + 1, 3), np.nan, dtype=float)
+        self.zfaces = np.full((2, workspace.matrix.shape[0] + 1, workspace.matrix.shape[1] + 1, 3), np.nan, dtype=float)

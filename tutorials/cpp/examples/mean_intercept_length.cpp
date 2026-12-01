@@ -9,7 +9,7 @@ int main (int argc, char **argv){
 // Creating empty workspace
     puma::Workspace segWS(1e-6, false);
 
-// Importing FiberForm 200^3 tiff, selecting only subsection of it
+// Importing FiberForm 200^3 tiff
     puma::import_3DTiff(&segWS,puma::path_to_example_file("200_fiberform_segmented.tif"));
 
 // Computing the Mean Intercept Length

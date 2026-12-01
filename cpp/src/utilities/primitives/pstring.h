@@ -22,7 +22,7 @@ namespace puma {
         ///
         /// \brief fromDouble: converts a double into a string
         /// \param d : double input
-        /// \return : double represented as a float
+        /// \return : double represented as a string
         ///
         static std::string fromDouble(double d)
         {
@@ -32,7 +32,7 @@ namespace puma {
         ///
         /// \brief fromFloat: converts a float into a string
         /// \param f : float input
-        /// \return : float represented as a float
+        /// \return : float represented as a string
         ///
         static std::string fromFloat(float f)
         {
@@ -42,7 +42,7 @@ namespace puma {
         ///
         /// \brief fromInt: converts a int into a string
         /// \param i : int input
-        /// \return : int represented as a float
+        /// \return : int represented as a string
         ///
         static std::string fromInt(int i)
         {
@@ -52,7 +52,7 @@ namespace puma {
         ///
         /// \brief fromLong: converts a long into a string
         /// \param l : long input
-        /// \return : long represented as a float
+        /// \return : long represented as a string
         ///
         static std::string fromLong(long l)
         {
@@ -62,7 +62,7 @@ namespace puma {
         ///
         /// \brief fromShort: converts a short into a string
         /// \param s : short input
-        /// \return : short represented as a float
+        /// \return : short represented as a string
         ///
         static std::string fromShort(short s)
         {

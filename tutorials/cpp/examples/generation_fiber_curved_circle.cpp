@@ -23,7 +23,7 @@ int main (int argc, char **argv){
  * randomSeed: Between 1 and 32000. Seeds the random number generator. Changing random seed (while leaving all other
  *             parameters constant) will result in a different structure each time. Similarly, with a constant seed
  *             and parameters, the structure will be identical each time.
- * avgRadiusOfCurvature: between 1/2 (avgLength - dLength) and infinity. Small radius of curvature means more curved.
+ * avgRadiusOfCurvature: at least 1/2 (avgLength + dLength) + dRadiusOfCurvature. Small radius of curvature means more curved.
  *                       infinity radius of curvature means straight cylinder
  * dRadiusOfCurvature: deviation in radius of curvature
  * accuracy: Typically 1e-3. Parameter is used for creating the curved fibers

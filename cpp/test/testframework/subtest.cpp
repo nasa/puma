@@ -78,7 +78,7 @@ bool SubTest::assertEquals(float valExpected, float valActual, TestResult *resul
     }
     else {
 
-        if(valExpected < 1e-6 || valActual < 1e-6) {
+        if(fabs(valExpected) < 1e-6 || fabs(valActual) < 1e-6) {
             if(fabs(1-valExpected/valActual)<1e-4) {
                 result->failed=0;
             }
@@ -115,7 +115,7 @@ bool SubTest::assertEquals(double valExpected, double valActual, TestResult *res
     }
     else {
 
-        if(valExpected < 1e-6 || valActual < 1e-6) {
+        if(fabs(valExpected) < 1e-6 || fabs(valActual) < 1e-6) {
             if(fabs(1-valExpected/valActual)<1e-4) {
                 result->failed=0;
             }

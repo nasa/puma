@@ -39,7 +39,7 @@ EJ_Diffusion::EJ_Diffusion(puma::Matrix<double> *T, puma::Matrix<double> *kMat, 
         delPrinter = false;
     } else {
         delPrinter = true;
-        printer = new puma::Printer();
+        this->printer = new puma::Printer();
     }
 
 }
@@ -57,7 +57,9 @@ bool EJ_Diffusion::computeKMatrix(puma::Workspace *segWS, std::map<int, double> 
     for (long i=0; i<kMat->X(); i++) {
         for (long j=0; j<kMat->Y(); j++) {
             for (long k=0; k<kMat->Z(); k++) {
-                kMat->operator ()(i,j,k) = matCond[(*segWS)(i,j,k)];
+                // find, not operator[]: inserting from the parallel loop is a data race; missing labels are 0
+                auto it = matCond.find((*segWS)(i,j,k));
+                kMat->operator ()(i,j,k) = it != matCond.end() ? it->second : 0.;
             }
         }
     }
@@ -69,14 +71,17 @@ puma::Vec3<double> EJ_Diffusion::compute_DiffusionCoefficient()
 
     EJ_AMatrix A(kMat,dir,numThreads);
     if(!A.setup()) {
+        A.free();
         return puma::Vec3<double>(-1,-1,-1);
     }
 
     if(!setupJAndF(&A)) {
+        A.free();
         return puma::Vec3<double>(-1,-1,-1);
     }
 
     if(!runIterativeSolver(&A)) {
+        A.free();
         return puma::Vec3<double>(-1,-1,-1);
     }
     A.computeHomogenizedSolution(T,&J);
@@ -93,8 +98,7 @@ bool EJ_Diffusion::setupJAndF(EJ_AMatrix *A) {
 }
 
 bool EJ_Diffusion::runIterativeSolver(EJ_AMatrix *A) {
-    IterativeSolver::BiCGSTAB(A,&J,&F,solverTol,solverMaxIt,print, printer,numThreads);
-    return true;
+    return IterativeSolver::BiCGSTAB(A,&J,&F,solverTol,solverMaxIt,print, printer,numThreads);
 }
 
 bool EJ_Diffusion::addLinearProfile() {

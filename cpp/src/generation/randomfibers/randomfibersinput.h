@@ -21,7 +21,8 @@
  * input.straightCircle(*Insert parameters*);
  * puma::generateRandomFibers(&ws,input);
  *
- * After which the fibers will be stored in the workspace ws with id 1.
+ * After which the fibers will be stored in the workspace ws as grayscale values (128 to 255 inside a fiber; with a
+ * binder, see addBinder). The overloads that take a value val store the fibers as val instead.
  *
  */
 
@@ -178,6 +179,9 @@ public:
 //        straightCircle(xSize,ySize,zSize,avgRadius,dRadius,avgLength,dLength,2,90,var_direction,intersect,poro,randomSeed,numThreads);
 //    }
 
+    // With a binder, the grayscale output holds 0 for void, 1 for the binder and each fiber's id (from 2, at most
+    // 32766 fibers); the segmented output gives val to both fibers and binder. The porosity target is reached before
+    // the binder is added, so the final porosity can be lower, and the binder does not wrap across the domain faces
     void addBinder(double binderRadius) {
         this->bindFibers = true;
         this->binderRadius = binderRadius;
@@ -203,7 +207,7 @@ public:
      * randomSeed: Between 1 and 32000. Seeds the random number generator. Changing random seed (while leaving all other
      *             parameters constant) will result in a different structure each time. Similarly, with a constant seed
      *             and parameters, the structure will be identical each time.
-     * avgRadiusOfCurvature: between 1/2 (avgLength - dLength) and infinity. Small radius of curvature means more curved.
+     * avgRadiusOfCurvature: at least 1/2 (avgLength + dLength) + dRadiusOfCurvature. Small radius of curvature means more curved.
      *                       infinity radius of curvature means straight cylinder
      * dRadiusOfCurvature: deviation in radius of curvature
      * accuracy: Typically 1e-3. Parameter is used for creating the curved fibers
@@ -415,7 +419,7 @@ public:
      * randomSeed: Between 1 and 32000. Seeds the random number generator. Changing random seed (while leaving all other
      *             parameters constant) will result in a different structure each time. Similarly, with a constant seed
      *             and parameters, the structure will be identical each time.
-     * avgRadiusOfCurvature: between 1/2 (avgLength - dLength) and infinity. Small radius of curvature means more curved.
+     * avgRadiusOfCurvature: at least 1/2 (avgLength + dLength) + dRadiusOfCurvature. Small radius of curvature means more curved.
      *                       infinity radius of curvature means straight cylinder
      * dRadiusOfCurvature: deviation in radius of curvature
      * accuracy: Typically 1e-3. Parameter is used for creating the curved fibers
@@ -479,7 +483,7 @@ public:
      * randomSeed: Between 1 and 32000. Seeds the random number generator. Changing random seed (while leaving all other
      *             parameters constant) will result in a different structure each time. Similarly, with a constant seed
      *             and parameters, the structure will be identical each time.
-     * avgRadiusOfCurvature: between 1/2 (avgLength - dLength) and infinity. Small radius of curvature means more curved.
+     * avgRadiusOfCurvature: at least 1/2 (avgLength + dLength) + dRadiusOfCurvature. Small radius of curvature means more curved.
      *                       infinity radius of curvature means straight cylinder
      * dRadiusOfCurvature: deviation in radius of curvature
      * accuracy: Typically 1e-3. Parameter is used for creating the curved fibers

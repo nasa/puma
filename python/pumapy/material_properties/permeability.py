@@ -9,51 +9,85 @@ Computational Materials Science, 219, p.112021.
 from pumapy.physics_models.finite_element.fe_permeability import Permeability
 
 
-def compute_permeability(workspace, solid_cutoff, direction='xyz', tol=1e-8, maxiter=10000, solver_type='minres',
-                         display_iter=True, matrix_free=True, precondition=False, output_fields=True):
-    """ Compute the permeability using first-order Q1-Q1 Finite Element solver and periodic BC on the sides.
+def compute_permeability(workspace, solid_cutoff, direction, tol=1e-6, maxiter=50000, solver_type='minres',
+                         display_iter=True, matrix_free=True, precondition=True, output_fields=True):
+    """ Compute the permeability tensor of a periodic cell with a Q1-Q1 FE Stokes solver
 
-        Note: the iterative solvers have been observed to struggle converging for some cases. This is often
-        connected to having the preconditioner option as True.
-
-        :param workspace: domain
+        :param workspace: domain containing both solid and fluid voxels
         :type workspace: pumapy.Workspace
-        :param solid_cutoff: specify the solid phase
+        :param solid_cutoff: inclusive range (low, high) of the solid phase; all other voxels are fluid
         :type solid_cutoff: (int, int)
-        :param direction: direction for solve ('xyz','x','y','z'). Note that if solver_type="direct", then the direction
-            is considered as "xyz" automatically because there is no need to invert the A sparse matrix multiple times
+        :param direction: loaded direction, 'x', 'y' or 'z', or 'all' to solve the three in turn;
+            solver_type='direct' always solves all three
         :type direction: str
-        :param tol: tolerance for iterative solver
+        :param tol: relative tolerance of the solver, on the true residual ||b - Ax|| / ||b||
         :type tol: float
-        :param maxiter: maximum Iterations for solver
+        :param maxiter: iteration limit of the iterative solver for each loaded direction, restarts included
         :type maxiter: int
-        :param solver_type: solver type, options: 'minres' (default, only works if precondition=False), 'cg', 'direct'
-        :type solver_type: string
-        :param display_iter: display iteration in iterative solver
+        :param solver_type: 'minres' (default) or 'direct'
+        :type solver_type: str
+        :param display_iter: display iteration progress
         :type display_iter: bool
-        :param matrix_free: solve system using matrix-free method (True, recommended) or building the sparse A matrix (False)
+        :param matrix_free: use the matrix-free operator (iterative solvers only)
         :type matrix_free: bool
-        :param precondition: solve system with Jacobi preconditioner (True) or without (False, default because
-            it reduces memory, but more iterations. The default minres iterative solver does not support this kind of preconditioner)
+        :param precondition: scale MINRES by a positive diagonal, which usually reduces the iterations; direct
+            solves ignore it
         :type precondition: bool
-        :param output_fields: export velocity and pressure fields (True, default) or not (False, lower memory)
+        :param output_fields: return the velocity fields; otherwise each field is None. With direction='all', False
+            also saves the memory of keeping each direction's field
         :type output_fields: bool
-        :return: effective permeability (3x3 matrix) and, if output_fields=True, the normalized velocity field for the corresponding
-            direction (arranged as tuple of numpy.ndarrays, i.e. (ux, uy, uz). If output_fields=False, then (None, None, None) is output
-        :rtype: numpy.ndarray, (numpy.ndarray, numpy.ndarray, numpy.ndarray)
+        :return: ``(keff, (ux, uy, uz))``:
+
+            * keff: permeability tensor, shape (3, 3), in the square of the length unit of workspace.voxel_length.
+              Columns for directions not solved are zero.
+            * ux, uy, uz: velocity fields for loading along x, y and z, respectively. Each is a vector field of
+              shape (X, Y, Z, 3), not a velocity component. A field is None if its direction was not solved or
+              output_fields=False.
+        :rtype: (numpy.ndarray, tuple)
+        :raises ValueError: if solver_type is unsupported
+        :raises Exception: if inputs are invalid, the solver does not reach tol within maxiter iterations, or its
+            solution is non-finite
+
+        Each solve uses unit viscosity and a unit mean pressure gradient along the loaded direction. The domain
+        mean of its velocity field equals the corresponding column of keff. The pressure field is not returned.
+
+        Every solve must meet tol on the true relative residual. MINRES stops on its own estimate of the residual, so
+        it is restarted from the current solution until the true residual meets tol; an Exception is raised if
+        maxiter iterations are not enough. A direct solve that does not meet tol falls back to MINRES with a warning.
+        Direct solves are practical only for small domains.
+
+        Channels and throats must span several voxels; curved walls converge more slowly than flat ones. Closed
+        pores and blocked directions carry no flow, to solver tolerance. Throats one or two voxels wide are not
+        resolved and can carry spurious flow. The pressure stabilization also relaxes mass conservation locally, so
+        in a narrow throat the flux through one cross-section can differ from the mean flow.
 
         :Example:
+
         >>> import pumapy as puma
-        >>> import pyvista as pv
-        >>> ws = puma.generate_random_fibers_transverseisotropic(shape=(50, 50, 50), radius=2, porosity=0.7, direction='x', variation=15, length=200, allow_intersect=True, segmented=True)
-         Fibers created...
-        >>> keff, (ux, _, _) = puma.compute_permeability(ws, (1, ws.max()), direction='x', tol=1e-7)
+        >>> ws = puma.Workspace.from_shape_value((8, 8, 8), 1)
+        >>> ws[2:6, 2:6, :] = 0  # a straight fluid channel along z
+        >>> keff, (ux, uy, uz) = puma.compute_permeability(ws, (1, 1), direction='z', display_iter=False)
         Approximate memory requirement for simulation: ...
-        >>> # p = pv.Plotter()  # to visualize it
-        >>> # puma.render_orientation(ux, add_to_plot=p, scale_factor=2e12, plot_directly=False)
-        >>> # ws.voxel_length = 1  # the voxel_length is converted to 1 for plotting the workspace together with the velocity
-        >>> # puma.render_volume(ws, cutoff=(1, ws.max()), add_to_plot=p, plot_directly=False, cmap='jet')
-        >>> # p.show()
+        >>> keff.shape, ux is None, uy is None, uz.shape
+        ((3, 3), True, True, (8, 8, 8, 3))
+
+        For a seeded fiber sample, the solid cutoff includes all generated fiber labels. Setting voxel_length
+        in meters gives permeability in square meters. This small domain illustrates the workflow; use a
+        representative volume and check resolution for material estimates.
+
+        >>> import numpy as np
+        >>> np.random.seed(1)
+        >>> fibers = puma.generate_random_fibers_transverseisotropic(
+        ...     (32, 32, 32), radius=3, porosity=0.7, direction='x', variation=15)
+        Fibers created...
+        >>> fibers.voxel_length = 1e-6
+        >>> keff, (ux, uy, uz) = puma.compute_permeability(
+        ...     fibers, (1, fibers.max()), direction='x', display_iter=False)
+        Approximate memory requirement for simulation: ...
+        >>> print("k_xx = {:.2e} m^2".format(keff[0, 0]))
+        k_xx = 9.49e-13 m^2
+        >>> ux.shape  # the full velocity field for loading along x
+        (32, 32, 32, 3)
     """
     solver = Permeability(workspace, solid_cutoff, direction, tol, maxiter, solver_type, display_iter,
                           matrix_free, precondition, output_fields)

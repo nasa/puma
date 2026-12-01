@@ -1,5 +1,7 @@
 #include "bilateralfilter.h"
 
+#include <cmath>
+
 
 bool puma::filter_Bilateral(puma::Workspace *work, int window_radius, double sigma_d, double sigma_r, int numThreads) {
 
@@ -56,8 +58,8 @@ bool BilateralFilter::filterHelper() {
     //creating copy matrix
     puma::Matrix<short> copyMatrix(work->X(),work->Y(),work->Z());
 
-    //finding the mean value for every point in the 3d Workspace.
-    //Assigning the mean value to the copyMatrix
+    //finding the bilateral value for every point in the 3d Workspace.
+    //Assigning the bilateral value to the copyMatrix
     omp_set_num_threads(numThreads);
 #pragma omp parallel for
     for( long i=0 ; i<work->X(); i++ ) {
@@ -136,7 +138,7 @@ short BilateralFilter::bilateralValue(long x, long y, long z) {
 
     bilateral = sum_I_times_w/sum_w;
 
-    return bilateral;
+    return (short)std::nearbyint(bilateral); // nearest gray level, ties to even
 }
 
 
@@ -191,7 +193,7 @@ bool BilateralFilter::errorCheck(std::string *errorMessage) {
     }
 
     if(window_radius <= 0) {
-        (*errorMessage).append("Invalid window radius, must be >= 0\n");
+        (*errorMessage).append("Invalid window radius, must be > 0\n");
         returnBool = false;
     }
     else if(window_radius > work->size()) {

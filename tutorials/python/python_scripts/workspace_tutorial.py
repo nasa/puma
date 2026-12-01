@@ -1,7 +1,5 @@
 import numpy as np
 import pumapy as puma
-import pyvista as pv
-import os
 
 # The objective of this notebook is to familiarize new users with the main datastructures that stand at the basis of the
 # PuMA project, and outline the functions to compute material properties (please refer to these papers
@@ -9,9 +7,6 @@ import os
 # [2](https://www.sciencedirect.com/science/article/pii/S235271102100090X)) for more details on the software).
 
 notebook = False  # when running locally, actually open pyvista window
-export_path = "out"  # CHANGE THIS PATH
-if not os.path.exists(export_path):
-    os.makedirs(export_path)
 
 # ## Tutorial
 # 
@@ -72,7 +67,8 @@ print(ws[0, 0, 0])
 print(ws.matrix[0, 0, 0])
 
 # It is important to keep the first three dimensions (X,Y,Z) of the matrix and orientation class variables the same.
-# This is automatically enforced by using the class methods, but it is not when assigning them directly as in the last example.
+# The resize, rescale and rotate methods keep the two in sync; set_matrix, set_orientation, resize_new_matrix and
+# resize_new_orientation change only one of them, as does assigning them directly as in the last example.
 
 # Let's now import a tomography image directly into a workspace (PuMA comes with some example files that can be imported
 # using the path_to_example_file function as shown below):
@@ -128,4 +124,39 @@ ws_copy.rescale(scale=0.5, segmented=False)
 
 # Notice that now the axis have different limits
 puma.compare_slices(ws_raw, ws_copy, index=50)
+
+# Rescaling also divides the voxel length by the scale factor:
+print(f"Voxel length of original workspace: {ws_raw.voxel_length}")
+print(f"Voxel length of rescaled workspace: {ws_copy.voxel_length}")
+
+# Resizing instead changes the number of voxels to a specified shape, leaving the voxel length unchanged. Both methods
+# need to know whether the domain is segmented: segmented domains are resampled with nearest neighbor interpolation, so
+# that no new material IDs are created.
+
+ws_copy = ws_raw.copy()
+ws_copy.resize((100, 150, 200), segmented=False)
+print(f"Shape of resized workspace: {ws_copy.get_shape()}")
+
+# A domain can also be rotated around one of the axes. Positive angles rotate counterclockwise when looking from the
+# positive end of the x and z axes, but clockwise around y. With reshape=False the original shape is kept, and the
+# boundary_mode controls how the voxels that enter the domain are filled:
+
+ws_copy = ws_raw.copy()
+ws_copy.rotate(45, 'z', reshape=False, boundary_mode='reflect')
+puma.compare_slices(ws_raw, ws_copy, index=50)
+
+# Note that the rotation interpolates the grayscales, so a segmented domain should be segmented again after rotating it.
+#
+# Finally, a grayscale domain can be thresholded (i.e. segmented) by setting ranges of grayscales to material IDs.
+# binarize sets all the values greater than or equal to a threshold to 1 and the rest to 0, binarize_range sets a
+# range of values to 1 and the rest to 0, and set_material_id assigns a range of values to any ID:
+
+ws_copy = ws_raw.copy()
+ws_copy.binarize(90)  # [90,255] --> 1, [0,89] --> 0
+print(f"Unique values after binarize: {ws_copy.unique_values()}")
+
+ws_copy = ws_raw.copy()
+ws_copy.set_material_id((0, 89), 0)  # void
+ws_copy.set_material_id((90, 255), 1)  # solid
+print(f"Unique values after set_material_id: {ws_copy.unique_values()}")
 

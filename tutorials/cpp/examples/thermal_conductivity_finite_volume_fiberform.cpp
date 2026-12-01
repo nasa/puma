@@ -24,9 +24,9 @@ int main (int argc, char **argv){
     matCond[1] = 12; // approximation to fiber conductivity
 
     // Running simulation in three directions
-    puma::Vec3<double> kx = puma::compute_FVThermalConductivity(&ws, &T, matCond,"symmetric","cg",'x',1e-3,10000,true);
-    puma::Vec3<double> ky = puma::compute_FVThermalConductivity(&ws, &T, matCond,"symmetric","cg",'y',1e-3,10000,true);
-    puma::Vec3<double> kz = puma::compute_FVThermalConductivity(&ws, &T, matCond,"symmetric","cg",'z',1e-3,10000,true);
+    puma::Vec3<double> kx = puma::compute_FVThermalConductivity(&ws, &T, matCond,"symmetric","cg",'x',5e-5,10000,true);
+    puma::Vec3<double> ky = puma::compute_FVThermalConductivity(&ws, &T, matCond,"symmetric","cg",'y',5e-5,10000,true);
+    puma::Vec3<double> kz = puma::compute_FVThermalConductivity(&ws, &T, matCond,"symmetric","cg",'z',5e-5,10000,true);
 
     cout << endl << "Conductivity: " << endl;
     cout << "kxx " << kx.x << " kxy " << kx.y << " kxz " << kx.z << endl;
