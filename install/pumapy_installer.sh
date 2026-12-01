@@ -31,7 +31,7 @@ if [ ! -d "$PUMA_PREFIX" ]; then
     if [ "$(uname)" == "Darwin" ]; then
         PLATFORM_SPECS=("libcxx<23.1.5")
     fi
-    ./micromamba create -p "$PUMA_PREFIX" python=3.12 "numpy>=1.23" scikit-image "scipy>=1.14" matplotlib "pyvista>=0.40,<0.47" fftw eigen llvm-openmp cmake "qt>=5.15.4" swig pip cython scikit-umfpack jupyterlab ipympl trame trame-vtk trame-vuetify jupyter-server-proxy "${PLATFORM_SPECS[@]}" -c conda-forge -y
+    ./micromamba create -p "$PUMA_PREFIX" python=3.12 "numpy>=1.23" scikit-image "scipy>=1.14" matplotlib "pyvista>=0.40,<0.47" fftw eigen llvm-openmp cmake "qt>=5.15.4" swig pip cython scikit-umfpack jupyterlab ipympl trame trame-vtk trame-vuetify jupyter-server-proxy nest-asyncio "${PLATFORM_SPECS[@]}" -c conda-forge -y
 fi
 
 # this env activation only lasts inside bash script

@@ -2,7 +2,14 @@ name: puma_binder
 channels:
   - conda-forge
 dependencies:
-  - puma
+  # pumapy (installed from this repository by postBuild)
+  - python=3.12
+  - numpy>=1.23
+  - scikit-image>=0.22
+  - scipy>=1.14
+  - tifffile
+  - matplotlib
+  - pyvista>=0.40,<0.47
 
   # required for viz in jupyter notebook
   - ipympl
@@ -10,4 +17,5 @@ dependencies:
   - trame-vtk
   - trame-vuetify
   - jupyter-server-proxy
+  - nest-asyncio
   - pyvirtualdisplay

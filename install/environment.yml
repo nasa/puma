@@ -35,3 +35,4 @@ dependencies:
   - trame-vtk
   - trame-vuetify
   - jupyter-server-proxy
+  - nest-asyncio  # lets pyvista start the trame server

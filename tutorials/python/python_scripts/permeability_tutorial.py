@@ -130,9 +130,9 @@ p.show()
 # domains, keep the default matrix-free operator (matrix_free=True), which needs far less memory (refer to the notes at
 # the beginning of this tutorial or to the documentation for more specs on the solver types and options):
 
-keff1, (u_x1, u_y1, u_z1) = puma.compute_permeability(ws1, (1, ws1.max()), direction='all', tol=1e-8, maxiter=10000,
+keff1, (u_x1, u_y1, u_z1) = puma.compute_permeability(ws1, (1, ws1.max()), direction='all', maxiter=10000,
                                                       matrix_free=False)
-keff2, (u_x2, u_y2, u_z2) = puma.compute_permeability(ws2, (1, ws2.max()), direction='all', tol=1e-8, maxiter=10000,
+keff2, (u_x2, u_y2, u_z2) = puma.compute_permeability(ws2, (1, ws2.max()), direction='all', maxiter=10000,
                                                       matrix_free=False)
 
 print("Porosity of the two samples:", ws1.porosity(), ws2.porosity())
@@ -152,26 +152,26 @@ ws1.voxel_length = 1  # the voxel_length is converted to 1 for plotting the work
 ws2.voxel_length = 1
 p.subplot(0, 0)
 p.add_text("u_x for fibers with random orientation")
-puma.render_orientation(u_x1, add_to_plot=p, scale_factor=1e12, plot_directly=False)
+puma.render_orientation(u_x1, add_to_plot=p, scale_factor=1e12, plot_directly=False, sampling=5000)
 puma.render_volume(ws1, cutoff=(1, ws1.max()), cmap='jet', add_to_plot=p, plot_directly=False, notebook=notebook)
 p.subplot(0, 1)
 p.add_text("u_y")
-puma.render_orientation(u_y1, add_to_plot=p, scale_factor=1e12, plot_directly=False)
+puma.render_orientation(u_y1, add_to_plot=p, scale_factor=1e12, plot_directly=False, sampling=5000)
 puma.render_volume(ws1, cutoff=(1, ws1.max()), cmap='jet', add_to_plot=p, plot_directly=False, notebook=notebook)
 p.subplot(0, 2)
 p.add_text("u_z")
-puma.render_orientation(u_z1, add_to_plot=p, scale_factor=1e12, plot_directly=False)
+puma.render_orientation(u_z1, add_to_plot=p, scale_factor=1e12, plot_directly=False, sampling=5000)
 puma.render_volume(ws1, cutoff=(1, ws1.max()), cmap='jet', add_to_plot=p, plot_directly=False, notebook=notebook)
 p.subplot(1, 0)
 p.add_text("u_x for fibers aligned with the XZ plane")
-puma.render_orientation(u_x2, add_to_plot=p, scale_factor=1e12, plot_directly=False)
+puma.render_orientation(u_x2, add_to_plot=p, scale_factor=1e12, plot_directly=False, sampling=5000)
 puma.render_volume(ws2, cutoff=(1, ws2.max()), cmap='jet', add_to_plot=p, plot_directly=False, notebook=notebook)
 p.subplot(1, 1)
 p.add_text("u_y")
-puma.render_orientation(u_y2, add_to_plot=p, scale_factor=1e12, plot_directly=False)
+puma.render_orientation(u_y2, add_to_plot=p, scale_factor=1e12, plot_directly=False, sampling=5000)
 puma.render_volume(ws2, cutoff=(1, ws2.max()), cmap='jet', add_to_plot=p, plot_directly=False, notebook=notebook)
 p.subplot(1, 2)
 p.add_text("u_z")
-puma.render_orientation(u_z2, add_to_plot=p, scale_factor=1e12, plot_directly=False)
+puma.render_orientation(u_z2, add_to_plot=p, scale_factor=1e12, plot_directly=False, sampling=5000)
 puma.render_volume(ws2, cutoff=(1, ws2.max()), cmap='jet', add_to_plot=p, plot_directly=False, notebook=notebook)
 p.show()

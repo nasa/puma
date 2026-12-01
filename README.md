@@ -144,6 +144,9 @@ python -m pip install -e .
 These commands will link the local python files to the pumapy installation in the puma conda environment. 
 Changes to the local python files will therefore take immediate effect.
 
+Alternatively, the puma environment can be created from the cloned repository, on UNIX and Windows, with
+`conda env create -f install/environment.yml`.
+
 On **Windows**, building pumapy also requires the
 [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/).
 
