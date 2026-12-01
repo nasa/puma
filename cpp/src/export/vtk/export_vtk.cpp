@@ -89,7 +89,7 @@ template<class T> bool Export_vtk_Matrix<T>::exportHelper() {
     int n = fileName.length();
     char fileName_char_array[n + 1];
     strcpy(fileName_char_array, (fileName).c_str());
-    file = fopen(fileName_char_array,"w");
+    file = fopen(fileName_char_array,"wb");
     if (file != nullptr) {
         strcpy(s, "# vtk DataFile Version 3.0\n"); fwrite(s, sizeof(char), strlen(s), file);
         strcpy(s, "VTK from PuMA\n"); fwrite(s, sizeof(char), strlen(s), file);
@@ -287,7 +287,7 @@ bool Export_vtk_MatVec3::exportHelper() {
     int n = fileName.length();
     char fileName_char_array[n + 1];
     strcpy(fileName_char_array, (fileName).c_str());
-    file = fopen(fileName_char_array,"w");
+    file = fopen(fileName_char_array,"wb");
     if (file != nullptr) {
         strcpy(s, "# vtk DataFile Version 3.0\n"); fwrite(s, sizeof(char), strlen(s), file);
         strcpy(s, "VTK from PuMA\n"); fwrite(s, sizeof(char), strlen(s), file);
@@ -491,7 +491,7 @@ bool Export_vtk_Workspace::exportHelper() {
     int n = fileName.length();
     char fileName_char_array[n + 1];
     strcpy(fileName_char_array, (fileName).c_str());
-    file = fopen(fileName_char_array,"w");
+    file = fopen(fileName_char_array,"wb");
     if (file != nullptr) {
         strcpy(s, "# vtk DataFile Version 3.0\n"); fwrite(s, sizeof(char), strlen(s), file);
         strcpy(s, "VTK from PuMA\n"); fwrite(s, sizeof(char), strlen(s), file);

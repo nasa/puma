@@ -28,7 +28,7 @@ def filter_median(ws, size):
 
     >>> import pumapy as puma
     >>> ws = puma.import_3Dtiff(puma.path_to_example_file("100_fiberform.tif"), 1.3e-6)
-    Importing .../100_fiberform.tif ... Done
+    Importing ...100_fiberform.tif ... Done
     >>> ws_median = ws.copy()
     >>> puma.filter_median(ws_median, size=10)
     >>> # puma.compare_slices(ws, ws_median)  # to visualize it
@@ -57,7 +57,7 @@ def filter_gaussian(ws, sigma=1, apply_on_orientation=False):
 
     >>> import pumapy as puma
     >>> ws = puma.import_3Dtiff(puma.path_to_example_file("100_fiberform.tif"), 1.3e-6)
-    Importing .../100_fiberform.tif ... Done
+    Importing ...100_fiberform.tif ... Done
     >>> ws_gaussian = ws.copy()
     >>> puma.filter_gaussian(ws_gaussian, sigma=2, apply_on_orientation=False)
     >>> # puma.compare_slices(ws, ws_gaussian, 'z', index=1)  # to visualize it
@@ -126,7 +126,7 @@ def filter_mean(ws, size=5):
 
         >>> import pumapy as puma
         >>> ws = puma.import_3Dtiff(puma.path_to_example_file("100_fiberform.tif"), 1.3e-6)
-        Importing .../100_fiberform.tif ... Done
+        Importing ...100_fiberform.tif ... Done
         >>> ws_mean = ws.copy()
         >>> puma.filter_mean(ws_mean, size=10)
         >>> # puma.compare_slices(ws, ws_mean)  # to visualize it
@@ -223,7 +223,7 @@ def filter_opening(ws, cutoff, size=5):
 
         >>> import pumapy as puma
         >>> ws = puma.import_3Dtiff(puma.path_to_example_file("100_fiberform.tif"), 1.3e-6)
-        Importing .../100_fiberform.tif ... Done
+        Importing ...100_fiberform.tif ... Done
         >>> ws_opening = ws.copy()
         >>> puma.filter_opening(ws_opening, cutoff=(90, 255), size=3)
         >>> ws_binary = ws.copy()
@@ -257,7 +257,7 @@ def filter_closing(ws, cutoff, size=5):
 
         >>> import pumapy as puma
         >>> ws = puma.import_3Dtiff(puma.path_to_example_file("100_fiberform.tif"), 1.3e-6)
-        Importing .../100_fiberform.tif ... Done
+        Importing ...100_fiberform.tif ... Done
         >>> ws_closing = ws.copy()
         >>> puma.filter_closing(ws_closing, cutoff=(90, 255), size=3)
         >>> ws_binary = ws.copy()

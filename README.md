@@ -97,8 +97,9 @@ A few practical notes:
 
 To install PuMA, a conda distribution must be installed on your machine. 
 To test whether conda is installed, run `conda` from a terminal to see if the command is recognized. 
-If not, we recommend [Miniforge](https://github.com/conda-forge/miniforge), a minimal conda distribution that uses only
-the conda-forge channel (where PuMA is hosted); any other conda distribution works too.
+If not, we recommend [Miniforge](https://github.com/conda-forge/miniforge) on UNIX and Windows, a minimal conda
+distribution that uses only the conda-forge channel (where PuMA is hosted); any other conda distribution (e.g.
+Miniconda or Anaconda) works too.
 It is also highly recommended to have the latest version
 of conda (update by running `conda update -n base conda`) and to clean old tarballs to avoid using old cached
 solutions of the environment (run `conda clean --all`).
@@ -142,6 +143,9 @@ python -m pip install -e .
 
 These commands will link the local python files to the pumapy installation in the puma conda environment. 
 Changes to the local python files will therefore take immediate effect.
+
+On **Windows**, building pumapy also requires the
+[Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/).
 
 ### Build from source (UNIX-only)
 
