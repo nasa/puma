@@ -4,7 +4,7 @@ set -e  # exit when any command fails
 eval "$(conda shell.bash hook)"
 
 # this env activation only lasts inside bash script
-conda activate puma
+conda activate "$(conda info --base)/envs/puma"
 
 # build and install PuMA
 mkdir -p cmake-build-release
