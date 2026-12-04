@@ -2,7 +2,7 @@ name: puma
 channels:
   - conda-forge
 dependencies:
-  - python=3.12  # newest version with a Qt 5 stack (needed by the GUI)
+  - python=3.14  # the newest version with every dependency on all supported platforms
 
   # pumapy
   - numpy
@@ -10,8 +10,7 @@ dependencies:
   - scipy>=1.14
   - tifffile
   - matplotlib 
-  - pyvista>=0.40,<0.47
-  - libcxx<23.1.5  # macOS: newer builds lack symbols that VTK's jsoncpp 1.9.5 needs
+  - pyvista>=0.40
 
   # puma cpp
   - fftw
@@ -20,7 +19,7 @@ dependencies:
   - cmake
 
   # puma gui
-  - qt>=5.15.4
+  - qt6-main
 
   # texgen
   - swig
@@ -31,8 +30,7 @@ dependencies:
   - scikit-umfpack
   - jupyterlab
   - ipympl
-  - trame  # pyvista notebook backend
-  - trame-vtk
-  - trame-vuetify
+  - trame-pyvista>=0.3.6  # pyvista notebook backend; older versions conflict with trame 4
+  - anywidget  # trame-pyvista's notebook widget
   - jupyter-server-proxy
-  - nest-asyncio  # lets pyvista start the trame server
+  - nest-asyncio2  # lets trame-pyvista start the trame server

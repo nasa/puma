@@ -102,14 +102,9 @@ require_curl micromamba
 curl -fsSL "https://micro.mamba.pm/api/micromamba/$MICROMAMBA_PLATFORM/latest" | tar -xvj bin/micromamba
 mv bin/micromamba . && rmdir bin
 
-# python 3.12: newest version with a Qt 5 stack (needed by the GUI) on all supported platforms
-# macOS: libcxx from 23.1.5 can lack symbols that VTK's jsoncpp 1.9.5 needs
-PLATFORM_SPECS=()
-if [ "$(uname)" == "Darwin" ]; then
-    PLATFORM_SPECS=("libcxx<23.1.5")
-fi
+# python 3.14: the newest version with every dependency on all supported platforms
 # flat repodata: micromamba's sharded repodata downloads can stall for minutes
-MAMBA_USE_SHARDED_REPODATA=false ./micromamba create -p "$PUMA_PREFIX" python=3.12 "numpy>=1.23" scikit-image "scipy>=1.14" matplotlib "pyvista>=0.40,<0.47" fftw eigen llvm-openmp cmake "qt>=5.15.4" swig pip cython scikit-umfpack jupyterlab ipympl trame trame-vtk trame-vuetify jupyter-server-proxy nest-asyncio "${PLATFORM_SPECS[@]}" -c conda-forge -y
+MAMBA_USE_SHARDED_REPODATA=false ./micromamba create -p "$PUMA_PREFIX" python=3.14 "numpy>=1.23" scikit-image "scipy>=1.14" matplotlib "pyvista>=0.40" fftw eigen llvm-openmp cmake qt6-main swig pip cython scikit-umfpack jupyterlab ipympl "trame-pyvista>=0.3.6" anywidget jupyter-server-proxy nest-asyncio2 -c conda-forge -y
 
 ####### PUMA C++ INSTALLATION ######
 echo -e "\nStarting PuMA installation.\n"

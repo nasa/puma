@@ -17,7 +17,7 @@ test:
 
   before_script:
     - apt-get update && apt-get install libgl1 -y
-    - conda create -y --name puma -c conda-forge python=3.12 pip setuptools wheel "cython>=3.0.10" "numpy>=1.23" "scikit-image>=0.22" "scipy>=1.14" matplotlib "pyvista>=0.40" pytest gcc gxx
+    - conda create -y --name puma -c conda-forge python=3.14 pip setuptools wheel "cython>=3.0.10" "numpy>=1.23" "scikit-image>=0.22" "scipy>=1.14" matplotlib "pyvista>=0.40" pytest gcc gxx
     - source "$(conda info --base)/etc/profile.d/conda.sh"
     - conda activate puma
     - python -m pip install --upgrade pip

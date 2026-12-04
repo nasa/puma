@@ -3,19 +3,18 @@ channels:
   - conda-forge
 dependencies:
   # pumapy (installed from this repository by postBuild)
-  - python=3.12
+  - python=3.14
   - numpy>=1.23
   - scikit-image>=0.22
   - scipy>=1.14
   - tifffile
   - matplotlib
-  - pyvista>=0.40,<0.47
+  - pyvista>=0.40
 
   # required for viz in jupyter notebook
   - ipympl
-  - trame
-  - trame-vtk
-  - trame-vuetify
+  - trame-pyvista>=0.3.6
+  - anywidget
   - jupyter-server-proxy
-  - nest-asyncio
+  - nest-asyncio2
   - pyvirtualdisplay
