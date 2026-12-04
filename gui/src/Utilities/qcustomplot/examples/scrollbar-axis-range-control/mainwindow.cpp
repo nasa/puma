@@ -1,7 +1,7 @@
 /***************************************************************************
 **                                                                        **
 **  QCustomPlot, an easy to use, modern plotting widget for Qt            **
-**  Copyright (C) 2011-2017 Emanuel Eichhammer                            **
+**  Copyright (C) 2011-2022 Emanuel Eichhammer                            **
 **                                                                        **
 **  This program is free software: you can redistribute it and/or modify  **
 **  it under the terms of the GNU General Public License as published by  **
@@ -18,9 +18,9 @@
 **                                                                        **
 ****************************************************************************
 **           Author: Emanuel Eichhammer                                   **
-**  Website/Contact: http://www.qcustomplot.com/                          **
-**             Date: 04.09.17                                             **
-**          Version: 2.0.0                                                **
+**  Website/Contact: https://www.qcustomplot.com/                         **
+**             Date: 06.11.22                                             **
+**          Version: 2.1.1                                                **
 ****************************************************************************/
 
 #include "mainwindow.h"
@@ -37,7 +37,7 @@ MainWindow::MainWindow(QWidget *parent) :
   // Since scroll bars only support integer values, we'll set a high default range of -500..500 and
   // divide scroll bar position values by 100 to provide a scroll range -5..5 in floating point
   // axis coordinates. if you want to dynamically grow the range accessible with the scroll bar,
-  // just increase the the minimum/maximum values of the scroll bars as needed.
+  // just increase the minimum/maximum values of the scroll bars as needed.
   ui->horizontalScrollBar->setRange(-500, 500);
   ui->verticalScrollBar->setRange(-500, 500);
   
