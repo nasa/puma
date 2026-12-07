@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="https://github.com/nasa/puma/raw/main/doc/source/puma_logo_text.png" width="50%"></img>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://github.com/nasa/puma/raw/main/doc/source/puma_logo_text_dark.png">
+    <img src="https://github.com/nasa/puma/raw/main/doc/source/puma_logo_text.png" width="64%"></img>
+  </picture>
 </p>
 
 [![Documentation Status](https://readthedocs.org/projects/puma-nasa/badge/?version=latest)](https://puma-nasa.readthedocs.io/en/latest/?badge=latest)
@@ -7,7 +10,6 @@
 [![GitHub Discussions](https://img.shields.io/github/discussions/nasa/puma)](https://github.com/nasa/puma/discussions)
 [![Binder](https://mybinder.org/badge_logo.svg)](https://mybinder.org/v2/gh/nasa/puma/main)
 [![Anaconda-Server Badge](https://anaconda.org/conda-forge/puma/badges/version.svg)](https://anaconda.org/conda-forge/puma)
-[![Conda Platforms](https://img.shields.io/conda/pn/conda-forge/puma.svg)](https://anaconda.org/conda-forge/puma)
 
 -----
 
