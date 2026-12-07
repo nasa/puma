@@ -1,4 +1,4 @@
-QT       += core gui printsupport 3dcore 3drender 3dinput 3dextras
+QT       += core gui printsupport
 CONFIG -= app_bundle
 
 greaterThan(QT_MAJOR_VERSION, 4): QT += widgets

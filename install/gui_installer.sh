@@ -4,9 +4,9 @@ set -e  # exit when any command fails
 eval "$(conda shell.bash hook)"
 
 # this env activation only lasts inside bash script
-conda activate puma
+conda activate "$(conda info --base)/envs/puma"
 
 cd ../gui/build
-qmake "BUILD_PREFIX=$CONDA_PREFIX" "INSTALL_PREFIX=$CONDA_PREFIX"
+"$CONDA_PREFIX/bin/qmake6" "BUILD_PREFIX=$CONDA_PREFIX" "INSTALL_PREFIX=$CONDA_PREFIX"
 make -j2
 make install

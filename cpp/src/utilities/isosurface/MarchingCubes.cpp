@@ -15,6 +15,7 @@
 #endif // WIN32
 
 #include "MarchingCubes.h"
+#include "LookUpTable.h"
 
 #include <cmath>
 
@@ -292,7 +293,7 @@ bool MarchingCubes::test_interior( schar s )
 {
     real_mc t, At=0, Bt=0, Ct=0, Dt=0, a, b ;
     char  test =  0 ;
-    char  edge = -1 ; // reference edge of the triangulation
+    schar edge = -1 ; // reference edge of the triangulation
 
     switch( _case )
     {
@@ -782,7 +783,7 @@ void MarchingCubes::process_cube( )
 
 //_____________________________________________________________________________
 // Adding triangles
-void MarchingCubes::add_triangle( const char* trig, char n, int v12 )
+void MarchingCubes::add_triangle( const schar* trig, char n, int v12 )
 //-----------------------------------------------------------------------------
 {
     int    tv[3] ;

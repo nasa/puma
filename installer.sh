@@ -1,6 +1,6 @@
 #!/bin/bash
-# Installs PuMA (C++ library, TexGen, pumapy, GUI) into a "puma" conda environment, creating it if needed
-# and offering Miniforge if no conda is found. Supported: macOS and Linux, x86_64 and arm64/aarch64.
+# Installs PuMA (C++ library, TexGen, pumapy, GUI) into a new "puma" conda environment,
+# offering Miniforge if no conda is found. Supported: macOS and Linux, x86_64 and arm64/aarch64.
 cd "${0%/*}" || exit 1    # run from this directory
 set -e  # exit when any command fails
 set -o pipefail  # a failed download in a pipeline also stops the script
@@ -86,20 +86,26 @@ echo " _______  _______  _______  _______  "
 
 # create the puma env in the conda base's envs directory, where "conda activate puma" finds it
 PUMA_PREFIX="$(conda info --base)/envs/puma"
-if [ ! -d "$PUMA_PREFIX" ]; then
-    echo "Creating puma conda environment."
-    require_curl micromamba
-    curl -fsSL "https://micro.mamba.pm/api/micromamba/$MICROMAMBA_PLATFORM/latest" | tar -xvj bin/micromamba
-    mv bin/micromamba . && rmdir bin
-
-    # python 3.12: newest version with a Qt 5 stack (needed by the GUI) on all supported platforms
-    # macOS: libcxx from 23.1.5 can lack symbols that VTK's jsoncpp 1.9.5 needs
-    PLATFORM_SPECS=()
-    if [ "$(uname)" == "Darwin" ]; then
-        PLATFORM_SPECS=("libcxx<23.1.5")
-    fi
-    ./micromamba create -p "$PUMA_PREFIX" python=3.12 "numpy>=1.23" scikit-image "scipy>=1.14" matplotlib "pyvista>=0.40,<0.47" fftw eigen llvm-openmp cmake "qt>=5.15.4" swig pip cython scikit-umfpack jupyterlab ipympl trame trame-vtk trame-vuetify jupyter-server-proxy nest-asyncio "${PLATFORM_SPECS[@]}" -c conda-forge -y
+if [ -L "$PUMA_PREFIX" ]; then
+    echo "$PUMA_PREFIX is a symbolic link, not an environment to install into."
+    echo "Remove the link (not the folder it points to), then rerun ./installer.sh."
+    exit 1
 fi
+if [ -e "$PUMA_PREFIX" ]; then
+    echo "A conda environment already exists at $PUMA_PREFIX."
+    echo "Remove it with ./install/uninstaller.sh or 'conda remove -p \"$PUMA_PREFIX\" --all', then rerun ./installer.sh."
+    exit 1
+fi
+
+echo "Creating puma conda environment at $PUMA_PREFIX."
+require_curl micromamba
+curl -fsSL "https://micro.mamba.pm/api/micromamba/$MICROMAMBA_PLATFORM/latest" | tar -xvj bin/micromamba
+mv bin/micromamba . && rmdir bin
+
+# python 3.14: the newest version with every dependency on all supported platforms
+# flat repodata: micromamba's sharded repodata downloads can stall for minutes
+# conda-forge only: channels listed in the user's .condarc are ignored
+MAMBA_USE_SHARDED_REPODATA=false ./micromamba create -p "$PUMA_PREFIX" python=3.14 "numpy>=1.23" scikit-image "scipy>=1.14" matplotlib "pyvista>=0.40" fftw eigen llvm-openmp cmake qt6-main swig pip cython scikit-umfpack jupyterlab ipympl "trame-pyvista>=0.3.6" anywidget jupyter-server-proxy nest-asyncio2 -c conda-forge --override-channels -y
 
 ####### PUMA C++ INSTALLATION ######
 echo -e "\nStarting PuMA installation.\n"

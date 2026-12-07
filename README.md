@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://github.com/nasa/puma/raw/main/doc/source/puma_logo.png" width="35%"></img>
+  <img src="https://github.com/nasa/puma/raw/main/doc/source/puma_logo_text.png" width="50%"></img>
 </p>
 
 [![Documentation Status](https://readthedocs.org/projects/puma-nasa/badge/?version=latest)](https://puma-nasa.readthedocs.io/en/latest/?badge=latest)
@@ -122,7 +122,8 @@ conda create -n puma -c conda-forge --override-channels puma
 ```
 
 Alternatively, make conda-forge the only configured channel (`conda config --add channels conda-forge`, then
-`conda config --remove channels defaults` if `defaults` is still listed), which also covers the build-from-source installer.
+`conda config --remove channels defaults` if `defaults` is still listed), which also covers creating the environment
+from `install/environment.yml`.
 
 On **UNIX** (i.e. Mac or Linux), the conda command installs the PuMA C++ library, pumapy python package and GUI. 
 On **Windows**, the same conda command installs only the pumapy python package; the C++ library, the GUI and TexGen
@@ -153,8 +154,11 @@ On **Windows**, building pumapy also requires the
 ### Build from source (UNIX-only)
 
 This is the recommended installation for developers that need to make modifications to the C++ part of PuMA.
-The installer supports x86_64 and arm64/aarch64 machines, requires `curl`, and creates the environment with
-python 3.12 (the newest version with the Qt 5 stack needed by the GUI).
+The installer supports x86_64 and arm64/aarch64 machines and requires `curl`.
+`./installer.sh` creates a new conda environment named `puma`, with python 3.14. If that environment already exists,
+the installer stops and prints its path. Remove it with conda or run `./install/uninstaller.sh`, then run
+`./installer.sh` again. The uninstaller removes the entire environment; other conda environments, including other
+PuMA installations, are not affected.
 If conda is missing, the installer asks whether to install Miniforge. Answer `y` to choose a new installation
 directory (an absolute path or a path starting with `~/`); press Enter at the directory prompt to use
 `~/miniforge3`. Answer `n` or press Enter at the confirmation prompt to stop and install conda yourself.
@@ -182,7 +186,7 @@ git clone https://github.com/nasa/puma.git
 cd puma; chmod +x installer.sh; ./installer.sh
 ```
 
-After installation, close the terminal and open a new one.
+After installation, open a new terminal and activate the environment with `conda activate puma`.
 
 ## Running PuMA
 
