@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://github.com/nasa/puma/raw/main/doc/source/puma_logo.png" width="35%"></img>
+  <img src="https://github.com/nasa/puma/raw/main/doc/source/puma_logo_text.png" width="50%"></img>
 </p>
 
 [![Documentation Status](https://readthedocs.org/projects/puma-nasa/badge/?version=latest)](https://puma-nasa.readthedocs.io/en/latest/?badge=latest)
