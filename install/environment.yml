@@ -1,6 +1,7 @@
 name: puma
 channels:
   - conda-forge
+  - nodefaults
 dependencies:
   - python=3.14  # the newest version with every dependency on all supported platforms
 

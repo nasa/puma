@@ -104,7 +104,8 @@ mv bin/micromamba . && rmdir bin
 
 # python 3.14: the newest version with every dependency on all supported platforms
 # flat repodata: micromamba's sharded repodata downloads can stall for minutes
-MAMBA_USE_SHARDED_REPODATA=false ./micromamba create -p "$PUMA_PREFIX" python=3.14 "numpy>=1.23" scikit-image "scipy>=1.14" matplotlib "pyvista>=0.40" fftw eigen llvm-openmp cmake qt6-main swig pip cython scikit-umfpack jupyterlab ipympl "trame-pyvista>=0.3.6" anywidget jupyter-server-proxy nest-asyncio2 -c conda-forge -y
+# conda-forge only: channels listed in the user's .condarc are ignored
+MAMBA_USE_SHARDED_REPODATA=false ./micromamba create -p "$PUMA_PREFIX" python=3.14 "numpy>=1.23" scikit-image "scipy>=1.14" matplotlib "pyvista>=0.40" fftw eigen llvm-openmp cmake qt6-main swig pip cython scikit-umfpack jupyterlab ipympl "trame-pyvista>=0.3.6" anywidget jupyter-server-proxy nest-asyncio2 -c conda-forge --override-channels -y
 
 ####### PUMA C++ INSTALLATION ######
 echo -e "\nStarting PuMA installation.\n"

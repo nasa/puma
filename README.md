@@ -122,7 +122,8 @@ conda create -n puma -c conda-forge --override-channels puma
 ```
 
 Alternatively, make conda-forge the only configured channel (`conda config --add channels conda-forge`, then
-`conda config --remove channels defaults` if `defaults` is still listed), which also covers the build-from-source installer.
+`conda config --remove channels defaults` if `defaults` is still listed), which also covers creating the environment
+from `install/environment.yml`.
 
 On **UNIX** (i.e. Mac or Linux), the conda command installs the PuMA C++ library, pumapy python package and GUI. 
 On **Windows**, the same conda command installs only the pumapy python package; the C++ library, the GUI and TexGen
